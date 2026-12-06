@@ -4,6 +4,8 @@
  * - PEM key material (`-----BEGIN`);
  * - a Discord webhook URL prefix (a full URL is a bearer credential);
  * - a GitHub token prefix (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`).
+ * It also fails when the development-only feedback toolbar (Agentation)
+ * leaks into the build.
  *
  * Usage: node scripts/check-bundle.mjs <build-dir>
  */
@@ -17,6 +19,7 @@ export const FORBIDDEN = [
   { name: "Discord webhook URL", pattern: /discord\.com\/api\/webhooks\// },
   { name: "Discord webhook URL (legacy host)", pattern: /discordapp\.com\/api\/webhooks\// },
   { name: "GitHub token prefix", pattern: /gh[pousr]_/ },
+  { name: "Development feedback toolbar", pattern: /agentation/i },
 ];
 
 function* files(dir) {

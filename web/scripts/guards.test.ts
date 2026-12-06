@@ -39,6 +39,7 @@ describe("bundle secret check", () => {
     ["GitHub token prefix", "ghu_"],
     ["GitHub token prefix", "ghs_"],
     ["GitHub token prefix", "ghr_"],
+    ["Development feedback toolbar", "agentation.com"],
   ])("flags %s", (name, text) => {
     const findings = scan(bundle({ "assets/index.js": `x="${text}"` }));
     expect(findings).toEqual([{ file: join("assets", "index.js"), name }]);
