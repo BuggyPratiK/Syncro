@@ -1,22 +1,47 @@
 /**
- * Repositories: table plus an edit panel (a full-screen sheet on mobile).
+ * Repositories: table plus an edit panel (a full-screen sheet on phones).
  * Pausing sets `isActive: false`; the API has no delete, so a paused
  * repository stays listed and can be resumed. Paused repositories do not
  * count toward the active-repository limit.
+ *
+ * Editing: Cancel discards; leaving with unsaved changes (Esc, another row,
+ * closing the tab) asks first. Focus moves to the panel heading on open and
+ * back to the row's Edit button on close.
  */
 
-import { Button } from "../components/Button";
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto, type UpdateRepoBody } from "@contracts";
-import { useCallback, useId, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { Link } from "react-router";
 import { useApi } from "../api/api-context";
 import { ApiError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
-import { Shell } from "../components/Shell";
+import { Button } from "../components/Button";
+import { Dialog } from "../components/Dialog";
+import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
-import { DisabledNote, EmptyState, ErrorLine, Field, LoadingRows, PageHeader, SuccessLine } from "../components/ui";
+import {
+  DiscardChangesDialog,
+  DisabledNote,
+  EmptyState,
+  ErrorLine,
+  Field,
+  LoadingRows,
+  PageHeader,
+  SuccessLine,
+} from "../components/ui";
 import { repoStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
+import { useDiscardGuard } from "../lib/use-discard-guard";
+import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { PATHS } from "../paths";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
 
@@ -25,9 +50,41 @@ export function RepositoriesPage() {
   const canWrite = useCanWrite();
   const repos = useRepos(workspaceId);
   const destinations = useDestinations(workspaceId);
+  const wide = useMediaQuery(SM_UP);
+  // selectedId: the open panel. panelId: what the panel shows, kept while
+  // the phone sheet animates out. session: remounts the form on every open.
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [panelId, setPanelId] = useState<string | null>(null);
+  const [session, setSession] = useState(0);
+  const [panelDirty, setPanelDirty] = useState(false);
+  const guard = useDiscardGuard(selectedId !== null && panelDirty);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const returnTo = useRef<HTMLButtonElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
   const [saved, setSaved] = useState(false);
   const clearSaved = useCallback(() => setSaved(false), []);
+
+  function openPanel(repoId: string) {
+    returnTo.current = editButtons.current.get(repoId) ?? null;
+    setSelectedId(repoId);
+    setPanelId(repoId);
+    setSession((n) => n + 1);
+    setPanelDirty(false);
+  }
+  function closePanel() {
+    setSelectedId(null);
+    setPanelDirty(false);
+  }
+
+  // Side panel: return focus to the row's Edit button after the panel (and
+  // any discard confirmation, which makes the page inert while open) has gone.
+  // The phone sheet returns focus itself once it has animated out.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wide && wasOpen.current && selectedId === null) returnTo.current?.focus();
+    wasOpen.current = selectedId !== null;
+  }, [selectedId, wide]);
 
   const header = (
     <PageHeader
@@ -97,7 +154,27 @@ export function RepositoriesPage() {
   }
 
   const byId = new Map(destinations.data.map((d) => [d.destinationId, d]));
-  const selected = repos.data.find((r) => r.repoId === selectedId) ?? null;
+  const panelRepo = repos.data.find((r) => r.repoId === panelId) ?? null;
+  const panel = panelRepo ? (
+    <EditPanel
+      key={`${panelRepo.repoId}-${session}`}
+      layout={wide ? "panel" : "sheet"}
+      headingId={headingId}
+      headingRef={headingRef}
+      workspaceId={workspaceId}
+      repo={panelRepo}
+      destinations={destinations.data}
+      canWrite={canWrite}
+      activeCount={repos.data.filter((r) => r.isActive).length}
+      onCancel={closePanel}
+      onRequestClose={() => guard.attempt(closePanel)}
+      onDirtyChange={setPanelDirty}
+      onSaved={() => {
+        setSaved(true);
+        closePanel();
+      }}
+    />
+  ) : null;
 
   return (
     <Shell>
@@ -142,8 +219,12 @@ export function RepositoriesPage() {
                     <td className="py-2.75 text-right">
                       <button
                         type="button"
+                        ref={(el) => {
+                          if (el) editButtons.current.set(repo.repoId, el);
+                          else editButtons.current.delete(repo.repoId);
+                        }}
                         className="text-action tap-target"
-                        onClick={() => setSelectedId(isSelected ? null : repo.repoId)}
+                        onClick={() => guard.attempt(() => (isSelected ? closePanel() : openPanel(repo.repoId)))}
                         aria-expanded={isSelected}
                       >
                         {isSelected ? "Close" : "Edit"}
@@ -156,19 +237,25 @@ export function RepositoriesPage() {
           </table>
         </div>
 
-        {selected ? (
-          <EditPanel
-            key={selected.repoId}
-            workspaceId={workspaceId}
-            repo={selected}
-            destinations={destinations.data}
-            canWrite={canWrite}
-            activeCount={repos.data.filter((r) => r.isActive).length}
-            onClose={() => setSelectedId(null)}
-            onSaved={() => setSaved(true)}
-          />
+        {wide && selectedId !== null && panel ? (
+          <aside className="w-80 shrink-0 border-l border-ru pl-7 xl:w-85" aria-labelledby={headingId}>
+            {panel}
+          </aside>
         ) : null}
       </div>
+      {!wide ? (
+        <Dialog
+          variant="sheet"
+          open={selectedId !== null}
+          onRequestClose={() => guard.attempt(closePanel)}
+          labelledBy={headingId}
+          initialFocus={headingRef}
+          returnFocus={returnTo}
+        >
+          {panel}
+        </Dialog>
+      ) : null}
+      {guard.asking && panelRepo ? <DiscardChangesDialog guard={guard} subject={panelRepo.fullName} /> : null}
     </Shell>
   );
 }
@@ -184,20 +271,32 @@ function DestinationName({ destination }: { destination: DestinationDto | undefi
 }
 
 function EditPanel({
+  layout,
+  headingId,
+  headingRef,
   workspaceId,
   repo,
   destinations,
   canWrite,
   activeCount,
-  onClose,
+  onCancel,
+  onRequestClose,
+  onDirtyChange,
   onSaved,
 }: {
+  layout: "panel" | "sheet";
+  headingId: string;
+  headingRef: RefObject<HTMLHeadingElement | null>;
   workspaceId: string;
   repo: RepoDto;
   destinations: DestinationDto[];
   canWrite: boolean;
   activeCount: number;
-  onClose: () => void;
+  /** Explicit Cancel: discards without asking. */
+  onCancel: () => void;
+  /** Esc and other ways of leaving: may ask about unsaved changes. */
+  onRequestClose: () => void;
+  onDirtyChange: (dirty: boolean) => void;
   onSaved: () => void;
 }) {
   const api = useApi();
@@ -215,6 +314,10 @@ function EditPanel({
   if (branch !== repo.watchedBranch) patch.watchedBranch = branch;
   if (destination !== (repo.destinationId ?? "")) patch.destinationId = destination === "" ? null : destination;
   const dirty = Object.keys(patch).length > 0;
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [headingRef]);
   const resumingAtLimit = isActive && !repo.isActive && activeCount >= WORKSPACE_LIMITS.activeRepos;
 
   const branchError =
@@ -233,19 +336,42 @@ function EditPanel({
     if (result.ok) {
       await invalidate();
       onSaved();
-      onClose();
     }
   }
 
+  const sheet = layout === "sheet";
+
   return (
-    <aside
-      className="fixed inset-0 z-50 overflow-y-auto bg-bg px-5 py-6 sm:static sm:z-auto sm:w-80 sm:shrink-0 sm:border-l sm:border-ru sm:bg-transparent sm:py-0 sm:pl-7 sm:pr-0 xl:w-85"
-      aria-label={`Edit ${repo.fullName}`}
-    >
-      <form onSubmit={save} className="flex flex-col gap-5">
+    <div className={sheet ? "flex min-h-full flex-col px-5 pt-5 pb-6" : undefined}>
+      {sheet ? (
+        <div className="mb-6">
+          <Wordmark compact />
+        </div>
+      ) : null}
+      <form
+        onSubmit={save}
+        className={`flex flex-col gap-5 ${sheet ? "flex-1" : ""}`}
+        onKeyDown={(event: KeyboardEvent) => {
+          // The phone sheet's dialog handles Esc itself.
+          if (!sheet && event.key === "Escape") {
+            // Also stops the browser treating this Esc as a close request for
+            // a discard confirmation opened in response.
+            event.preventDefault();
+            event.stopPropagation();
+            onRequestClose();
+          }
+        }}
+      >
         <div>
           <p className="label">Edit repository</p>
-          <h2 className="break-all font-serif text-[22px] leading-tight">{repo.fullName}</h2>
+          <h2
+            id={headingId}
+            ref={headingRef}
+            tabIndex={-1}
+            className="break-all font-serif text-[22px] leading-tight"
+          >
+            {repo.fullName}
+          </h2>
         </div>
 
         <fieldset className="flex flex-col gap-2">
@@ -318,7 +444,7 @@ function EditPanel({
         {action.error && !branchError ? <ErrorLine error={action.error} /> : null}
         {!canWrite ? <DisabledNote>Only the workspace owner can change repositories.</DisabledNote> : null}
 
-        <div className="flex flex-wrap items-center gap-4 border-t border-ru pt-4">
+        <div className={`flex flex-wrap items-center gap-4 border-t border-ru pt-4 ${sheet ? "mt-auto" : ""}`}>
           <Button
             type="submit"
             pending={action.pending}
@@ -326,11 +452,11 @@ function EditPanel({
           >
             Save changes
           </Button>
-          <button type="button" className="text-action tap-target" onClick={onClose} disabled={action.pending}>
+          <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
             Cancel
           </button>
         </div>
       </form>
-    </aside>
+    </div>
   );
 }

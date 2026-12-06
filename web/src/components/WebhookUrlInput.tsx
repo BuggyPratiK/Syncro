@@ -20,6 +20,7 @@ export function WebhookUrlInput({
   onChange,
   error,
   disabled,
+  autoFocus,
 }: {
   id: string;
   label?: string;
@@ -27,6 +28,8 @@ export function WebhookUrlInput({
   onChange: (value: string) => void;
   error?: string;
   disabled?: boolean;
+  /** Only when the field is opened by an explicit action, such as Replace URL. */
+  autoFocus?: boolean;
 }) {
   const [checked, setChecked] = useState(false);
   // A cleared field (by the user, or by the parent after a submit) starts
@@ -66,6 +69,7 @@ export function WebhookUrlInput({
         data-1p-ignore=""
         data-lpignore="true"
         disabled={disabled}
+        autoFocus={autoFocus}
         required
       />
     </Field>

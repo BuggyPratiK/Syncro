@@ -3,10 +3,12 @@
  * grouping by hairline rules, no cards, shadows or nested boxes.
  */
 
-import { Button } from "./Button";
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { describeError } from "../api/errors";
 import { staggerDelay } from "../lib/motion";
+import type { DiscardGuard } from "../lib/use-discard-guard";
+import { Button } from "./Button";
+import { Dialog } from "./Dialog";
 import { StatusMark } from "./StatusMark";
 
 export function PageHeader({
@@ -169,58 +171,85 @@ export function Field({
   );
 }
 
-/** Keyboard-operable confirmation that names the affected resource. */
+/**
+ * Confirmation that names the affected resource. Keep it mounted and toggle
+ * `open` so it can animate out; focus starts on the safe choice (Cancel) and
+ * returns to the opening control, or to `fallbackFocus` if that is gone.
+ */
 export function ConfirmDialog({
+  open,
   title,
   children,
   confirmLabel,
+  cancelLabel = "Cancel",
   destructive = false,
   busy = false,
   onConfirm,
   onCancel,
+  returnFocus,
+  fallbackFocus,
 }: {
+  open: boolean;
   title: string;
   children: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   destructive?: boolean;
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  returnFocus?: RefObject<HTMLElement | null>;
+  fallbackFocus?: RefObject<HTMLElement | null>;
 }) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    cancelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 sm:items-center">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="w-full max-w-md border-t border-ink bg-bg p-6 sm:border"
-      >
-        <h2 id={titleId} className="font-serif text-[22px]">
-          {title}
-        </h2>
-        <div className="mt-3 text-[14px]">{children}</div>
-        <div className="mt-6 flex flex-wrap justify-end gap-4">
-          <button ref={cancelRef} type="button" className="text-action tap-target" onClick={onCancel} disabled={busy}>
-            Cancel
-          </button>
-          <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} pending={busy}>
-            {confirmLabel}
-          </Button>
-        </div>
+    <Dialog
+      open={open}
+      onRequestClose={() => {
+        if (!busy) onCancel();
+      }}
+      labelledBy={titleId}
+      initialFocus={cancelRef}
+      returnFocus={returnFocus}
+      fallbackFocus={fallbackFocus}
+    >
+      <h2 id={titleId} className="font-serif text-[22px]">
+        {title}
+      </h2>
+      <div className="mt-3 text-[14px]">{children}</div>
+      <div className="mt-6 flex flex-wrap justify-end gap-4">
+        <button ref={cancelRef} type="button" className="text-action tap-target" onClick={onCancel} disabled={busy}>
+          {cancelLabel}
+        </button>
+        <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} pending={busy}>
+          {confirmLabel}
+        </Button>
       </div>
-    </div>
+    </Dialog>
+  );
+}
+
+/**
+ * Asks before unsaved changes are dropped by leaving (Esc, switching rows or
+ * forms). An explicit Cancel discards without asking. Render it only while
+ * `guard.asking` is true: it then closes at once on either choice, so the
+ * form or sheet behind it controls where focus goes next.
+ */
+export function DiscardChangesDialog({ guard, subject }: { guard: DiscardGuard; subject: string }) {
+  return (
+    <ConfirmDialog
+      open
+      title={`Discard changes to ${subject}?`}
+      confirmLabel="Discard changes"
+      cancelLabel="Keep editing"
+      destructive
+      onConfirm={guard.discard}
+      onCancel={guard.keep}
+    >
+      <p>Your changes haven’t been saved.</p>
+    </ConfirmDialog>
   );
 }
 

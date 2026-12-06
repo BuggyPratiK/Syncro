@@ -197,6 +197,7 @@
     color: var(--ink);
   }
   html {
+    scrollbar-gutter: stable;
     /* Native checkboxes, radios and the text caret use the accent token
        instead of the browser's own blue. */
     accent-color: var(--ac);
@@ -208,6 +209,9 @@
     @variant lg {
       scroll-padding-bottom: 16px;
     }
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
   body {
     font-family: var(--font-sans);
@@ -393,6 +397,43 @@
     background: currentColor;
     border-radius: 0 0 3px 3px;
     animation: pending-rule calc(var(--duration-count) * 2) var(--ease-in-out) infinite;
+  }
+
+  /*
+   * Dialogs and sheets (components/Dialog.tsx). Preflight removes the
+   * browser's centring margin, so it is set here. The backdrop is the page
+   * background at 40 %, without blur. While a modal is open the page behind
+   * it does not scroll; the stable scrollbar gutter keeps the layout still.
+   */
+  .dialog {
+    margin: auto;
+    width: calc(100% - 40px);
+    max-width: 28rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    padding: 24px;
+  }
+  @media (max-width: 39.99rem) {
+    .dialog {
+      margin: auto 0 0;
+      width: 100%;
+      max-width: none;
+      border-width: 1px 0 0;
+    }
+  }
+  .sheet {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .dialog::backdrop,
+  .sheet::backdrop {
+    background: color-mix(in oklab, var(--bg) 40%, transparent);
   }
 
   /* Stamp: a status glyph that just became true scales in once. */

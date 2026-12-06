@@ -4,17 +4,18 @@
  * non-secret webhook ID. Replacing a URL is write-only.
  */
 
-import { Button } from "../components/Button";
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto } from "@contracts";
-import { useCallback, useId, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
+import { Button } from "../components/Button";
 import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
 import {
   ConfirmDialog,
+  DiscardChangesDialog,
   DisabledNote,
   EmptyState,
   ErrorLine,
@@ -26,6 +27,7 @@ import {
 import { DestinationForm } from "../features/DestinationForm";
 import { destinationStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
+import { useDiscardGuard } from "../lib/use-discard-guard";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
 
 export function DestinationsPage() {
@@ -169,15 +171,58 @@ function DestinationBlock({
   const invalidate = useInvalidateWorkspace(workspaceId);
   const action = useAction();
   const [mode, setMode] = useState<Mode>("idle");
+  const [formDirty, setFormDirty] = useState(false);
+  // Keeps the confirmation busy until the list has refetched, so focus is
+  // returned only once the Deactivate button has been replaced.
+  const [finishing, setFinishing] = useState(false);
+  const guard = useDiscardGuard((mode === "rename" || mode === "replace") && formDirty);
   const status = destinationStatus(destination.status);
   const active = destination.status === "active";
   const activeUsers = usedBy.filter((r) => r.isActive);
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const renameRef = useRef<HTMLButtonElement>(null);
+  const replaceRef = useRef<HTMLButtonElement>(null);
+  const deactivateRef = useRef<HTMLButtonElement>(null);
+  const focusAfterClose = useRef<HTMLElement | null>(null);
+
+  function openMode(next: Mode) {
+    guard.attempt(() => {
+      setMode(next);
+      setFormDirty(false);
+    });
+  }
+  function closeForm() {
+    focusAfterClose.current = mode === "rename" ? renameRef.current : mode === "replace" ? replaceRef.current : null;
+    setMode("idle");
+    setFormDirty(false);
+  }
+  // Inline forms return focus to the action that opened them, after the form
+  // (and any discard confirmation) has gone.
+  useEffect(() => {
+    if (mode !== "idle" || !focusAfterClose.current) return;
+    focusAfterClose.current.focus();
+    focusAfterClose.current = null;
+  }, [mode]);
+
+  // Reactivate is replaced by Rename once the destination is active again;
+  // keep keyboard focus on the block instead of losing it to the page.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current && document.activeElement === document.body) renameRef.current?.focus();
+    wasActive.current = active;
+  }, [active]);
+
   async function setActive(isActive: boolean) {
     const result = await action.run(() => api.updateDestination(workspaceId, destination.destinationId, { isActive }));
     if (result.ok) {
-      setMode("idle");
-      await invalidate();
+      setFinishing(true);
+      try {
+        await invalidate();
+      } finally {
+        setFinishing(false);
+        setMode("idle");
+      }
       onSuccess(isActive ? "Destination reactivated" : "Destination deactivated");
     }
   }
@@ -185,7 +230,12 @@ function DestinationBlock({
   return (
     <section className="border-t border-ink pt-4" aria-labelledby={`dest-${destination.destinationId}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id={`dest-${destination.destinationId}`} className="font-serif text-[22px] lg:text-[24px]">
+        <h2
+          id={`dest-${destination.destinationId}`}
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-serif text-[22px] lg:text-[24px]"
+        >
           {destination.displayName}
         </h2>
         <StatusMark {...status} />
@@ -215,16 +265,29 @@ function DestinationBlock({
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
           {active ? (
             <>
-              <button type="button" className="text-action tap-target" onClick={() => setMode("rename")} disabled={action.pending}>
+              <button
+                ref={renameRef}
+                type="button"
+                className="text-action tap-target"
+                onClick={() => openMode("rename")}
+                disabled={action.pending}
+              >
                 Rename
               </button>
-              <button type="button" className="text-action tap-target" onClick={() => setMode("replace")} disabled={action.pending}>
+              <button
+                ref={replaceRef}
+                type="button"
+                className="text-action tap-target"
+                onClick={() => openMode("replace")}
+                disabled={action.pending}
+              >
                 Replace URL
               </button>
               <button
+                ref={deactivateRef}
                 type="button"
                 className="text-action tap-target text-er"
-                onClick={() => setMode("deactivate")}
+                onClick={() => openMode("deactivate")}
                 disabled={action.pending}
               >
                 Deactivate
@@ -235,8 +298,8 @@ function DestinationBlock({
               variant="text"
               className="tap-target"
               onClick={() => void setActive(true)}
-              pending={action.pending}
-              disabled={!action.pending && atLimit}
+              pending={action.pending || finishing}
+              disabled={!action.pending && !finishing && atLimit}
             >
               Reactivate
             </Button>
@@ -256,9 +319,11 @@ function DestinationBlock({
         <RenameForm
           workspaceId={workspaceId}
           destination={destination}
-          onClose={() => setMode("idle")}
+          onCancel={closeForm}
+          onRequestClose={() => guard.attempt(closeForm)}
+          onDirtyChange={setFormDirty}
           onSaved={() => {
-            setMode("idle");
+            closeForm();
             onSuccess("Saved");
           }}
         />
@@ -267,19 +332,25 @@ function DestinationBlock({
         <ReplaceUrlForm
           workspaceId={workspaceId}
           destination={destination}
-          onClose={() => setMode("idle")}
+          onCancel={closeForm}
+          onRequestClose={() => guard.attempt(closeForm)}
+          onDirtyChange={setFormDirty}
           onSaved={() => {
-            setMode("idle");
+            closeForm();
             onSuccess("Webhook URL replaced");
           }}
         />
       ) : null}
-      {mode === "deactivate" ? (
+      {guard.asking ? <DiscardChangesDialog guard={guard} subject={destination.displayName} /> : null}
+      {canWrite ? (
         <ConfirmDialog
+          open={mode === "deactivate"}
           title={`Deactivate ${destination.displayName}?`}
           confirmLabel="Deactivate"
           destructive
-          busy={action.pending}
+          busy={action.pending || finishing}
+          returnFocus={deactivateRef}
+          fallbackFocus={headingRef}
           onCancel={() => {
             action.reset();
             setMode("idle");
@@ -307,23 +378,44 @@ function DestinationBlock({
   );
 }
 
+interface InlineFormProps {
+  workspaceId: string;
+  destination: DestinationDto;
+  /** Explicit Cancel: discards without asking. */
+  onCancel: () => void;
+  /** Esc: may ask about unsaved changes first. */
+  onRequestClose: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+  onSaved: () => void;
+}
+
+function escapeTo(onRequestClose: () => void) {
+  return (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    // Cancelling the keydown also stops the browser from treating this Esc
+    // as a close request for a discard confirmation opened in response.
+    event.preventDefault();
+    event.stopPropagation();
+    onRequestClose();
+  };
+}
+
 function RenameForm({
   workspaceId,
   destination,
-  onClose,
+  onCancel,
+  onRequestClose,
+  onDirtyChange,
   onSaved,
-}: {
-  workspaceId: string;
-  destination: DestinationDto;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+}: InlineFormProps) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
   const action = useAction();
   const id = useId();
   const [name, setName] = useState(destination.displayName);
   const trimmed = name.trim();
+  const dirty = name !== destination.displayName;
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -337,10 +429,16 @@ function RenameForm({
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 flex max-w-155 flex-col gap-4 border-l-3 border-l-ac bg-sf p-4">
+    <form
+      onSubmit={submit}
+      onKeyDown={escapeTo(onRequestClose)}
+      className="mt-4 flex max-w-155 flex-col gap-4 border-l-3 border-l-ac bg-sf p-4"
+    >
       <Field label="Name" htmlFor={id}>
         <input
           id={id}
+          // Opened by an explicit Rename action, so focus goes to the field.
+          autoFocus
           className="input"
           value={name}
           maxLength={REQUEST_LIMITS.displayNameMax}
@@ -357,7 +455,7 @@ function RenameForm({
         >
           Save name
         </Button>
-        <button type="button" className="text-action tap-target" onClick={onClose} disabled={action.pending}>
+        <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
           Cancel
         </button>
       </div>
@@ -368,19 +466,18 @@ function RenameForm({
 function ReplaceUrlForm({
   workspaceId,
   destination,
-  onClose,
+  onCancel,
+  onRequestClose,
+  onDirtyChange,
   onSaved,
-}: {
-  workspaceId: string;
-  destination: DestinationDto;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
+}: InlineFormProps) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
   const action = useAction();
   const id = useId();
   const [url, setUrl] = useState("");
+  const dirty = url !== "";
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const urlError =
     action.error instanceof ApiError && action.error.code === "invalid_webhook_url" ? describeError(action.error) : undefined;
 
@@ -397,7 +494,12 @@ function ReplaceUrlForm({
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 flex max-w-155 flex-col gap-4 border-l-3 border-l-ac bg-sf p-4" autoComplete="off">
+    <form
+      onSubmit={submit}
+      onKeyDown={escapeTo(onRequestClose)}
+      className="mt-4 flex max-w-155 flex-col gap-4 border-l-3 border-l-ac bg-sf p-4"
+      autoComplete="off"
+    >
       <div>
         <p className="label">Current URL</p>
         <p className="break-all font-mono text-[12px]">{destination.webhookUrlMasked}</p>
@@ -415,13 +517,13 @@ function ReplaceUrlForm({
           </li>
         ))}
       </ol>
-      <WebhookUrlInput id={id} label="New webhook URL" value={url} onChange={setUrl} error={urlError} />
+      <WebhookUrlInput id={id} label="New webhook URL" value={url} onChange={setUrl} error={urlError} autoFocus />
       {action.error && !urlError ? <ErrorLine error={action.error} /> : null}
       <div className="flex gap-4">
         <Button type="submit" pending={action.pending} disabled={!action.pending && url.trim().length === 0}>
           Save new URL
         </Button>
-        <button type="button" className="text-action tap-target" onClick={onClose} disabled={action.pending}>
+        <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
           Cancel
         </button>
       </div>
