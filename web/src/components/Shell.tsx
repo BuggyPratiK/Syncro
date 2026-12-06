@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
+import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
+import { useWorkspace } from "../workspace/workspace-context";
 
 /**
  * Syncro mark: a squared-off "S" route joining an outlined node (bottom left)
@@ -18,7 +20,15 @@ export function SyncroMark({ size = 26 }: { size?: number }) {
         strokeWidth="45"
         strokeLinejoin="miter"
       />
-      <rect x="238.5" y="651.5" width="134" height="134" fill="none" stroke="var(--ink)" strokeWidth="45" />
+      <rect
+        x="238.5"
+        y="651.5"
+        width="134"
+        height="134"
+        fill="none"
+        stroke="var(--ink)"
+        strokeWidth="45"
+      />
       <rect x="645" y="232" width="147" height="147" fill="var(--ac)" />
     </svg>
   );
@@ -35,14 +45,27 @@ export function Wordmark({ compact = false }: { compact?: boolean }) {
 }
 
 const NAV = [
-  { n: "01", label: "Repositories", to: PATHS.repositories },
-  { n: "02", label: "Activity", to: PATHS.activity },
-  { n: "03", label: "Destinations", to: PATHS.destinations },
-  { n: "04", label: "Account", to: PATHS.account },
+  { n: "01", label: "Repositories", to: PATHS.repositories, screen: "repositories" },
+  { n: "02", label: "Activity", to: PATHS.activity, screen: "activity" },
+  { n: "03", label: "Destinations", to: PATHS.destinations, screen: "destinations" },
+  { n: "04", label: "Account", to: PATHS.account, screen: "account" },
 ] as const;
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "text-ac font-semibold" : "text-ink";
+}
+
+/**
+ * Pointer-over and focus handlers that load a screen's data before the click.
+ * Reads only; see usePrefetchScreen.
+ */
+function usePrefetchHandlers() {
+  const { workspaceId } = useWorkspace();
+  const prefetch = usePrefetchScreen(workspaceId);
+  return (screen: (typeof NAV)[number]["screen"]) => ({
+    onPointerEnter: () => prefetch(screen),
+    onFocus: () => prefetch(screen),
+  });
 }
 
 export function LegalLinks() {
@@ -60,6 +83,7 @@ export function LegalLinks() {
 
 /** Signed-in layout: sidebar on wide screens, top bar and bottom tabs on mobile. */
 export function Shell({ children }: { children: ReactNode }) {
+  const prefetchOn = usePrefetchHandlers();
   return (
     <div className="min-h-screen lg:flex">
       <aside className="hidden shrink-0 flex-col justify-between border-r border-ru px-4.5 py-6 lg:flex lg:w-44 xl:w-55 xl:px-6 xl:py-7">
@@ -71,9 +95,13 @@ export function Shell({ children }: { children: ReactNode }) {
             <ul>
               {NAV.map((item) => (
                 <li key={item.to} className="border-b border-ru">
-                  <NavLink to={item.to} className={(s) => `flex gap-3 py-2.5 ${navClass(s)}`}>
-                    <span className="font-mono text-[12px] text-mu">{item.n}</span>
-                    <span>{item.label}</span>
+                  <NavLink
+                    to={item.to}
+                    className={(s) => `nav-item flex gap-3 py-2.5 ${navClass(s)}`}
+                    {...prefetchOn(item.screen)}
+                  >
+                    <span className="nav-n font-mono text-[12px]">{item.n}</span>
+                    <span className="nav-label">{item.label}</span>
                   </NavLink>
                 </li>
               ))}
@@ -103,13 +131,27 @@ export function Shell({ children }: { children: ReactNode }) {
             key={item.to}
             to={item.to}
             className={({ isActive }) =>
-              `flex min-h-13 flex-col items-center justify-center border-t-2 text-[11px] ${
-                isActive ? "border-ac text-ac font-semibold" : "border-transparent text-ink"
+              `relative flex min-h-13 flex-col items-center justify-center border-t-2 border-transparent text-[11px] ${
+                isActive ? "text-ac font-semibold" : "text-ink"
               }`
             }
+            {...prefetchOn(item.screen)}
           >
-            <span className="font-mono text-[11px] text-mu">{item.n}</span>
-            <span>{item.label}</span>
+            {({ isActive }) => (
+              <>
+                {isActive ? (
+                  // One shared name across pages: on navigation the browser
+                  // moves this rule from the old tab to the new one.
+                  <ViewTransition name="tab-indicator" share="tab-slide">
+                    <span aria-hidden="true" className="absolute inset-x-0 -top-0.5 h-0.5 bg-ac" />
+                  </ViewTransition>
+                ) : null}
+                <span className={`font-mono text-[11px] ${isActive ? "text-ac" : "text-mu"}`}>
+                  {item.n}
+                </span>
+                <span>{item.label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

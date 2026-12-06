@@ -7,10 +7,16 @@ import {
   type Page,
   type RepoDto,
 } from "@contracts";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useApi } from "./api-context";
-import type { PageParams } from "./types";
+import type { DashboardApi, PageParams } from "./types";
 
 export const queryKeys = {
   me: ["me"] as const,
@@ -26,7 +32,10 @@ export const queryKeys = {
  * installations are capped per workspace). The page guard stops a server
  * that keeps returning cursors from looping forever.
  */
-export async function fetchAllPages<T>(load: (page: PageParams) => Promise<Page<T>>, maxPages = 20): Promise<T[]> {
+export async function fetchAllPages<T>(
+  load: (page: PageParams) => Promise<Page<T>>,
+  maxPages = 20,
+): Promise<T[]> {
   const items: T[] = [];
   let cursor: string | undefined;
   for (let i = 0; i < maxPages; i++) {
@@ -43,43 +52,97 @@ export function useMe() {
   return useQuery<MeDto>({ queryKey: queryKeys.me, queryFn: () => api.getMe() });
 }
 
-export function useInstallations(ws: string) {
-  const api = useApi();
-  return useQuery<InstallationDto[]>({
+// Query definitions shared by the page hooks and by prefetching, so a
+// prefetched entry is exactly what the page would have loaded.
+function installationsQuery(api: DashboardApi, ws: string) {
+  return queryOptions<InstallationDto[]>({
     queryKey: queryKeys.installations(ws),
     queryFn: () => fetchAllPages((p) => api.listInstallations(ws, p)),
   });
 }
 
-export function useRepos(ws: string) {
-  const api = useApi();
-  return useQuery<RepoDto[]>({
+function reposQuery(api: DashboardApi, ws: string) {
+  return queryOptions<RepoDto[]>({
     queryKey: queryKeys.repos(ws),
     queryFn: () => fetchAllPages((p) => api.listRepos(ws, p)),
   });
 }
 
-export function useDestinations(ws: string) {
-  const api = useApi();
-  return useQuery<DestinationDto[]>({
+function destinationsQuery(api: DashboardApi, ws: string) {
+  return queryOptions<DestinationDto[]>({
     queryKey: queryKeys.destinations(ws),
     queryFn: () => fetchAllPages((p) => api.listDestinations(ws, p)),
   });
 }
 
-export function useDeliveries(ws: string) {
-  const api = useApi();
-  return useInfiniteQuery<Page<DeliveryDto>, Error, { pages: Page<DeliveryDto>[] }, readonly unknown[], string | undefined>({
+function deliveriesQuery(api: DashboardApi, ws: string) {
+  return infiniteQueryOptions<
+    Page<DeliveryDto>,
+    Error,
+    { pages: Page<DeliveryDto>[] },
+    readonly unknown[],
+    string | undefined
+  >({
     queryKey: queryKeys.deliveries(ws),
     initialPageParam: undefined,
     queryFn: ({ pageParam }) =>
-      api.listDeliveries(ws, { limit: REQUEST_LIMITS.pageSizeDefault, ...(pageParam ? { cursor: pageParam } : {}) }),
+      api.listDeliveries(ws, {
+        limit: REQUEST_LIMITS.pageSizeDefault,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
     getNextPageParam: (last) => last.nextCursor,
   });
+}
+
+export function useInstallations(ws: string) {
+  return useQuery(installationsQuery(useApi(), ws));
+}
+
+export function useRepos(ws: string) {
+  return useQuery(reposQuery(useApi(), ws));
+}
+
+export function useDestinations(ws: string) {
+  return useQuery(destinationsQuery(useApi(), ws));
+}
+
+export function useDeliveries(ws: string) {
+  return useInfiniteQuery(deliveriesQuery(useApi(), ws));
+}
+
+/**
+ * Warms the cache for a screen the user is about to open (pointer over or
+ * focus on its navigation link). It only issues the list reads that screen
+ * makes anyway, and only when the cached copy is older than the client's
+ * staleTime, so hovering back and forth does not repeat requests.
+ */
+export function usePrefetchScreen(ws: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useCallback(
+    (screen: "repositories" | "activity" | "destinations" | "account") => {
+      switch (screen) {
+        case "repositories":
+        case "destinations":
+          void client.prefetchQuery(reposQuery(api, ws));
+          void client.prefetchQuery(destinationsQuery(api, ws));
+          return;
+        case "activity":
+          void client.prefetchInfiniteQuery(deliveriesQuery(api, ws));
+          return;
+        case "account":
+          return;
+      }
+    },
+    [api, client, ws],
+  );
 }
 
 /** Refreshes everything cached for a workspace after a write. */
 export function useInvalidateWorkspace(ws: string) {
   const client = useQueryClient();
-  return useCallback(() => client.invalidateQueries({ queryKey: queryKeys.workspace(ws) }), [client, ws]);
+  return useCallback(
+    () => client.invalidateQueries({ queryKey: queryKeys.workspace(ws) }),
+    [client, ws],
+  );
 }

@@ -464,6 +464,30 @@
     animation: breathe calc(var(--duration-count) * 2) var(--ease-in-out) infinite alternate;
   }
 
+  /*
+   * Sidebar navigation: on hover the number darkens to the text colour and
+   * the label nudges 2px toward the content (no nudge with reduced motion).
+   * The current page keeps its accent and does not react.
+   */
+  .nav-item .nav-n {
+    color: var(--mu);
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .nav-item .nav-label {
+    display: inline-block;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .nav-item:not([aria-current="page"]):hover .nav-n {
+      color: var(--ink);
+    }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .nav-item:not([aria-current="page"]):hover .nav-label {
+      transform: translateX(2px);
+    }
+  }
+
   /* Reduced motion: fades or nothing. */
   @media (prefers-reduced-motion: reduce) {
     .field-control::after {
@@ -541,5 +565,30 @@
   }
   to {
     opacity: 0.6;
+  }
+}
+
+/*
+ * View transitions. Page changes crossfade at the base duration; the mobile
+ * tab indicator slides from the old tab to the new one; a theme switch
+ * crossfades the whole page (the root snapshot). Browsers without view
+ * transitions apply each change at once. With reduced motion nothing moves:
+ * the crossfades stay, the indicator appears in place.
+ */
+::view-transition-group(root),
+::view-transition-group(.route-fade),
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(.route-fade),
+::view-transition-new(.route-fade) {
+  animation-duration: var(--duration-base);
+}
+::view-transition-group(.tab-slide) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-in-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none !important;
   }
 }

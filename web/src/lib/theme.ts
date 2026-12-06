@@ -6,6 +6,10 @@
  * applied as data-theme on <html>, which the CSS tokens in styles.css read.
  * Storage can be unavailable (private mode, blocked site data); the app then
  * simply follows the system.
+ *
+ * Switching crossfades the page through the View Transitions API where the
+ * browser has it (the duration and the reduced-motion rule live in
+ * styles.css); elsewhere the new theme applies at once.
  */
 
 import { useCallback, useState } from "react";
@@ -46,7 +50,11 @@ export function useThemePreference(): [ThemePreference, (next: ThemePreference) 
     } catch {
       // The choice still applies for this page view.
     }
-    apply(next);
+    if (typeof document.startViewTransition === "function") {
+      document.startViewTransition(() => apply(next));
+    } else {
+      apply(next);
+    }
     setPreference(next);
   }, []);
   return [preference, update];

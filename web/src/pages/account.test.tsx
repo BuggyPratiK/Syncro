@@ -30,13 +30,44 @@ describe("appearance", () => {
   });
 });
 
+describe("theme crossfade", () => {
+  it("applies the theme inside a view transition where the browser has one", async () => {
+    const start = vi.fn((update: () => void) => {
+      update();
+      return {} as ViewTransition;
+    });
+    Object.defineProperty(document, "startViewTransition", { value: start, configurable: true });
+    try {
+      const user = userEvent.setup();
+      renderApp({ path: "/account" });
+      await user.click(await screen.findByRole("radio", { name: /Ink/ }));
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+    } finally {
+      delete (document as { startViewTransition?: unknown }).startViewTransition;
+    }
+  });
+});
+
 describe("installations for repository listing", () => {
   it("lists the newest installation first and shows ID and date", async () => {
     const api = createFixtureApi({ seeded: true });
     vi.spyOn(api, "listInstallations").mockResolvedValue({
       items: [
-        { installationId: "1001", accountLogin: "octo-dev", accountType: "User", status: "active", claimedAt: "2026-11-20T10:00:00.000Z" },
-        { installationId: "2002", accountLogin: "octo-dev", accountType: "User", status: "active", claimedAt: "2026-11-21T10:00:00.000Z" },
+        {
+          installationId: "1001",
+          accountLogin: "octo-dev",
+          accountType: "User",
+          status: "active",
+          claimedAt: "2026-11-20T10:00:00.000Z",
+        },
+        {
+          installationId: "2002",
+          accountLogin: "octo-dev",
+          accountType: "User",
+          status: "active",
+          claimedAt: "2026-11-21T10:00:00.000Z",
+        },
       ],
     });
     renderApp({ path: "/repositories/add", api });
