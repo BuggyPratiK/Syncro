@@ -30,6 +30,11 @@ describe("bundle secret check", () => {
     expect(scan(bundle({ "assets/index.js": "const a=1;", "index.html": "<html></html>" }))).toEqual([]);
   });
 
+  it("ignores the toolbar endpoint variable name copied from a local env file", () => {
+    const env = 'x={VITE_AGENTATION_ENDPOINT:"http://localhost:4747"}';
+    expect(scan(bundle({ "assets/index.js": env }))).toEqual([]);
+  });
+
   it.each([
     ["PEM block", "-----BEGIN RSA PRIVATE KEY-----"],
     ["Discord webhook URL", "https://discord.com/api/webhooks/1/abc"],
