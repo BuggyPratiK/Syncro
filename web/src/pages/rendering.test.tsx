@@ -45,19 +45,24 @@ describe("stored strings", () => {
 });
 
 describe("route guard", () => {
-  it.each(["/", "/repositories", "/activity", "/destinations", "/account", "/onboarding", "/github/setup"])(
-    "shows sign-in and calls no API for %s when signed out",
-    async (path) => {
-      const api = createFixtureApi({ seeded: true });
-      const signIn = vi.fn();
-      renderApp({ path, api, auth: fakeAuth({ isAuthenticated: false, signIn }) });
+  it.each([
+    "/",
+    "/repositories",
+    "/activity",
+    "/destinations",
+    "/account",
+    "/onboarding",
+    "/github/setup",
+  ])("shows sign-in and calls no API for %s when signed out", async (path) => {
+    const api = createFixtureApi({ seeded: true });
+    const signIn = vi.fn();
+    renderApp({ path, api, auth: fakeAuth({ isAuthenticated: false, signIn }) });
 
-      const button = await screen.findByRole("button", { name: "Sign in" });
-      expect(api.calls).toEqual([]);
-      await userEvent.setup().click(button);
-      expect(signIn).toHaveBeenCalledTimes(1);
-    },
-  );
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(api.calls).toEqual([]);
+    await userEvent.setup().click(button);
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
 
   it("keeps the legal pages public", async () => {
     renderApp({ path: "/privacy", auth: fakeAuth({ isAuthenticated: false }) });
@@ -71,5 +76,22 @@ describe("route guard", () => {
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/onboarding"));
     expect(await screen.findByRole("heading", { name: "Connect GitHub" })).toBeVisible();
     expect(api.calls.filter((c) => c.method === "bootstrap")).toHaveLength(1);
+  });
+
+  it("gives the step on screen the taller progress segment", async () => {
+    const { container } = renderApp({
+      path: "/onboarding",
+      api: createFixtureApi({ seeded: false }),
+    });
+    await screen.findByRole("heading", { name: "Connect GitHub" });
+    const current = () => [...container.querySelectorAll("[data-current]")];
+    const segments = () => [...(current()[0]?.parentElement?.children ?? [])];
+
+    expect(current()).toHaveLength(1);
+    expect(segments().indexOf(current()[0]!)).toBe(1);
+
+    await userEvent.click(screen.getByRole("button", { name: /Add a Discord destination/ }));
+    expect(current()).toHaveLength(1);
+    expect(segments().indexOf(current()[0]!)).toBe(3);
   });
 });

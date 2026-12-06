@@ -10,7 +10,14 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useApi } from "../api/api-context";
 import { describeError } from "../api/errors";
-import { queryKeys, useDestinations, useInstallations, useInvalidateWorkspace, useMe, useRepos } from "../api/queries";
+import {
+  queryKeys,
+  useDestinations,
+  useInstallations,
+  useInvalidateWorkspace,
+  useMe,
+  useRepos,
+} from "../api/queries";
 import { Button } from "../components/Button";
 import { PlainLayout } from "../components/Shell";
 import { ErrorLine, Field, LoadingRows, SectionHeader } from "../components/ui";
@@ -75,7 +82,8 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const destinations = useDestinations(workspaceId);
   const [viewing, setViewing] = useState<number | null>(null);
 
-  if (installations.isPending || repos.isPending || destinations.isPending) return <LoadingRows rows={5} />;
+  if (installations.isPending || repos.isPending || destinations.isPending)
+    return <LoadingRows rows={5} />;
   const failed = installations.error ?? repos.error ?? destinations.error;
   if (failed || !installations.data || !repos.data || !destinations.data) {
     return (
@@ -95,13 +103,19 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const activeDestinationIds = new Set(activeDestinations.map((d) => d.destinationId));
   const steps: StepDef[] = [
     { n: "00", title: "Sign in", done: true },
-    { n: "01", title: "Connect GitHub", done: installations.data.some((i) => i.status === "active") },
+    {
+      n: "01",
+      title: "Connect GitHub",
+      done: installations.data.some((i) => i.status === "active"),
+    },
     { n: "02", title: "Choose repositories", done: activeRepos.length > 0 },
     { n: "03", title: "Add a Discord destination", done: activeDestinations.length > 0 },
     {
       n: "04",
       title: "Assign the destination",
-      done: activeRepos.some((r) => r.destinationId !== undefined && activeDestinationIds.has(r.destinationId)),
+      done: activeRepos.some(
+        (r) => r.destinationId !== undefined && activeDestinationIds.has(r.destinationId),
+      ),
     },
   ];
   const firstOpen = steps.findIndex((s) => !s.done);
@@ -111,13 +125,23 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   return (
     <div>
       <div className="mb-8 flex flex-col gap-3">
-        <div className="flex gap-1" aria-hidden="true">
+        {/* The step on screen gets a taller segment; the row keeps the taller
+            height, so switching steps never moves the content below. */}
+        <div className="flex h-1.25 items-end gap-1" aria-hidden="true">
           {steps.map((s, i) => (
-            <span key={s.n} className={`h-0.75 flex-1 ${s.done ? "bg-ink" : i === shown ? "bg-ac" : "bg-ru"}`} />
+            <span
+              key={s.n}
+              data-current={i === shown || undefined}
+              className={`flex-1 transition-colors ${i === shown ? "h-1.25" : "h-0.75"} ${
+                s.done ? "bg-ink" : i === shown ? "bg-ac" : "bg-ru"
+              }`}
+            />
           ))}
         </div>
         <p className="text-[13px] text-mu">
-          {complete ? "Setup complete" : `Step ${firstOpen + 1} of ${steps.length} · ${steps[firstOpen].title}`}
+          {complete
+            ? "Setup complete"
+            : `Step ${firstOpen + 1} of ${steps.length} · ${steps[firstOpen].title}`}
         </p>
       </div>
 
@@ -134,7 +158,9 @@ function Steps({ workspaceId }: { workspaceId: string }) {
                 <StepGlyph state={s.done ? "done" : i === firstOpen ? "current" : "upcoming"} />
                 <span className="font-mono text-[12px] text-mu">{s.n}</span>
                 <span>{s.title}</span>
-                <span className="sr-only">{s.done ? "(done)" : i === firstOpen ? "(current)" : "(not started)"}</span>
+                <span className="sr-only">
+                  {s.done ? "(done)" : i === firstOpen ? "(current)" : "(not started)"}
+                </span>
               </button>
             </li>
           ))}
@@ -161,13 +187,28 @@ function Steps({ workspaceId }: { workspaceId: string }) {
 
 function StepGlyph({ state }: { state: "done" | "current" | "upcoming" }) {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false" className="shrink-0">
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      focusable="false"
+      className="shrink-0"
+    >
       {state === "done" ? (
         <circle cx="6" cy="6" r="5" fill="var(--ink)" />
       ) : state === "current" ? (
         <circle cx="6" cy="6" r="4.75" fill="none" stroke="var(--ac)" strokeWidth="1.5" />
       ) : (
-        <circle cx="6" cy="6" r="4.75" fill="none" stroke="var(--mu)" strokeWidth="1.5" strokeDasharray="2 2" />
+        <circle
+          cx="6"
+          cy="6"
+          r="4.75"
+          fill="none"
+          stroke="var(--mu)"
+          strokeWidth="1.5"
+          strokeDasharray="2 2"
+        />
       )}
     </svg>
   );
@@ -199,15 +240,15 @@ function StepPanel({
       return (
         <StepBody title="Connect GitHub">
           <p>
-            Install the Syncro GitHub App on your account and choose which repositories it can see. GitHub then
-            returns you here.
+            Install the Syncro GitHub App on your account and choose which repositories it can see.
+            GitHub then returns you here.
           </p>
           <ul className="list-disc pl-5 text-[13px] text-mu">
             <li>Personal accounts are supported.</li>
             {ORG_INSTALLATIONS_SUPPORTED ? (
               <li>
-                For an organization, you must be an organization admin, and the organization must approve the App’s
-                read-only access to its member list.
+                For an organization, you must be an organization admin, and the organization must
+                approve the App’s read-only access to its member list.
               </li>
             ) : (
               <li>Organization installations are not supported yet.</li>
@@ -215,8 +256,9 @@ function StepPanel({
           </ul>
           <ConnectGitHubButton workspaceId={workspaceId} installationCount={installationCount} />
           <p className="text-[12px] text-mu">
-            Ended up on GitHub instead of back here? The app was probably installed on that account before.
-            Uninstall it in GitHub (Settings, Applications, Installed GitHub Apps), then connect again.
+            Ended up on GitHub instead of back here? The app was probably installed on that account
+            before. Uninstall it in GitHub (Settings, Applications, Installed GitHub Apps), then
+            connect again.
           </p>
         </StepBody>
       );
@@ -231,10 +273,14 @@ function StepPanel({
         <StepBody title="Add a Discord destination">
           <p>Paste the webhook URL of the Discord channel that should receive notifications.</p>
           <p className="text-[13px] text-mu">
-            Everyone in that channel will see commit messages and pull request titles, including from private
-            repositories.
+            Everyone in that channel will see commit messages and pull request titles, including
+            from private repositories.
           </p>
-          <DestinationForm workspaceId={workspaceId} activeCount={activeDestinations.length} onCreated={onNext} />
+          <DestinationForm
+            workspaceId={workspaceId}
+            activeCount={activeDestinations.length}
+            onCreated={onNext}
+          />
         </StepBody>
       );
     default:
@@ -305,7 +351,12 @@ function AssignForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
       <Field label="Destination" htmlFor={selectId}>
-        <select id={selectId} className="input" value={destinationId} onChange={(e) => setDestinationId(e.target.value)}>
+        <select
+          id={selectId}
+          className="input"
+          value={destinationId}
+          onChange={(e) => setDestinationId(e.target.value)}
+        >
           {destinations.map((d) => (
             <option key={d.destinationId} value={d.destinationId}>
               {d.displayName}
@@ -333,7 +384,9 @@ function AssignForm({
                 />
                 <span className="font-mono text-[12px]">{r.fullName}</span>
               </label>
-              {failures[r.repoId] ? <p className="mt-1 pl-7 text-[12px] text-er">{failures[r.repoId]}</p> : null}
+              {failures[r.repoId] ? (
+                <p className="mt-1 pl-7 text-[12px] text-er">{failures[r.repoId]}</p>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -343,7 +396,11 @@ function AssignForm({
       </p>
       {action.error ? <ErrorLine error={action.error} /> : null}
       <div>
-        <Button type="submit" pending={action.pending} disabled={!action.pending && chosen.size === 0}>
+        <Button
+          type="submit"
+          pending={action.pending}
+          disabled={!action.pending && chosen.size === 0}
+        >
           Assign destination
         </Button>
       </div>
