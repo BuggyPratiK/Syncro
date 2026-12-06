@@ -12,6 +12,7 @@ declare global {
     readonly VITE_API_RESOURCE?: string;
     readonly VITE_API_BASE?: string;
     readonly VITE_FIXTURES?: string;
+    readonly VITE_FIXTURES_SAMPLE?: string;
   }
 }
 
