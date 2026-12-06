@@ -4,6 +4,7 @@
  * non-secret webhook ID. Replacing a URL is write-only.
  */
 
+import { Button } from "../components/Button";
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto } from "@contracts";
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
@@ -230,14 +231,15 @@ function DestinationBlock({
               </button>
             </>
           ) : (
-            <button
-              type="button"
-              className="text-action tap-target"
+            <Button
+              variant="text"
+              className="tap-target"
               onClick={() => void setActive(true)}
-              disabled={action.pending || atLimit}
+              pending={action.pending}
+              disabled={!action.pending && atLimit}
             >
-              {action.pending ? "Reactivating…" : "Reactivate"}
-            </button>
+              Reactivate
+            </Button>
           )}
         </div>
       ) : null}
@@ -348,13 +350,13 @@ function RenameForm({
       </Field>
       {action.error ? <ErrorLine error={action.error} /> : null}
       <div className="flex gap-4">
-        <button
+        <Button
           type="submit"
-          className="btn-primary"
-          disabled={action.pending || trimmed.length === 0 || trimmed === destination.displayName}
+          pending={action.pending}
+          disabled={!action.pending && (trimmed.length === 0 || trimmed === destination.displayName)}
         >
-          {action.pending ? "Saving…" : "Save name"}
-        </button>
+          Save name
+        </Button>
         <button type="button" className="text-action tap-target" onClick={onClose} disabled={action.pending}>
           Cancel
         </button>
@@ -416,9 +418,9 @@ function ReplaceUrlForm({
       <WebhookUrlInput id={id} label="New webhook URL" value={url} onChange={setUrl} error={urlError} />
       {action.error && !urlError ? <ErrorLine error={action.error} /> : null}
       <div className="flex gap-4">
-        <button type="submit" className="btn-primary" disabled={action.pending || url.trim().length === 0}>
-          {action.pending ? "Saving…" : "Save new URL"}
-        </button>
+        <Button type="submit" pending={action.pending} disabled={!action.pending && url.trim().length === 0}>
+          Save new URL
+        </Button>
         <button type="button" className="text-action tap-target" onClick={onClose} disabled={action.pending}>
           Cancel
         </button>

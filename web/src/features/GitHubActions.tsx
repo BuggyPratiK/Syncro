@@ -4,6 +4,7 @@
  * callback (`/github/setup`).
  */
 
+import { Button } from "../components/Button";
 import { WORKSPACE_LIMITS, type InstallationDto } from "@contracts";
 import { useId, useState } from "react";
 import { useApi } from "../api/api-context";
@@ -35,14 +36,14 @@ export function ConnectGitHubButton({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <button
-          type="button"
-          className={secondary ? "btn-secondary" : "btn-primary"}
+        <Button
+          variant={secondary ? "secondary" : "primary"}
           onClick={() => void connect()}
-          disabled={action.pending || atLimit}
+          pending={action.pending}
+          disabled={atLimit}
         >
-          {action.pending ? "Opening GitHub…" : label}
-        </button>
+          {label}
+        </Button>
       </div>
       {atLimit ? (
         <p className="text-[12px] text-mu">
@@ -116,9 +117,9 @@ export function LoadRepositoriesButton({
         </p>
       )}
       <div>
-        <button type="button" className="btn-primary" onClick={() => void load()} disabled={action.pending}>
-          {action.pending ? "Opening GitHub…" : "Load repositories from GitHub"}
-        </button>
+        <Button onClick={() => void load()} pending={action.pending}>
+          Load repositories from GitHub
+        </Button>
       </div>
       {action.error ? <ErrorLine error={action.error} /> : null}
     </div>

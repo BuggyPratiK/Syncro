@@ -3,8 +3,10 @@
  * grouping by hairline rules, no cards, shadows or nested boxes.
  */
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Button } from "./Button";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { describeError } from "../api/errors";
+import { staggerDelay } from "../lib/motion";
 import { StatusMark } from "./StatusMark";
 
 export function PageHeader({
@@ -75,13 +77,17 @@ export function SuccessLine({ message, onDone }: { message: string; onDone: () =
     return () => window.clearTimeout(timer);
   }, [onDone]);
   return (
-    <p role="status" className="flex items-center gap-2 text-[13px]">
+    <p role="status" className="stamp flex items-center gap-2 text-[13px]">
       <StatusMark kind="ok" label={message} />
     </p>
   );
 }
 
-/** Ruled placeholder rows: same rhythm as real rows, no spinner or shimmer. */
+/**
+ * Ruling skeleton: placeholder rows with the same rhythm as real rows. Their
+ * rules draw in top to bottom and the text blocks breathe until data arrives;
+ * no spinner or shimmer.
+ */
 export function LoadingRows({ rows = 4 }: { rows?: number }) {
   return (
     <div aria-busy="true">
@@ -89,10 +95,15 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
         Loading…
       </p>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex gap-6 border-b border-ru py-2.75" aria-hidden="true">
-          <span className="h-3.5 w-24 bg-ru/40" />
-          <span className="h-3.5 w-48 bg-ru/40" />
-          <span className="h-3.5 flex-1 bg-ru/40" />
+        <div
+          key={i}
+          className="skeleton-row flex gap-6 py-2.75"
+          aria-hidden="true"
+          style={{ "--row-delay": `${staggerDelay(i)}ms` } as CSSProperties}
+        >
+          <span className="skeleton-block h-3.5 w-24" />
+          <span className="skeleton-block h-3.5 w-48" />
+          <span className="skeleton-block h-3.5 flex-1" />
         </div>
       ))}
     </div>
@@ -147,7 +158,7 @@ export function Field({
       <label htmlFor={htmlFor} className="label">
         {label}
       </label>
-      {children}
+      <div className="field-control">{children}</div>
       {hint ? <p className="text-[12px] text-mu">{hint}</p> : null}
       {error ? (
         <p className="text-[12px] text-er" role="alert">
@@ -204,14 +215,9 @@ export function ConfirmDialog({
           <button ref={cancelRef} type="button" className="text-action tap-target" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
-          <button
-            type="button"
-            className={destructive ? "btn-primary bg-er" : "btn-primary"}
-            onClick={onConfirm}
-            disabled={busy}
-          >
-            {busy ? "Working…" : confirmLabel}
-          </button>
+          <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} pending={busy}>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </div>

@@ -246,16 +246,34 @@
     letter-spacing: 0.09em;
     color: var(--mu);
   }
-  /* Text action: underlined, inherits ink. */
+  /*
+   * Text action: underlined, inherits its colour. On hover the underline
+   * drops 1px and darkens to the text colour.
+   */
   .text-action {
     text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
     cursor: pointer;
     white-space: nowrap;
+    transition-property: text-underline-offset, text-decoration-color, color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
   }
-  .text-action:disabled {
+  @media (hover: hover) {
+    .text-action:hover:not(:disabled, [aria-disabled="true"]) {
+      text-underline-offset: 4px;
+      text-decoration-color: currentColor;
+    }
+  }
+  .text-action:disabled,
+  .text-action[aria-disabled="true"] {
     color: var(--mu);
     cursor: not-allowed;
+  }
+  .text-action[aria-busy="true"] {
+    cursor: progress;
   }
   /* Standalone actions (not links inside running text) get a 44px touch
      height on phones; from the sm breakpoint they size to their text. */
@@ -275,36 +293,212 @@
     padding: 9px 10px;
     color: var(--ink);
   }
+  .input::placeholder {
+    color: var(--mu);
+  }
   @media (max-width: 600px) {
     .input {
       padding: 12px;
       font-size: 16px;
     }
   }
+  /*
+   * Focus underline for a field's control: a 2px accent rule draws from the
+   * left while the control has focus. It adds to the focus outline, which
+   * always stays.
+   */
+  .field-control {
+    position: relative;
+  }
+  .field-control::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: var(--ac);
+    border-radius: 0 0 3px 3px;
+    pointer-events: none;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+  .field-control:focus-within::after {
+    transform: scaleX(1);
+  }
+
+  /*
+   * Buttons. A pending button keeps its label and width, stays focusable
+   * (aria-disabled, so keyboard focus is not lost) and shows a 2px progress
+   * rule along its inside bottom edge.
+   */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    position: relative;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 3px;
+    white-space: nowrap;
+    transition-property: background-color, border-color, color, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
   .btn-primary {
     background: var(--ac);
     color: var(--on);
-    font-size: 13px;
-    font-weight: 500;
     padding: 11px 20px;
-    border-radius: 3px;
-    white-space: nowrap;
   }
-  .btn-primary:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+  .btn-danger {
+    background: var(--er);
+    color: var(--on);
+    padding: 11px 20px;
   }
   .btn-secondary {
     border: 1px solid var(--ink);
     color: var(--ink);
-    font-size: 13px;
-    font-weight: 500;
     padding: 10px 18px;
-    border-radius: 3px;
-    white-space: nowrap;
   }
-  .btn-secondary:disabled {
+  /* Hover shifts the fill about 6 % toward --ink: darker on Paper, lighter on Ink. */
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in oklab, var(--ac), var(--ink) 6%);
+    }
+    .btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in oklab, var(--er), var(--ink) 6%);
+    }
+    .btn-secondary:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in oklab, var(--ink) 6%, transparent);
+    }
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger):active:not(:disabled, [aria-disabled="true"]) {
+    transition-duration: var(--duration-press);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.btn-primary, .btn-secondary, .btn-danger):active:not(:disabled, [aria-disabled="true"]) {
+      transform: scale(0.98);
+    }
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger):disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"] {
+    cursor: progress;
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: currentColor;
+    border-radius: 0 0 3px 3px;
+    animation: pending-rule calc(var(--duration-count) * 2) var(--ease-in-out) infinite;
+  }
+
+  /* Stamp: a status glyph that just became true scales in once. */
+  .stamp [data-glyph] {
+    animation: stamp var(--duration-fast) var(--ease-out) both;
+  }
+
+  /*
+   * Ruling skeleton: each placeholder row's rule draws left to right, rows in
+   * order top to bottom (the delay is set per row), while the text blocks
+   * breathe between 40 % and 60 % opacity until real content replaces them.
+   */
+  .skeleton-row {
+    position: relative;
+  }
+  .skeleton-row::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 1px;
+    background: var(--ru);
+    transform-origin: left;
+    animation: rule-draw var(--duration-rule) var(--ease-out) both;
+    animation-delay: var(--row-delay, 0ms);
+  }
+  .skeleton-block {
+    background: var(--ru);
+    animation: breathe calc(var(--duration-count) * 2) var(--ease-in-out) infinite alternate;
+  }
+
+  /* Reduced motion: fades or nothing. */
+  @media (prefers-reduced-motion: reduce) {
+    .field-control::after {
+      transform: none;
+      opacity: 0;
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+    .field-control:focus-within::after {
+      opacity: 1;
+    }
+    :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"]::after {
+      animation: none;
+      opacity: 0.6;
+    }
+    .stamp [data-glyph] {
+      animation-name: fade-in;
+    }
+    .skeleton-row::after {
+      animation: none;
+    }
+    .skeleton-block {
+      animation: none;
+      opacity: 0.5;
+    }
+  }
+}
+
+@keyframes pending-rule {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  50% {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+  50.01% {
+    transform: scaleX(1);
+    transform-origin: right;
+  }
+  100% {
+    transform: scaleX(0);
+    transform-origin: right;
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rule-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.6;
   }
 }

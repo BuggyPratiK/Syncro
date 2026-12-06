@@ -1,3 +1,4 @@
+import { Button } from "../components/Button";
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto } from "@contracts";
 import { useId, useState, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
@@ -69,13 +70,13 @@ export function DestinationForm({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-4">
-        <button
+        <Button
           type="submit"
-          className="btn-primary"
-          disabled={action.pending || atLimit || !displayName.trim() || !webhookUrl.trim()}
+          pending={action.pending}
+          disabled={!action.pending && (atLimit || !displayName.trim() || !webhookUrl.trim())}
         >
-          {action.pending ? "Saving…" : "Save destination"}
-        </button>
+          Save destination
+        </Button>
         {onCancel ? (
           <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
             Cancel

@@ -4,6 +4,7 @@
  * listing again and is the authority.
  */
 
+import { Button } from "../components/Button";
 import {
   DEFAULT_WATCHED_BRANCH,
   REQUEST_LIMITS,
@@ -240,9 +241,9 @@ function ChooserForm({
       {stopError ? <ErrorLine error={stopError} /> : null}
 
       <div>
-        <button type="submit" className="btn-primary" disabled={busy || selected.size === 0 || overLimit}>
-          {busy ? "Adding…" : selected.size > 1 ? `Add ${selected.size} repositories` : "Add repository"}
-        </button>
+        <Button type="submit" pending={busy} disabled={!busy && (selected.size === 0 || overLimit)}>
+          {selected.size > 1 ? `Add ${selected.size} repositories` : "Add repository"}
+        </Button>
       </div>
     </form>
   );

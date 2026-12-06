@@ -5,6 +5,7 @@
  * count toward the active-repository limit.
  */
 
+import { Button } from "../components/Button";
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto, type UpdateRepoBody } from "@contracts";
 import { useCallback, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router";
@@ -318,13 +319,13 @@ function EditPanel({
         {!canWrite ? <DisabledNote>Only the workspace owner can change repositories.</DisabledNote> : null}
 
         <div className="flex flex-wrap items-center gap-4 border-t border-ru pt-4">
-          <button
+          <Button
             type="submit"
-            className="btn-primary"
-            disabled={!canWrite || !dirty || action.pending || resumingAtLimit}
+            pending={action.pending}
+            disabled={!action.pending && (!canWrite || !dirty || resumingAtLimit)}
           >
-            {action.pending ? "Saving…" : "Save changes"}
-          </button>
+            Save changes
+          </Button>
           <button type="button" className="text-action tap-target" onClick={onClose} disabled={action.pending}>
             Cancel
           </button>

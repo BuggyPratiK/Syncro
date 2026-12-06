@@ -5,6 +5,7 @@
  * stored summary and (masked) error text.
  */
 
+import { Button } from "../components/Button";
 import type { DeliveryDto } from "@contracts";
 import { useState } from "react";
 import { useDeliveries } from "../api/queries";
@@ -90,14 +91,14 @@ export function ActivityPage() {
       <div className="mt-4 flex items-center justify-between gap-4 text-[13px]">
         <span className="text-mu">{items.length} shown</span>
         {deliveries.hasNextPage ? (
-          <button
-            type="button"
-            className="text-action tap-target"
+          <Button
+            variant="text"
+            className="tap-target"
             onClick={() => void deliveries.fetchNextPage()}
-            disabled={deliveries.isFetchingNextPage}
+            pending={deliveries.isFetchingNextPage}
           >
-            {deliveries.isFetchingNextPage ? "Loading…" : "Load older →"}
-          </button>
+            Load older →
+          </Button>
         ) : (
           <span className="text-mu">No older activity</span>
         )}

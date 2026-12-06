@@ -4,6 +4,7 @@
  * server, so the page resumes correctly after a reload or a GitHub redirect.
  */
 
+import { Button } from "../components/Button";
 import { ORG_INSTALLATIONS_SUPPORTED, type DestinationDto, type RepoDto } from "@contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -342,9 +343,9 @@ function AssignForm({
       </p>
       {action.error ? <ErrorLine error={action.error} /> : null}
       <div>
-        <button type="submit" className="btn-primary" disabled={action.pending || chosen.size === 0}>
-          {action.pending ? "Saving…" : "Assign destination"}
-        </button>
+        <Button type="submit" pending={action.pending} disabled={!action.pending && chosen.size === 0}>
+          Assign destination
+        </Button>
       </div>
     </form>
   );
