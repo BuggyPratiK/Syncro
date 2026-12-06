@@ -4,10 +4,10 @@
  * callback (`/github/setup`).
  */
 
-import { Button } from "../components/Button";
 import { WORKSPACE_LIMITS, type InstallationDto } from "@contracts";
 import { useId, useState } from "react";
 import { useApi } from "../api/api-context";
+import { Button } from "../components/Button";
 import { ErrorLine } from "../components/ui";
 import { rememberAuthorizeInstallation } from "../github/pending-authorize";
 import { goToGitHub } from "../github/redirect";

@@ -4,7 +4,6 @@
  * server, so the page resumes correctly after a reload or a GitHub redirect.
  */
 
-import { Button } from "../components/Button";
 import { ORG_INSTALLATIONS_SUPPORTED, type DestinationDto, type RepoDto } from "@contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -12,6 +11,7 @@ import { Link } from "react-router";
 import { useApi } from "../api/api-context";
 import { describeError } from "../api/errors";
 import { queryKeys, useDestinations, useInstallations, useInvalidateWorkspace, useMe, useRepos } from "../api/queries";
+import { Button } from "../components/Button";
 import { PlainLayout } from "../components/Shell";
 import { ErrorLine, Field, LoadingRows, SectionHeader } from "../components/ui";
 import { DestinationForm } from "../features/DestinationForm";

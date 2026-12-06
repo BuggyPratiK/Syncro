@@ -4,7 +4,6 @@
  * listing again and is the authority.
  */
 
-import { Button } from "../components/Button";
 import {
   DEFAULT_WATCHED_BRANCH,
   REQUEST_LIMITS,
@@ -16,6 +15,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
 import { useDestinations, useInstallations, useInvalidateWorkspace, useRepos } from "../api/queries";
+import { Button } from "../components/Button";
 import { StatusMark } from "../components/StatusMark";
 import { ErrorLine, Field, LoadingRows, SectionHeader } from "../components/ui";
 import { useListing } from "../github/listing-store";
