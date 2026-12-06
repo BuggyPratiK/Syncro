@@ -41,6 +41,47 @@
 }
 
 /*
+ * Metric-matched fallbacks: until a web font arrives, text renders in a local
+ * font scaled to the same width and line box, so the swap moves nothing.
+ * Values were measured in Chrome against Georgia, Arial and Courier New, which
+ * ship with both Windows and macOS. Re-measure if a font file changes.
+ */
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Georgia");
+  size-adjust: 97.25%;
+  ascent-override: 76.09%;
+  descent-override: 27.76%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-weight: 100 500;
+  src: local("Arial");
+  size-adjust: 102.3%;
+  ascent-override: 94.82%;
+  descent-override: 24.44%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-weight: 600 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 102.3%;
+  ascent-override: 94.82%;
+  descent-override: 24.44%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Courier New");
+  size-adjust: 100%;
+  ascent-override: 102.02%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+/*
  * Theme tokens. Paper (light) is the default; Ink (dark) is tuned separately,
  * not inverted. Ink follows the system preference unless the user chose a
  * theme, which sets data-theme on <html> (see src/lib/theme.ts).
@@ -57,6 +98,22 @@
   --ok: #2f6b45;
   --wa: #8a5b0c;
   --er: #a52a12;
+
+  /*
+   * Motion durations, mirrored in src/lib/motion.ts (a test keeps the two in
+   * step). Components use these and the --ease-* curves below, never raw
+   * values. Exits run at about 70 % of the matching enter duration.
+   */
+  --duration-press: 80ms;
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-sheet: 240ms;
+  --duration-rule: 280ms;
+  --duration-count: 600ms;
+  --stagger-step: 30ms;
+
+  /* Height of the fixed mobile tab bar (Shell: 52px items plus a 1px top rule). */
+  --tabbar-height: 53px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -89,6 +146,30 @@
   --er: #f28d72;
 }
 
+/*
+ * The design system allows only the ten colour tokens, the two radii and no
+ * shadows or blur, so Tailwind's defaults for those namespaces are cleared:
+ * a class such as bg-blue-500, shadow-md, blur-sm or rounded-lg does not
+ * compile at all.
+ */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --radius-*: initial;
+  --ease-*: initial;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-in-out);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-sf: var(--sf);
@@ -101,9 +182,9 @@
   --color-wa: var(--wa);
   --color-er: var(--er);
 
-  --font-serif: "Newsreader", Georgia, serif;
-  --font-sans: "Instrument Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-serif: "Newsreader", "Newsreader Fallback", Georgia, serif;
+  --font-sans: "Instrument Sans", "Instrument Sans Fallback", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, monospace;
 
   --radius-xs: 2px;
   --radius-sm: 3px;
@@ -115,11 +196,41 @@
     background: var(--bg);
     color: var(--ink);
   }
+  html {
+    /* Native checkboxes, radios and the text caret use the accent token
+       instead of the browser's own blue. */
+    accent-color: var(--ac);
+    caret-color: var(--ac);
+    /* Keep focused or scrolled-to elements clear of the fixed mobile tab bar
+       (WCAG 2.2, 2.4.11 Focus Not Obscured). */
+    scroll-padding-top: 16px;
+    scroll-padding-bottom: calc(var(--tabbar-height) + 16px);
+    @variant lg {
+      scroll-padding-bottom: 16px;
+    }
+  }
   body {
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
+    /* Counts, times and IDs change in place; equal-width digits stop the
+       text around them from shifting. */
+    font-variant-numeric: tabular-nums;
+  }
+  /*
+   * Reduced motion: movement is opt-in per component (transform animations
+   * sit behind motion-safe: or check prefersReducedMotion()). As a safety
+   * net, no animation loops and scrolling never animates. Colour and opacity
+   * fades remain, as the design system allows.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--ac);
