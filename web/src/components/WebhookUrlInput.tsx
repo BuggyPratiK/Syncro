@@ -9,7 +9,7 @@
  *   keystroke, and clears as soon as the value looks right.
  */
 
-import { useRef, useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import { looksLikeDiscordWebhook, WEBHOOK_HINT, WEBHOOK_SHAPE_WARNING } from "../lib/discord-hint";
 import { Field } from "./ui";
 
@@ -21,6 +21,7 @@ export function WebhookUrlInput({
   error,
   disabled,
   autoFocus,
+  inputRef,
 }: {
   id: string;
   label?: string;
@@ -30,6 +31,8 @@ export function WebhookUrlInput({
   disabled?: boolean;
   /** Only when the field is opened by an explicit action, such as Replace URL. */
   autoFocus?: boolean;
+  /** For a dialog that moves focus to the field itself when it opens. */
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   const [checked, setChecked] = useState(false);
   // A cleared field (by the user, or by the parent after a submit) starts
@@ -47,6 +50,7 @@ export function WebhookUrlInput({
       error={error}
     >
       <input
+        ref={inputRef}
         id={id}
         type="password"
         className="input font-mono text-[12px]"

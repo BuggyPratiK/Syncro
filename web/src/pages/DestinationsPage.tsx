@@ -1,16 +1,30 @@
 /**
  * Destinations: one ruled block per Discord destination. Stored webhook URLs
  * are never shown; the API returns only a masked form built from the
- * non-secret webhook ID. Replacing a URL is write-only.
+ * non-secret webhook ID. Replacing a URL is write-only: inline on wider
+ * screens, a full-screen sheet on phones.
+ *
+ * Send test and the Slack and Telegram providers have no backend yet. They
+ * are shown, disabled or marked planned, rather than hidden or faked.
  */
 
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto } from "@contracts";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
-import { Shell } from "../components/Shell";
+import { Dialog } from "../components/Dialog";
+import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
 import {
@@ -28,6 +42,8 @@ import { DestinationForm } from "../features/DestinationForm";
 import { destinationStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
+import { SM_UP, useMediaQuery } from "../lib/use-media-query";
+import { useSeal, type Seal } from "../lib/use-seal";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
 
 export function DestinationsPage() {
@@ -37,7 +53,11 @@ export function DestinationsPage() {
   const repos = useRepos(workspaceId);
   const [adding, setAdding] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
-  const clearSuccess = useCallback(() => setSuccess(null), []);
+  const { seal, mark: markSealed, clear: clearSeal } = useSeal();
+  const clearSuccess = useCallback(() => {
+    setSuccess(null);
+    clearSeal();
+  }, [clearSeal]);
 
   const activeCount = destinations.data?.filter((d) => d.status === "active").length ?? 0;
   const atLimit = activeCount >= WORKSPACE_LIMITS.activeDestinations;
@@ -48,7 +68,12 @@ export function DestinationsPage() {
       title="Destinations"
       actions={
         canWrite && !adding ? (
-          <button type="button" className="btn-primary" onClick={() => setAdding(true)} disabled={atLimit || !destinations.data}>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setAdding(true)}
+            disabled={atLimit || !destinations.data}
+          >
             Add destination
           </button>
         ) : null
@@ -56,7 +81,8 @@ export function DestinationsPage() {
     >
       {destinations.data ? (
         <p className="mt-2 text-[13px] text-mu">
-          {activeCount} of {WORKSPACE_LIMITS.activeDestinations} active destinations. Only Discord is supported.
+          {activeCount} of {WORKSPACE_LIMITS.activeDestinations} active destinations. Only Discord
+          is supported.
         </p>
       ) : null}
       {success ? (
@@ -142,11 +168,30 @@ export function DestinationsPage() {
             usedBy={repos.data.filter((r) => r.destinationId === d.destinationId)}
             canWrite={canWrite}
             atLimit={atLimit}
-            onSuccess={setSuccess}
+            seal={seal?.id === d.destinationId ? seal : null}
+            onSuccess={(message, statusChanged) => {
+              setSuccess(message);
+              markSealed(d.destinationId, statusChanged);
+            }}
           />
         ))}
       </div>
+      <PlannedProviders />
     </Shell>
+  );
+}
+
+/** Providers with no configuration yet; shown dashed, as "not real yet". */
+function PlannedProviders() {
+  return (
+    <section
+      aria-label="Planned providers"
+      className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-2 border-t border-dashed border-ru pt-4 text-[13px]"
+    >
+      <StatusMark kind="planned" label="Slack · planned" />
+      <StatusMark kind="planned" label="Telegram · planned" />
+      <span className="text-mu">Only Discord can be configured today.</span>
+    </section>
   );
 }
 
@@ -158,6 +203,7 @@ function DestinationBlock({
   usedBy,
   canWrite,
   atLimit,
+  seal,
   onSuccess,
 }: {
   workspaceId: string;
@@ -165,12 +211,23 @@ function DestinationBlock({
   usedBy: RepoDto[];
   canWrite: boolean;
   atLimit: boolean;
-  onSuccess: (message: string) => void;
+  seal: Seal | null;
+  /** After a confirmed write; `statusChanged` for activate and deactivate. */
+  onSuccess: (message: string, statusChanged: boolean) => void;
 }) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
   const action = useAction();
+  const wide = useMediaQuery(SM_UP);
   const [mode, setMode] = useState<Mode>("idle");
+  // The phone sheet's form exists only while the sheet is open or animating
+  // out, and remounts on every open and close, so a typed URL never outlives
+  // the sheet.
+  const [sheetSession, setSheetSession] = useState(0);
+  const [sheetMounted, setSheetMounted] = useState(false);
+  const sheetHeadingId = useId();
+  const sheetInputRef = useRef<HTMLInputElement>(null);
+  const sendTestNoteId = useId();
   const [formDirty, setFormDirty] = useState(false);
   // Keeps the confirmation busy until the list has refetched, so focus is
   // returned only once the Deactivate button has been replaced.
@@ -188,12 +245,25 @@ function DestinationBlock({
 
   function openMode(next: Mode) {
     guard.attempt(() => {
+      if (next === "replace") {
+        setSheetSession((n) => n + 1);
+        setSheetMounted(true);
+      }
       setMode(next);
       setFormDirty(false);
     });
   }
   function closeForm() {
-    focusAfterClose.current = mode === "rename" ? renameRef.current : mode === "replace" ? replaceRef.current : null;
+    // The phone sheet returns focus itself once it has animated out.
+    const inSheet = mode === "replace" && !wide;
+    focusAfterClose.current = inSheet
+      ? null
+      : mode === "rename"
+        ? renameRef.current
+        : mode === "replace"
+          ? replaceRef.current
+          : null;
+    if (mode === "replace") setSheetSession((n) => n + 1);
     setMode("idle");
     setFormDirty(false);
   }
@@ -209,12 +279,15 @@ function DestinationBlock({
   // keep keyboard focus on the block instead of losing it to the page.
   const wasActive = useRef(active);
   useEffect(() => {
-    if (active && !wasActive.current && document.activeElement === document.body) renameRef.current?.focus();
+    if (active && !wasActive.current && document.activeElement === document.body)
+      renameRef.current?.focus();
     wasActive.current = active;
   }, [active]);
 
   async function setActive(isActive: boolean) {
-    const result = await action.run(() => api.updateDestination(workspaceId, destination.destinationId, { isActive }));
+    const result = await action.run(() =>
+      api.updateDestination(workspaceId, destination.destinationId, { isActive }),
+    );
     if (result.ok) {
       setFinishing(true);
       try {
@@ -223,13 +296,17 @@ function DestinationBlock({
         setFinishing(false);
         setMode("idle");
       }
-      onSuccess(isActive ? "Destination reactivated" : "Destination deactivated");
+      onSuccess(isActive ? "Destination reactivated" : "Destination deactivated", true);
     }
   }
 
   return (
-    <section className="border-t border-ink pt-4" aria-labelledby={`dest-${destination.destinationId}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+    <section
+      className="relative border-t border-ink pt-4"
+      aria-labelledby={`dest-${destination.destinationId}`}
+    >
+      {seal ? <span key={seal.n} aria-hidden="true" className="seal-bar -left-3" /> : null}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h2
           id={`dest-${destination.destinationId}`}
           ref={headingRef}
@@ -238,9 +315,13 @@ function DestinationBlock({
         >
           {destination.displayName}
         </h2>
-        <StatusMark {...status} />
+        <span key={seal ? `stamp-${seal.n}` : "rest"} className={seal?.stamp ? "stamp" : undefined}>
+          <StatusMark {...status} />
+        </span>
       </div>
-      <p className="mt-2 break-all font-mono text-[11px] text-mu sm:text-[12px]">{destination.webhookUrlMasked}</p>
+      <p className="mt-2 break-all font-mono text-[11px] text-mu sm:text-[12px]">
+        {destination.webhookUrlMasked}
+      </p>
       <p className="mt-3 text-[13px]">
         <span className="label mr-2">Used by</span>
         {usedBy.length === 0 ? (
@@ -257,7 +338,8 @@ function DestinationBlock({
       </p>
       {destination.status === "pending_secret" ? (
         <p className="mt-2 text-[13px] text-mu">
-          Saving the webhook URL didn’t finish, so this destination never sends. Add the destination again.
+          Saving the webhook URL didn’t finish, so this destination never sends. Add the destination
+          again.
         </p>
       ) : null}
 
@@ -265,6 +347,19 @@ function DestinationBlock({
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
           {active ? (
             <>
+              <span className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  className="text-action tap-target"
+                  aria-disabled="true"
+                  aria-describedby={sendTestNoteId}
+                >
+                  Send test
+                </button>
+                <span id={sendTestNoteId} className="text-[12px] text-mu">
+                  Not available yet
+                </span>
+              </span>
               <button
                 ref={renameRef}
                 type="button"
@@ -324,12 +419,13 @@ function DestinationBlock({
           onDirtyChange={setFormDirty}
           onSaved={() => {
             closeForm();
-            onSuccess("Saved");
+            onSuccess("Saved", false);
           }}
         />
       ) : null}
-      {mode === "replace" ? (
+      {mode === "replace" && wide ? (
         <ReplaceUrlForm
+          layout="inline"
           workspaceId={workspaceId}
           destination={destination}
           onCancel={closeForm}
@@ -337,11 +433,43 @@ function DestinationBlock({
           onDirtyChange={setFormDirty}
           onSaved={() => {
             closeForm();
-            onSuccess("Webhook URL replaced");
+            onSuccess("Webhook URL replaced", false);
           }}
         />
       ) : null}
-      {guard.asking ? <DiscardChangesDialog guard={guard} subject={destination.displayName} /> : null}
+      {canWrite && active && !wide ? (
+        <Dialog
+          variant="sheet"
+          open={mode === "replace"}
+          onRequestClose={() => guard.attempt(closeForm)}
+          labelledBy={sheetHeadingId}
+          initialFocus={sheetInputRef}
+          returnFocus={replaceRef}
+          fallbackFocus={headingRef}
+          onClosed={() => setSheetMounted(false)}
+        >
+          {sheetMounted ? (
+            <ReplaceUrlForm
+              key={sheetSession}
+              layout="sheet"
+              headingId={sheetHeadingId}
+              inputRef={sheetInputRef}
+              workspaceId={workspaceId}
+              destination={destination}
+              onCancel={closeForm}
+              onRequestClose={() => guard.attempt(closeForm)}
+              onDirtyChange={setFormDirty}
+              onSaved={() => {
+                closeForm();
+                onSuccess("Webhook URL replaced", false);
+              }}
+            />
+          ) : null}
+        </Dialog>
+      ) : null}
+      {guard.asking ? (
+        <DiscardChangesDialog guard={guard} subject={destination.displayName} />
+      ) : null}
       {canWrite ? (
         <ConfirmDialog
           open={mode === "deactivate"}
@@ -359,7 +487,10 @@ function DestinationBlock({
         >
           {activeUsers.length > 0 ? (
             <>
-              <p>These repositories will stop sending notifications until you assign another destination:</p>
+              <p>
+                These repositories will stop sending notifications until you assign another
+                destination:
+              </p>
               <ul className="mt-2">
                 {activeUsers.map((r) => (
                   <li key={r.repoId} className="border-b border-ru py-1.5 font-mono text-[12px]">
@@ -371,7 +502,9 @@ function DestinationBlock({
           ) : (
             <p>No active repository uses this destination.</p>
           )}
-          {action.error ? <p className="mt-3 text-[13px] text-er">{describeError(action.error)}</p> : null}
+          {action.error ? (
+            <p className="mt-3 text-[13px] text-er">{describeError(action.error)}</p>
+          ) : null}
         </ConfirmDialog>
       ) : null}
     </section>
@@ -451,11 +584,18 @@ function RenameForm({
         <Button
           type="submit"
           pending={action.pending}
-          disabled={!action.pending && (trimmed.length === 0 || trimmed === destination.displayName)}
+          disabled={
+            !action.pending && (trimmed.length === 0 || trimmed === destination.displayName)
+          }
         >
           Save name
         </Button>
-        <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
+        <button
+          type="button"
+          className="text-action tap-target"
+          onClick={onCancel}
+          disabled={action.pending}
+        >
           Cancel
         </button>
       </div>
@@ -464,13 +604,22 @@ function RenameForm({
 }
 
 function ReplaceUrlForm({
+  layout,
+  headingId,
+  inputRef,
   workspaceId,
   destination,
   onCancel,
   onRequestClose,
   onDirtyChange,
   onSaved,
-}: InlineFormProps) {
+}: InlineFormProps & {
+  layout: "inline" | "sheet";
+  /** Sheet only: names the dialog. */
+  headingId?: string;
+  /** Sheet only: the dialog focuses the field when it opens. */
+  inputRef?: RefObject<HTMLInputElement | null>;
+}) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
   const action = useAction();
@@ -479,29 +628,66 @@ function ReplaceUrlForm({
   const dirty = url !== "";
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const urlError =
-    action.error instanceof ApiError && action.error.code === "invalid_webhook_url" ? describeError(action.error) : undefined;
+    action.error instanceof ApiError && action.error.code === "invalid_webhook_url"
+      ? describeError(action.error)
+      : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const webhookUrl = url.trim();
     // Clear the secret from component state before the request settles.
     setUrl("");
-    const result = await action.run(() => api.replaceWebhook(workspaceId, destination.destinationId, { webhookUrl }));
+    const result = await action.run(() =>
+      api.replaceWebhook(workspaceId, destination.destinationId, { webhookUrl }),
+    );
     if (result.ok) {
       await invalidate();
       onSaved();
     }
   }
 
-  return (
+  const sheet = layout === "sheet";
+  const actions = [
+    <Button
+      key="save"
+      type="submit"
+      pending={action.pending}
+      disabled={!action.pending && url.trim().length === 0}
+    >
+      Save new URL
+    </Button>,
+    <button
+      key="cancel"
+      type="button"
+      className="text-action tap-target"
+      onClick={onCancel}
+      disabled={action.pending}
+    >
+      Cancel
+    </button>,
+  ];
+
+  const form = (
     <form
       onSubmit={submit}
       onKeyDown={escapeTo(onRequestClose)}
-      className="mt-4 flex max-w-155 flex-col gap-4 border-l-3 border-l-ac bg-sf p-4"
+      className={
+        sheet
+          ? "flex flex-1 flex-col gap-5"
+          : "mt-4 flex max-w-155 flex-col gap-4 border-l-3 border-l-ac bg-sf p-4"
+      }
       autoComplete="off"
     >
+      {sheet ? (
+        <div>
+          <p className="label">{destination.displayName} · Discord</p>
+          <h2 id={headingId} className="font-serif text-[30px] leading-tight">
+            Replace webhook URL
+          </h2>
+        </div>
+      ) : null}
       <div>
-        <p className="label">Current URL</p>
+        <p className="label">Current URL · masked</p>
         <p className="break-all font-mono text-[12px]">{destination.webhookUrlMasked}</p>
         <p className="text-[12px] text-mu">Stored URLs are never revealed.</p>
       </div>
@@ -517,16 +703,34 @@ function ReplaceUrlForm({
           </li>
         ))}
       </ol>
-      <WebhookUrlInput id={id} label="New webhook URL" value={url} onChange={setUrl} error={urlError} autoFocus />
+      <WebhookUrlInput
+        id={id}
+        label="New webhook URL"
+        value={url}
+        onChange={setUrl}
+        error={urlError}
+        autoFocus={!sheet}
+        inputRef={inputRef}
+      />
       {action.error && !urlError ? <ErrorLine error={action.error} /> : null}
-      <div className="flex gap-4">
-        <Button type="submit" pending={action.pending} disabled={!action.pending && url.trim().length === 0}>
-          Save new URL
-        </Button>
-        <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
-          Cancel
-        </button>
-      </div>
+      {sheet ? (
+        // Pinned to the bottom of the sheet; Cancel first, as on the board.
+        <div className="mt-auto flex items-center gap-5 border-t border-ru pt-4">
+          {[...actions].reverse()}
+        </div>
+      ) : (
+        <div className="flex gap-4">{actions}</div>
+      )}
     </form>
+  );
+
+  if (!sheet) return form;
+  return (
+    <div className="flex min-h-full flex-col px-5 pt-5 pb-6">
+      <div className="mb-6">
+        <Wordmark compact />
+      </div>
+      {form}
+    </div>
   );
 }

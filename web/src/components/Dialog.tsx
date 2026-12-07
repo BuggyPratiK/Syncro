@@ -15,7 +15,8 @@
  *   owner has already moved focus elsewhere (say, to a form it just opened),
  *   that focus is kept.
  * - Keep the component mounted and toggle `open`, so the exit animation can
- *   run. Unmounting closes it at once.
+ *   run. Unmounting closes it at once. `onClosed` fires once the exit has
+ *   finished, so an owner can drop content it kept for the animation.
  * - Motion: on phones, dialogs and sheets slide up (`sheet` duration, exits at
  *   about 70 %); on wider screens dialogs fade. Reduced motion: fades only.
  */
@@ -39,6 +40,8 @@ export interface DialogProps {
   returnFocus?: RefObject<HTMLElement | null>;
   /** Used when the return target is no longer in the document. */
   fallbackFocus?: RefObject<HTMLElement | null>;
+  /** After the dialog has closed and focus has been returned. */
+  onClosed?: () => void;
   className?: string;
   children: ReactNode;
 }
@@ -67,9 +70,16 @@ function timing(entering: boolean): KeyframeAnimationOptions {
     : { duration: exitDuration(enter), easing: ease.in, fill: "forwards" };
 }
 
-function animateBackdrop(dialog: HTMLDialogElement, entering: boolean, options: KeyframeAnimationOptions) {
+function animateBackdrop(
+  dialog: HTMLDialogElement,
+  entering: boolean,
+  options: KeyframeAnimationOptions,
+) {
   try {
-    dialog.animate({ opacity: entering ? [0, 1] : [1, 0] }, { ...options, pseudoElement: "::backdrop" });
+    dialog.animate(
+      { opacity: entering ? [0, 1] : [1, 0] },
+      { ...options, pseudoElement: "::backdrop" },
+    );
   } catch {
     // Browsers without pseudo-element animation show the backdrop without a fade.
   }
@@ -83,14 +93,17 @@ export function Dialog({
   initialFocus,
   returnFocus,
   fallbackFocus,
+  onClosed,
   className,
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const requestClose = useRef(onRequestClose);
+  const closed = useRef(onClosed);
   useEffect(() => {
     requestClose.current = onRequestClose;
+    closed.current = onClosed;
   });
 
   function restoreFocus(owned: boolean) {
@@ -122,7 +135,8 @@ export function Dialog({
       const active = document.activeElement;
       opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
       dialog.showModal();
-      const target = initialFocus?.current ?? dialog.querySelector<HTMLElement>("[autofocus]") ?? dialog;
+      const target =
+        initialFocus?.current ?? dialog.querySelector<HTMLElement>("[autofocus]") ?? dialog;
       target.focus();
       if (canAnimate(dialog)) {
         dialog.animate(boxFrames(true), timing(true));
@@ -131,7 +145,10 @@ export function Dialog({
       return undefined;
     }
     if (!open && dialog.open) {
-      const finish = () => closeAndRestore(dialog);
+      const finish = () => {
+        closeAndRestore(dialog);
+        closed.current?.();
+      };
       if (!canAnimate(dialog)) {
         finish();
         return undefined;
