@@ -14,10 +14,15 @@ import {
 import { useId, useState, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
-import { useDestinations, useInstallations, useInvalidateWorkspace, useRepos } from "../api/queries";
+import {
+  useDestinations,
+  useInstallations,
+  useInvalidateWorkspace,
+  useRepos,
+} from "../api/queries";
 import { Button } from "../components/Button";
 import { StatusMark } from "../components/StatusMark";
-import { ErrorLine, Field, LoadingRows, SectionHeader } from "../components/ui";
+import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
 import { useListing } from "../github/listing-store";
 import { formatTime } from "../lib/format";
 import { ConnectGitHubButton, LoadRepositoriesButton } from "./GitHubActions";
@@ -40,17 +45,22 @@ export function RepoPicker({ workspaceId, onDone }: { workspaceId: string; onDon
         {active.length === 0 ? (
           <>
             <p>Connect GitHub first. Syncro lists only repositories you administer.</p>
-            <ConnectGitHubButton workspaceId={workspaceId} installationCount={installations.data.length} />
+            <ConnectGitHubButton
+              workspaceId={workspaceId}
+              installationCount={installations.data.length}
+            />
           </>
         ) : (
           <>
             <p>
-              Syncro needs a fresh list of your repositories from GitHub. GitHub asks you to confirm, then
-              returns you here.
+              Syncro needs a fresh list of your repositories from GitHub. GitHub asks you to
+              confirm, then returns you here.
             </p>
             <LoadRepositoriesButton workspaceId={workspaceId} installations={installations.data} />
             <div className="border-t border-ru pt-4">
-              <p className="mb-3 text-[13px] text-mu">Repositories in another account or organization?</p>
+              <p className="mb-3 text-[13px] text-mu">
+                Repositories in another account or organization?
+              </p>
               <ConnectGitHubButton
                 workspaceId={workspaceId}
                 installationCount={installations.data.length}
@@ -79,7 +89,14 @@ function ListingChooser({
   if (repos.isPending) return <LoadingRows rows={4} />;
   if (repos.isError) return <ErrorLine error={repos.error} onRetry={() => void repos.refetch()} />;
   const activeIds = new Set(repos.data.filter((r) => r.isActive).map((r) => r.repoId));
-  return <ChooserForm workspaceId={workspaceId} listing={listing} activeIds={activeIds} onDone={onDone} />;
+  return (
+    <ChooserForm
+      workspaceId={workspaceId}
+      listing={listing}
+      activeIds={activeIds}
+      onDone={onDone}
+    />
+  );
 }
 
 /**
@@ -152,7 +169,12 @@ function ChooserForm({
       } catch (error) {
         outcome[repoId] = { ok: false, message: describeError(error) };
         // Stop on refusals that will repeat for every remaining repository.
-        if (error instanceof ApiError && ["rate_limited", "listing_invalid", "repo_limit_reached", "unauthenticated"].includes(error.code)) {
+        if (
+          error instanceof ApiError &&
+          ["rate_limited", "listing_invalid", "repo_limit_reached", "unauthenticated"].includes(
+            error.code,
+          )
+        ) {
           setStopError(error);
           break;
         }
@@ -169,11 +191,13 @@ function ChooserForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
       <p className="text-[13px] text-mu">
-        GitHub decided which repositories Syncro may read. Choose which of them post to Discord; you can
-        pause or change them later. Only repositories you administer can be added.
+        GitHub decided which repositories Syncro may read. Choose which of them post to Discord; you
+        can pause or change them later. Only repositories you administer can be added.
       </p>
       <div>
-        <SectionHeader aside={`${activeIds.size} of ${WORKSPACE_LIMITS.activeRepos} active · ${selected.size} selected`}>
+        <SectionHeader
+          aside={`${activeIds.size} of ${WORKSPACE_LIMITS.activeRepos} active · ${selected.size} selected`}
+        >
           Repositories
         </SectionHeader>
         <ul>
@@ -190,23 +214,33 @@ function ChooserForm({
                     disabled={disabled}
                     onChange={() => toggle(repo.repoId)}
                   />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{repo.fullName}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[12px]">
+                    {repo.fullName}
+                  </span>
                   {added ? (
                     <StatusMark kind="ok" label="Added" />
                   ) : !repo.admin ? (
                     <span className="text-[12px]">Needs admin access</span>
                   ) : null}
                 </label>
-                {result && !result.ok ? <p className="mt-1 pl-7 text-[12px] text-er">{result.message}</p> : null}
+                {result && !result.ok ? (
+                  <p className="mt-1 pl-7 text-[12px] text-er">{result.message}</p>
+                ) : null}
               </li>
             );
           })}
         </ul>
-        <p className="mt-2 text-[12px] text-mu">This list is valid until {formatTime(listing.expiresAt)}.</p>
+        <p className="mt-2 text-[12px] text-mu">
+          This list is valid until {formatTime(listing.expiresAt)}.
+        </p>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Branch to watch" htmlFor={branchId} hint="One exact branch name, used for every repository added now.">
+        <Field
+          label="Branch to watch"
+          htmlFor={branchId}
+          hint="Applies to every repository added now."
+        >
           <input
             id={branchId}
             className="input font-mono text-[12px]"
@@ -215,10 +249,13 @@ function ChooserForm({
             onChange={(e) => setBranch(e.target.value)}
           />
         </Field>
-        <Field label="Destination" htmlFor={destinationId} hint="Optional. You can assign one later.">
-          <select
+        <Field
+          label="Destination"
+          htmlFor={destinationId}
+          hint="Optional. You can assign one later."
+        >
+          <Select
             id={destinationId}
-            className="input"
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
           >
@@ -228,14 +265,14 @@ function ChooserForm({
                 {d.displayName}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
 
       {overLimit ? (
         <p className="text-[13px] text-er" role="alert">
-          You can add {remaining} more active {remaining === 1 ? "repository" : "repositories"} (limit{" "}
-          {WORKSPACE_LIMITS.activeRepos}).
+          You can add {remaining} more active {remaining === 1 ? "repository" : "repositories"}{" "}
+          (limit {WORKSPACE_LIMITS.activeRepos}).
         </p>
       ) : null}
       {stopError ? <ErrorLine error={stopError} /> : null}

@@ -35,6 +35,7 @@ import { ApiError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { PulseMark } from "../components/icons";
 import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import {
@@ -45,6 +46,7 @@ import {
   Field,
   LoadingRows,
   PageHeader,
+  Select,
   SuccessLine,
 } from "../components/ui";
 import { repoStatus } from "../lib/status";
@@ -102,7 +104,6 @@ export function RepositoriesPage() {
 
   const header = (
     <PageHeader
-      kicker={repos.data ? `${repos.data.length} registered` : "Repositories"}
       title="Repositories"
       actions={
         canWrite ? (
@@ -274,6 +275,9 @@ export function RepositoriesPage() {
               })}
             </tbody>
           </table>
+          <p className="mt-3 text-right text-[13px] text-mu tabular-nums">
+            {repos.data.length} registered
+          </p>
         </div>
 
         {wide && selectedId !== null && panel ? (
@@ -444,7 +448,10 @@ function EditPanel({
                 className="mt-1"
               />
               <span>
-                {option.label}
+                <span className="flex items-center gap-2">
+                  {option.label}
+                  {option.value ? <PulseMark running={isActive} /> : null}
+                </span>
                 <span className="block text-[12px] text-mu">{option.note}</span>
               </span>
             </label>
@@ -468,7 +475,7 @@ function EditPanel({
           </p>
         </div>
 
-        <Field label="Branch" htmlFor={branchId} hint="One exact branch name." error={branchError}>
+        <Field label="Branch" htmlFor={branchId} error={branchError}>
           <input
             id={branchId}
             className="input font-mono text-[12px]"
@@ -480,9 +487,8 @@ function EditPanel({
         </Field>
 
         <Field label="Destination" htmlFor={destinationId}>
-          <select
+          <Select
             id={destinationId}
-            className="input"
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
             disabled={!canWrite}
@@ -494,7 +500,7 @@ function EditPanel({
                 {d.status !== "active" ? " (inactive)" : ""}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         {action.error && !branchError ? <ErrorLine error={action.error} /> : null}

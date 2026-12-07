@@ -12,7 +12,6 @@ export function AddRepositoriesPage() {
   return (
     <Shell>
       <PageHeader
-        kicker="01"
         title="Add repositories"
         actions={
           <Link className="text-action tap-target" to={PATHS.repositories}>

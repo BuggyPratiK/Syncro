@@ -8,6 +8,7 @@ import { WORKSPACE_LIMITS, type InstallationDto } from "@contracts";
 import { useId, useState } from "react";
 import { useApi } from "../api/api-context";
 import { Button } from "../components/Button";
+import { GithubLogoIcon } from "../components/icons";
 import { ErrorLine } from "../components/ui";
 import { rememberAuthorizeInstallation } from "../github/pending-authorize";
 import { goToGitHub } from "../github/redirect";
@@ -38,10 +39,12 @@ export function ConnectGitHubButton({
       <div>
         <Button
           variant={secondary ? "secondary" : "primary"}
+          className="inline-flex items-center gap-2"
           onClick={() => void connect()}
           pending={action.pending}
           disabled={atLimit}
         >
+          <GithubLogoIcon size={16} />
           {label}
         </Button>
       </div>
@@ -92,7 +95,10 @@ export function LoadRepositoriesButton({
             GitHub account or organization
           </legend>
           {active.map((i) => (
-            <label key={i.installationId} className="flex items-center gap-3 border-b border-ru py-2.5">
+            <label
+              key={i.installationId}
+              className="flex items-center gap-3 border-b border-ru py-2.5"
+            >
               <input
                 type="radio"
                 name={groupId}
@@ -101,14 +107,17 @@ export function LoadRepositoriesButton({
                 onChange={() => setChosen(i.installationId)}
               />
               <span className="font-mono text-[12px]">{i.accountLogin}</span>
-              <span className="text-[12px] text-mu">{i.accountType === "User" ? "Personal" : "Organization"}</span>
+              <span className="text-[12px] text-mu">
+                {i.accountType === "User" ? "Personal" : "Organization"}
+              </span>
               <span className="ml-auto text-right font-mono text-[12px] text-mu">
                 connected {formatTime(i.claimedAt)} · ID {i.installationId}
               </span>
             </label>
           ))}
           <p className="mt-2 text-[12px] text-mu">
-            Seeing the same account twice? The app was reinstalled on GitHub; choose the most recent one.
+            Seeing the same account twice? The app was reinstalled on GitHub; choose the most recent
+            one.
           </p>
         </fieldset>
       ) : (

@@ -331,6 +331,117 @@
   }
 
   /*
+   * Select with its own caret (ui.tsx). The browser keeps the native list;
+   * the caret turns over while it is open. Browsers without :open drop the
+   * rule and keep the caret still.
+   */
+  .select-wrap {
+    position: relative;
+    display: block;
+  }
+  .select {
+    appearance: none;
+    padding-right: 34px;
+    cursor: pointer;
+  }
+  .select:disabled {
+    cursor: not-allowed;
+  }
+  .select-caret {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    margin-top: -7px;
+    color: var(--mu);
+    pointer-events: none;
+    transition:
+      rotate var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+  .select-wrap:has(> .select:open) .select-caret {
+    rotate: 180deg;
+    color: var(--ink);
+  }
+
+  /*
+   * Help toggle (HelpTip.tsx): a 24px target around a 16px icon, and a ruled
+   * bubble under the field label. No shadow: the 1px ink border separates it
+   * from the page. It scales in from 0.97 at the trigger's corner.
+   */
+  .help-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    color: var(--mu);
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .help-toggle[aria-expanded="true"] {
+    color: var(--ink);
+  }
+  @media (hover: hover) {
+    .help-toggle:hover {
+      color: var(--ink);
+    }
+  }
+  .help-bubble {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10;
+    width: min(320px, 100%);
+    margin-top: 4px;
+    padding: 10px 12px;
+    background: var(--sf);
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.5;
+    transform-origin: top left;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  /*
+   * Pulse mark beside the Active routing choice (icons.tsx). While running, a
+   * 4px accent dot travels the trace on the same route as the icon's line,
+   * fading in and out at the ends, then rests before the next beat.
+   */
+  .pulse-mark {
+    position: relative;
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    color: var(--mu);
+  }
+  .pulse-mark[data-running] {
+    color: var(--ink);
+  }
+  .pulse-mark svg {
+    display: block;
+  }
+  .pulse-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ac);
+    /* The icon's centre line, scaled from its 256-unit grid to 16px. */
+    offset-path: path("M1.5 8H3.5L5.9 2.75L10 13L12.5 8H14.5");
+    offset-rotate: 0deg;
+    animation: pulse-travel calc(var(--duration-count) * 3) var(--ease-in-out) infinite;
+  }
+
+  /*
    * Buttons. A pending button keeps its label and width, stays focusable
    * (aria-disabled, so keyboard focus is not lost) and shows a 2px progress
    * rule along its inside bottom edge.
@@ -598,6 +709,13 @@
     .skeleton-row::after {
       animation: none;
     }
+    .select-caret,
+    .help-bubble {
+      transition: none;
+    }
+    .pulse-dot {
+      display: none;
+    }
     .row-bar::before {
       transform: none;
     }
@@ -638,6 +756,24 @@
     transform-origin: right;
   }
 }
+@keyframes pulse-travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
 @keyframes ink-settle {
   from {
     opacity: 0;

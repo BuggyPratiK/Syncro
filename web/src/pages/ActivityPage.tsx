@@ -18,11 +18,13 @@ import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent }
 import { useDeliveries } from "../api/queries";
 import { Button } from "../components/Button";
 import { CopyButton } from "../components/CopyButton";
+import { ArrowClockwiseIcon } from "../components/icons";
 import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { EmptyState, ErrorLine, LoadingRows, PageHeader, SuccessLine } from "../components/ui";
 import { copyText } from "../lib/clipboard";
 import { describeEvent, formatRelative, formatTime, formatUtc } from "../lib/format";
+import { duration, ease, prefersReducedMotion } from "../lib/motion";
 import { deliveryStatus } from "../lib/status";
 import { useNow } from "../lib/use-now";
 import { useWorkspace } from "../workspace/workspace-context";
@@ -42,6 +44,7 @@ export function ActivityPage() {
   const [fresh, setFresh] = useState<string[]>([]);
   const [keyNote, setKeyNote] = useState("");
   const keyNoteTimer = useRef<number | undefined>(undefined);
+  const refreshIcon = useRef<SVGSVGElement>(null);
   const clearUpdated = useCallback(() => setUpdated(null), []);
 
   const items = deliveries.data?.pages.flatMap((p) => p.items) ?? [];
@@ -66,11 +69,18 @@ export function ActivityPage() {
 
   const header = (
     <PageHeader
-      kicker="02"
       title="Activity"
       actions={
         deliveries.data ? (
-          <Button onClick={() => void refresh()} pending={refreshing}>
+          <Button
+            className="inline-flex items-center gap-2"
+            onClick={() => {
+              turnOnce(refreshIcon.current);
+              void refresh();
+            }}
+            pending={refreshing}
+          >
+            <ArrowClockwiseIcon ref={refreshIcon} size={16} />
             Refresh
           </Button>
         ) : null
@@ -355,4 +365,17 @@ function Detail({ label, value, mono, error, copy, index }: DetailField & { inde
       </dd>
     </>
   );
+}
+
+/**
+ * One clockwise turn of the Refresh icon as press feedback. It runs once per
+ * accepted click, never as a spinner for the request; nothing under reduced
+ * motion.
+ */
+function turnOnce(icon: SVGSVGElement | null) {
+  if (!icon || prefersReducedMotion() || typeof icon.animate !== "function") return;
+  icon.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
+    duration: duration.count,
+    easing: ease.out,
+  });
 }

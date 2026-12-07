@@ -11,6 +11,7 @@
 
 import { useRef, useState, type Ref } from "react";
 import { looksLikeDiscordWebhook, WEBHOOK_HINT, WEBHOOK_SHAPE_WARNING } from "../lib/discord-hint";
+import { HelpTip } from "./HelpTip";
 import { Field } from "./ui";
 
 export function WebhookUrlInput({
@@ -42,16 +43,23 @@ export function WebhookUrlInput({
   // with the change that carries the pasted text.
   const pasted = useRef(false);
   const showShapeWarning = checked && value.length > 0 && !looksLikeDiscordWebhook(value);
+  const helpId = `${id}-help`;
   return (
     <Field
       label={label}
+      labelAside={
+        <HelpTip label="Where to find the webhook URL" describedById={helpId}>
+          {WEBHOOK_HINT}
+        </HelpTip>
+      }
       htmlFor={id}
-      hint={showShapeWarning ? WEBHOOK_SHAPE_WARNING : WEBHOOK_HINT}
+      hint={showShapeWarning ? WEBHOOK_SHAPE_WARNING : undefined}
       error={error}
     >
       <input
         ref={inputRef}
         id={id}
+        aria-describedby={helpId}
         type="password"
         className="input font-mono text-[12px]"
         value={value}

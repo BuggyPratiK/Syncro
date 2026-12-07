@@ -24,7 +24,7 @@ import {
 } from "../api/queries";
 import { Button } from "../components/Button";
 import { PlainLayout } from "../components/Shell";
-import { ErrorLine, Field, LoadingRows, SectionHeader } from "../components/ui";
+import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
 import { DestinationForm } from "../features/DestinationForm";
 import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";
@@ -418,9 +418,8 @@ function AssignForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
       <Field label="Destination" htmlFor={selectId}>
-        <select
+        <Select
           id={selectId}
-          className="input"
           value={destinationId}
           onChange={(e) => setDestinationId(e.target.value)}
         >
@@ -429,7 +428,7 @@ function AssignForm({
               {d.displayName}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <div>
         <SectionHeader>Repositories</SectionHeader>

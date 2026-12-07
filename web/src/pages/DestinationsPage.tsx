@@ -64,7 +64,6 @@ export function DestinationsPage() {
 
   const header = (
     <PageHeader
-      kicker={destinations.data ? `${destinations.data.length} configured` : "Destinations"}
       title="Destinations"
       actions={
         canWrite && !adding ? (

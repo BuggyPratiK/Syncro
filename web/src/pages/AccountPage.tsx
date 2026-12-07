@@ -17,7 +17,7 @@ export function AccountPage() {
 
   return (
     <Shell>
-      <PageHeader kicker="04" title="Account" />
+      <PageHeader title="Account" />
       <div className="flex max-w-155 flex-col gap-10">
         <section>
           <SectionHeader>Appearance</SectionHeader>

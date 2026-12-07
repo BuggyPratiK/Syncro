@@ -156,3 +156,33 @@ describe("destination block", () => {
     expect(container.querySelector("section .stamp")).not.toBeNull();
   });
 });
+
+describe("repository list details", () => {
+  it("shows the count under the list, not above the title", async () => {
+    const { container } = renderApp({ path: "/repositories" });
+    await screen.findByText("octo-dev/api");
+    expect(container.querySelector("main header .label")).toBeNull();
+    expect(screen.getByText("2 registered")).toBeInTheDocument();
+  });
+
+  it("runs the pulse beside Active only while Active is chosen", async () => {
+    const { container } = renderApp({ path: "/repositories" });
+    await userEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0]!);
+    const sheet = await screen.findByRole("dialog", { name: "octo-dev/api" });
+    expect(sheet.querySelector(".pulse-mark[data-running] .pulse-dot")).not.toBeNull();
+    expect(within(sheet).queryByText("One exact branch name.")).not.toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByLabelText(/Paused/));
+    expect(sheet.querySelector(".pulse-dot")).toBeNull();
+    expect(container.querySelector(".pulse-mark[data-running]")).toBeNull();
+  });
+
+  it("gives the destination select its own caret", async () => {
+    renderApp({ path: "/repositories" });
+    await userEvent.click((await screen.findAllByRole("button", { name: "Edit" }))[0]!);
+    const sheet = await screen.findByRole("dialog", { name: "octo-dev/api" });
+    const select = within(sheet).getByLabelText("Destination");
+    expect(select).toHaveClass("select");
+    expect(select.parentElement?.querySelector(".select-caret")).not.toBeNull();
+  });
+});

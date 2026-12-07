@@ -10,12 +10,14 @@ import {
   type CSSProperties,
   type ReactNode,
   type RefObject,
+  type SelectHTMLAttributes,
 } from "react";
 import { describeError } from "../api/errors";
 import { staggerDelay } from "../lib/motion";
 import type { DiscardGuard } from "../lib/use-discard-guard";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { CaretDownIcon } from "./icons";
 import { StatusMark } from "./StatusMark";
 
 export function PageHeader({
@@ -24,7 +26,8 @@ export function PageHeader({
   actions,
   children,
 }: {
-  kicker: string;
+  /** Optional uppercase line above the title. */
+  kicker?: string;
   title: string;
   actions?: ReactNode;
   children?: ReactNode;
@@ -33,7 +36,7 @@ export function PageHeader({
     <header className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="label">{kicker}</p>
+          {kicker ? <p className="label">{kicker}</p> : null}
           <h1 className="font-serif text-[32px] leading-tight lg:text-[38px]">{title}</h1>
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-3">{actions}</div> : null}
@@ -160,22 +163,35 @@ export function EmptyState({
 
 export function Field({
   label,
+  labelAside,
   hint,
   error,
   children,
   htmlFor,
 }: {
   label: string;
+  /** Sits beside the label, for example a help toggle. */
+  labelAside?: ReactNode;
   hint?: ReactNode;
   error?: string;
   children: ReactNode;
   htmlFor: string;
 }) {
+  const labelElement = (
+    <label htmlFor={htmlFor} className="label">
+      {label}
+    </label>
+  );
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="label">
-        {label}
-      </label>
+      {labelAside ? (
+        <div className="relative flex items-center gap-1">
+          {labelElement}
+          {labelAside}
+        </div>
+      ) : (
+        labelElement
+      )}
       <div className="field-control">{children}</div>
       {hint ? <p className="text-[12px] text-mu">{hint}</p> : null}
       {error ? (
@@ -184,6 +200,22 @@ export function Field({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Native select with its own caret. The browser keeps the option list,
+ * keyboard handling and phone picker; the caret turns over while the list is
+ * open (styles.css).
+ */
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className="select-wrap">
+      <select {...rest} className={className ? `input select ${className}` : "input select"}>
+        {children}
+      </select>
+      <CaretDownIcon size={14} className="select-caret" />
+    </span>
   );
 }
 
