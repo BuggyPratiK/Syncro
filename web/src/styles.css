@@ -347,25 +347,29 @@
 
   /*
    * Signed-out backdrop (sign-in screen only, never the dashboard): the page
-   * background deepening into a vermilion glow from the bottom edge. The
-   * stops follow an eased falloff, each pre-mixed in oklab, so the glow fades
-   * out with no visible edge and stays a clean warm red instead of brown.
-   * --glow sets the strength per theme; at its peak the muted footer text
-   * still meets AA contrast.
+   * background deepening into a vermilion glow. The stops follow an eased
+   * falloff, each pre-mixed in oklab, so the glow fades out with no visible
+   * edge and stays a clean warm red instead of brown. --glow sets the
+   * strength per theme; at its peak muted text on it still meets AA contrast.
+   *
+   * Wide screens: the glow rises from the bottom edge. Phones: it hangs from
+   * the top, behind the title, because the on-screen keyboard covers the
+   * bottom half while someone signs in.
    */
   .signin-backdrop {
-    background-color: var(--bg);
-    background-image: radial-gradient(
-      150% 80% at 50% 100% in oklab,
+    --glow-stops:
       color-mix(in oklab, var(--ac) var(--glow), var(--bg)) 0%,
       color-mix(in oklab, var(--ac) calc(var(--glow) * 0.86), var(--bg)) 12%,
       color-mix(in oklab, var(--ac) calc(var(--glow) * 0.66), var(--bg)) 25%,
       color-mix(in oklab, var(--ac) calc(var(--glow) * 0.43), var(--bg)) 40%,
       color-mix(in oklab, var(--ac) calc(var(--glow) * 0.23), var(--bg)) 56%,
       color-mix(in oklab, var(--ac) calc(var(--glow) * 0.09), var(--bg)) 72%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.025), var(--bg)) 86%,
-      var(--bg) 100%
-    );
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.025), var(--bg)) 86%, var(--bg) 100%;
+    background-color: var(--bg);
+    background-image: radial-gradient(150% 55% at 50% 0% in oklab, var(--glow-stops));
+    @variant sm {
+      background-image: radial-gradient(150% 80% at 50% 100% in oklab, var(--glow-stops));
+    }
   }
   .select {
     appearance: none;

@@ -9,8 +9,8 @@
  * Logto compiles its styles with CSS Modules, so class names carry a hash;
  * elements are matched on part of the class name, as Logto's docs recommend.
  * Logto marks its theme with data-theme on <html>, and the platform with a
- * `desktop` or `mobile` class on <body>. On desktop, `main` is the card. Only
- * the desktop layout is restyled; phones keep Logto's own layout.
+ * `desktop` or `mobile` class on <body>. On desktop, `main` is the card; on
+ * phones it fills the screen.
  *
  * Logto's stylesheet can load after this one, so the few properties that
  * must win use !important.
@@ -27,6 +27,21 @@ html[data-theme] body {
   --syncro-glow: 12%;
   --syncro-shadow-dark: rgb(0 0 0 / 0.1);
   --syncro-shadow-accent: rgb(184 52 26 / 0.15);
+
+  /*
+   * The vermilion glow: eased stops, the same as Syncro's sign-in screen,
+   * pre-mixed in oklab so the fade has no visible edge and does not turn
+   * brown.
+   */
+  --syncro-glow-stops:
+    color-mix(in oklab, var(--syncro-ac) var(--syncro-glow), var(--syncro-bg)) 0%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.86), var(--syncro-bg)) 12%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.66), var(--syncro-bg)) 25%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.43), var(--syncro-bg)) 40%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.23), var(--syncro-bg)) 56%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.09), var(--syncro-bg)) 72%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.025), var(--syncro-bg)) 86%,
+    var(--syncro-bg) 100%;
 }
 
 html[data-theme="dark"] body {
@@ -39,30 +54,33 @@ html[data-theme="dark"] body {
   --syncro-shadow-accent: rgb(240 121 90 / 0.15);
 }
 
-/*
- * The page background deepens into a vermilion glow from the bottom edge.
- * Same eased stops as Syncro's sign-in screen, pre-mixed in oklab so the
- * fade has no visible edge and does not turn brown.
- */
+/* Desktop: the glow rises from the bottom edge behind the card. */
 html[data-theme] body.desktop {
   min-height: 100vh;
   background-color: var(--syncro-bg) !important;
   background-image: radial-gradient(
     150% 80% at 50% 100% in oklab,
-    color-mix(in oklab, var(--syncro-ac) var(--syncro-glow), var(--syncro-bg)) 0%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.86), var(--syncro-bg)) 12%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.66), var(--syncro-bg)) 25%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.43), var(--syncro-bg)) 40%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.23), var(--syncro-bg)) 56%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.09), var(--syncro-bg)) 72%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.025), var(--syncro-bg)) 86%,
-    var(--syncro-bg) 100%
+    var(--syncro-glow-stops)
   ) !important;
   background-attachment: fixed !important;
 }
 
+/*
+ * Phones: the glow hangs from the top, behind the title, because the
+ * on-screen keyboard covers the bottom half while someone signs in. It fades
+ * out above the form, so the inputs sit on the plain page colour.
+ */
+html[data-theme] body.mobile {
+  min-height: 100vh;
+  background-color: var(--syncro-bg) !important;
+  background-image: radial-gradient(
+    150% 55% at 50% 0% in oklab,
+    var(--syncro-glow-stops)
+  ) !important;
+}
+
 /* The scrolling layer over the body must stay see-through. */
-body.desktop #app > div[class$="viewBox"] {
+#app > div[class$="viewBox"] {
   background: transparent !important;
 }
 
@@ -75,4 +93,9 @@ body.desktop #app main[class*="main"] {
   box-shadow:
     -10px -10px 30px 4px var(--syncro-shadow-dark),
     10px 10px 30px 4px var(--syncro-shadow-accent) !important;
+}
+
+/* Phones have no card: the form sits directly on the backdrop. */
+body.mobile #app main[class*="main"] {
+  background: transparent !important;
 }
