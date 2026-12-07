@@ -488,6 +488,44 @@
     }
   }
 
+  /*
+   * Rows and blocks share one 3px bar slot on their left edge. The selected
+   * row draws it in --ac (its cell border); pointer hover slides in a --ru
+   * bar there instead. A confirmed write seals the row or block: an --ac bar
+   * fills top to bottom, shown only after the server has accepted the change.
+   */
+  .row-bar {
+    position: relative;
+  }
+  .row-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 -3px;
+    width: 3px;
+    background: var(--ru);
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      opacity var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    tr:hover > .row-bar:not([data-selected])::before {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+  .seal-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--ac);
+    transform-origin: top;
+    animation: seal var(--duration-base) var(--ease-out) both;
+  }
+
   /* Reduced motion: fades or nothing. */
   @media (prefers-reduced-motion: reduce) {
     .field-control::after {
@@ -507,6 +545,12 @@
     }
     .skeleton-row::after {
       animation: none;
+    }
+    .row-bar::before {
+      transform: none;
+    }
+    .seal-bar {
+      animation-name: fade-in;
     }
     .skeleton-block {
       animation: none;
@@ -531,6 +575,14 @@
   100% {
     transform: scaleX(0);
     transform-origin: right;
+  }
+}
+@keyframes seal {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
   }
 }
 @keyframes stamp {

@@ -6,10 +6,18 @@
  *
  * Editing: Cancel discards; leaving with unsaved changes (Esc, another row,
  * closing the tab) asks first. Focus moves to the panel heading on open and
- * back to the row's Edit button on close.
+ * back to the row's Edit button on close. A pointer click anywhere on a row
+ * opens it too; keyboard users reach the same action through Edit, so the
+ * row adds no extra tab stop.
  */
 
-import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto, type UpdateRepoBody } from "@contracts";
+import {
+  REQUEST_LIMITS,
+  WORKSPACE_LIMITS,
+  type DestinationDto,
+  type RepoDto,
+  type UpdateRepoBody,
+} from "@contracts";
 import {
   useCallback,
   useEffect,
@@ -18,6 +26,7 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type RefObject,
 } from "react";
 import { Link } from "react-router";
@@ -41,6 +50,7 @@ import {
 import { repoStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
+import { useSeal } from "../lib/use-seal";
 import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { PATHS } from "../paths";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
@@ -63,7 +73,11 @@ export function RepositoriesPage() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const [saved, setSaved] = useState(false);
-  const clearSaved = useCallback(() => setSaved(false), []);
+  const { seal, mark: markSealed, clear: clearSeal } = useSeal();
+  const clearSaved = useCallback(() => {
+    setSaved(false);
+    clearSeal();
+  }, [clearSeal]);
 
   function openPanel(repoId: string) {
     returnTo.current = editButtons.current.get(repoId) ?? null;
@@ -100,8 +114,8 @@ export function RepositoriesPage() {
     >
       {repos.data ? (
         <p className="mt-2 text-[13px] text-mu">
-          {repos.data.filter((r) => r.isActive).length} of {WORKSPACE_LIMITS.activeRepos} active repositories. Paused
-          repositories don’t count toward the limit.
+          {repos.data.filter((r) => r.isActive).length} of {WORKSPACE_LIMITS.activeRepos} active
+          repositories. Paused repositories don’t count toward the limit.
         </p>
       ) : null}
       {saved ? (
@@ -169,8 +183,9 @@ export function RepositoriesPage() {
       onCancel={closePanel}
       onRequestClose={() => guard.attempt(closePanel)}
       onDirtyChange={setPanelDirty}
-      onSaved={() => {
+      onSaved={(statusChanged) => {
         setSaved(true);
+        markSealed(panelRepo.repoId, statusChanged);
         closePanel();
       }}
     />
@@ -198,21 +213,45 @@ export function RepositoriesPage() {
                 const status = repoStatus(repo.isActive);
                 const destination = repo.destinationId ? byId.get(repo.destinationId) : undefined;
                 const isSelected = repo.repoId === selectedId;
+                const sealed = seal?.id === repo.repoId ? seal : null;
+                const toggle = () =>
+                  guard.attempt(() => (isSelected ? closePanel() : openPanel(repo.repoId)));
+                const mark = (
+                  <span
+                    key={sealed ? `stamp-${sealed.n}` : "rest"}
+                    className={sealed?.stamp ? "stamp" : undefined}
+                  >
+                    <StatusMark {...status} />
+                  </span>
+                );
                 return (
                   <tr
                     key={repo.repoId}
-                    className={`border-b border-ru align-top ${isSelected ? "bg-sf" : ""}`}
+                    className={`cursor-pointer border-b border-ru align-top transition-colors active:bg-sf ${
+                      isSelected ? "bg-sf" : ""
+                    }`}
+                    onClick={(event: MouseEvent) => {
+                      // The Edit button handles its own clicks (and keyboard use).
+                      if ((event.target as Element).closest("button, a, input, select")) return;
+                      toggle();
+                    }}
                   >
-                    <td className={`border-l-3 py-2.75 pl-3 pr-3 ${isSelected ? "border-l-ac" : "border-l-transparent"}`}>
+                    <td
+                      data-selected={isSelected || undefined}
+                      className={`row-bar border-l-3 py-2.75 pl-3 pr-3 ${
+                        isSelected ? "border-l-ac" : "border-l-transparent"
+                      }`}
+                    >
+                      {sealed ? (
+                        <span key={sealed.n} aria-hidden="true" className="seal-bar -left-0.75" />
+                      ) : null}
                       <span className="block truncate font-mono text-[12px]">{repo.fullName}</span>
-                      <span className="mt-1 block sm:hidden">
-                        <StatusMark {...status} />
-                      </span>
+                      <span className="mt-1 block sm:hidden">{mark}</span>
                     </td>
-                    <td className="hidden py-2.75 pr-3 sm:table-cell">
-                      <StatusMark {...status} />
+                    <td className="hidden py-2.75 pr-3 sm:table-cell">{mark}</td>
+                    <td className="hidden py-2.75 pr-3 font-mono text-[12px] xl:table-cell">
+                      {repo.watchedBranch}
                     </td>
-                    <td className="hidden py-2.75 pr-3 font-mono text-[12px] xl:table-cell">{repo.watchedBranch}</td>
                     <td className="hidden py-2.75 pr-3 md:table-cell">
                       <DestinationName destination={destination} />
                     </td>
@@ -224,7 +263,7 @@ export function RepositoriesPage() {
                           else editButtons.current.delete(repo.repoId);
                         }}
                         className="text-action tap-target"
-                        onClick={() => guard.attempt(() => (isSelected ? closePanel() : openPanel(repo.repoId)))}
+                        onClick={toggle}
                         aria-expanded={isSelected}
                       >
                         {isSelected ? "Close" : "Edit"}
@@ -238,7 +277,10 @@ export function RepositoriesPage() {
         </div>
 
         {wide && selectedId !== null && panel ? (
-          <aside className="w-80 shrink-0 border-l border-ru pl-7 xl:w-85" aria-labelledby={headingId}>
+          <aside
+            className="w-80 shrink-0 border-l border-ru pl-7 xl:w-85"
+            aria-labelledby={headingId}
+          >
             {panel}
           </aside>
         ) : null}
@@ -255,7 +297,9 @@ export function RepositoriesPage() {
           {panel}
         </Dialog>
       ) : null}
-      {guard.asking && panelRepo ? <DiscardChangesDialog guard={guard} subject={panelRepo.fullName} /> : null}
+      {guard.asking && panelRepo ? (
+        <DiscardChangesDialog guard={guard} subject={panelRepo.fullName} />
+      ) : null}
     </Shell>
   );
 }
@@ -297,7 +341,8 @@ function EditPanel({
   /** Esc and other ways of leaving: may ask about unsaved changes. */
   onRequestClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
-  onSaved: () => void;
+  /** After the server confirmed the save; says whether Active/Paused changed. */
+  onSaved: (statusChanged: boolean) => void;
 }) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
@@ -312,7 +357,8 @@ function EditPanel({
   const patch: UpdateRepoBody = {};
   if (isActive !== repo.isActive) patch.isActive = isActive;
   if (branch !== repo.watchedBranch) patch.watchedBranch = branch;
-  if (destination !== (repo.destinationId ?? "")) patch.destinationId = destination === "" ? null : destination;
+  if (destination !== (repo.destinationId ?? ""))
+    patch.destinationId = destination === "" ? null : destination;
   const dirty = Object.keys(patch).length > 0;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   useEffect(() => {
@@ -327,7 +373,9 @@ function EditPanel({
       ? `Use one exact branch name, 1 to ${REQUEST_LIMITS.branchMax} characters, without leading or trailing spaces.`
       : undefined;
 
-  const choices = destinations.filter((d) => d.status === "active" || d.destinationId === repo.destinationId);
+  const choices = destinations.filter(
+    (d) => d.status === "active" || d.destinationId === repo.destinationId,
+  );
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -335,7 +383,7 @@ function EditPanel({
     const result = await action.run(() => api.updateRepo(workspaceId, repo.repoId, patch));
     if (result.ok) {
       await invalidate();
-      onSaved();
+      onSaved(patch.isActive !== undefined);
     }
   }
 
@@ -380,7 +428,11 @@ function EditPanel({
           </legend>
           {[
             { value: true, label: "Active", note: "Notifications are sent." },
-            { value: false, label: "Paused", note: "Nothing is sent; the repository stays listed." },
+            {
+              value: false,
+              label: "Paused",
+              note: "Nothing is sent; the repository stays listed.",
+            },
           ].map((option) => (
             <label key={option.label} className="flex items-start gap-3">
               <input
@@ -399,7 +451,8 @@ function EditPanel({
           ))}
           {resumingAtLimit ? (
             <p className="text-[12px] text-er">
-              {WORKSPACE_LIMITS.activeRepos} repositories are already active. Pause another one first.
+              {WORKSPACE_LIMITS.activeRepos} repositories are already active. Pause another one
+              first.
             </p>
           ) : null}
         </fieldset>
@@ -407,9 +460,12 @@ function EditPanel({
         <div>
           <p className="label mb-1.5">Events</p>
           <p className="text-[13px]">
-            <span className="font-mono text-[12px]">push</span> · <span className="font-mono text-[12px]">pull_request</span>
+            <span className="font-mono text-[12px]">push</span> ·{" "}
+            <span className="font-mono text-[12px]">pull_request</span>
           </p>
-          <p className="text-[12px] text-mu">Both are always sent; they can’t be turned off per repository yet.</p>
+          <p className="text-[12px] text-mu">
+            Both are always sent; they can’t be turned off per repository yet.
+          </p>
         </div>
 
         <Field label="Branch" htmlFor={branchId} hint="One exact branch name." error={branchError}>
@@ -442,9 +498,13 @@ function EditPanel({
         </Field>
 
         {action.error && !branchError ? <ErrorLine error={action.error} /> : null}
-        {!canWrite ? <DisabledNote>Only the workspace owner can change repositories.</DisabledNote> : null}
+        {!canWrite ? (
+          <DisabledNote>Only the workspace owner can change repositories.</DisabledNote>
+        ) : null}
 
-        <div className={`flex flex-wrap items-center gap-4 border-t border-ru pt-4 ${sheet ? "mt-auto" : ""}`}>
+        <div
+          className={`flex flex-wrap items-center gap-4 border-t border-ru pt-4 ${sheet ? "mt-auto" : ""}`}
+        >
           <Button
             type="submit"
             pending={action.pending}
@@ -452,7 +512,12 @@ function EditPanel({
           >
             Save changes
           </Button>
-          <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
+          <button
+            type="button"
+            className="text-action tap-target"
+            onClick={onCancel}
+            disabled={action.pending}
+          >
             Cancel
           </button>
         </div>
