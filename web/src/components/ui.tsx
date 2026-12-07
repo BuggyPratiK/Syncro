@@ -3,7 +3,14 @@
  * grouping by hairline rules, no cards, shadows or nested boxes.
  */
 
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { describeError } from "../api/errors";
 import { staggerDelay } from "../lib/motion";
 import type { DiscardGuard } from "../lib/use-discard-guard";
@@ -60,7 +67,10 @@ export function ErrorLine({
   retryLabel?: string;
 }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-er py-2.5 text-[13px] text-er">
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 border-y border-er py-2.5 text-[13px] text-er"
+    >
       <StatusMark kind="failed" label="Failed" />
       <span>{message ?? describeError(error)}</span>
       {onRetry ? (
@@ -130,8 +140,14 @@ export function EmptyState({
       {steps ? (
         <ol className="mt-6 max-w-prose">
           {steps.map((step, i) => (
-            <li key={step} className="flex gap-4 border-b border-ru py-2.5">
-              <span className="font-mono text-[12px] text-mu">{String(i + 1).padStart(2, "0")}</span>
+            <li
+              key={step}
+              className="reveal flex gap-4 border-b border-ru py-2.5"
+              style={{ "--i": i } as CSSProperties}
+            >
+              <span className="font-mono text-[12px] text-mu">
+                {String(i + 1).padStart(2, "0")}
+              </span>
               <span>{step}</span>
             </li>
           ))}
@@ -220,7 +236,13 @@ export function ConfirmDialog({
       </h2>
       <div className="mt-3 text-[14px]">{children}</div>
       <div className="mt-6 flex flex-wrap justify-end gap-4">
-        <button ref={cancelRef} type="button" className="text-action tap-target" onClick={onCancel} disabled={busy}>
+        <button
+          ref={cancelRef}
+          type="button"
+          className="text-action tap-target"
+          onClick={onCancel}
+          disabled={busy}
+        >
           {cancelLabel}
         </button>
         <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} pending={busy}>

@@ -2,11 +2,15 @@
  * Onboarding: create the workspace, connect GitHub, choose repositories, add
  * a Discord destination and assign it. Each step's state is derived from the
  * server, so the page resumes correctly after a reload or a GitHub redirect.
+ *
+ * Motion follows the data: a step's glyph is stamped only when the server
+ * reports that step done (after a save), and the panel settles in only when
+ * the user moves between steps, never on first paint.
  */
 
 import { ORG_INSTALLATIONS_SUPPORTED, type DestinationDto, type RepoDto } from "@contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useApi } from "../api/api-context";
 import { describeError } from "../api/errors";
@@ -64,7 +68,8 @@ export function OnboardingPage() {
         </p>
       );
   } else {
-    body = <Steps workspaceId={me.data.workspaces[0].workspaceId} />;
+    // Steps renders its own layout, so its progress can sit in the wordmark bar.
+    return <Steps workspaceId={me.data.workspaces[0].workspaceId} />;
   }
 
   return <PlainLayout>{body}</PlainLayout>;
@@ -81,93 +86,117 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const repos = useRepos(workspaceId);
   const destinations = useDestinations(workspaceId);
   const [viewing, setViewing] = useState<number | null>(null);
+  // Counts moves between steps; the panel settles in only after the first.
+  const [moves, setMoves] = useState(0);
+  // Steps the server reported done since the page loaded, for the Stamp.
+  const [justDone, setJustDone] = useState<ReadonlySet<number>>(new Set());
+  const previousDone = useRef<boolean[] | null>(null);
+  const steps = deriveSteps(installations.data, repos.data, destinations.data);
+  const doneKey = steps?.map((s) => (s.done ? 1 : 0)).join("") ?? "";
 
-  if (installations.isPending || repos.isPending || destinations.isPending)
-    return <LoadingRows rows={5} />;
-  const failed = installations.error ?? repos.error ?? destinations.error;
-  if (failed || !installations.data || !repos.data || !destinations.data) {
+  useEffect(() => {
+    if (!steps) return;
+    const done = steps.map((s) => s.done);
+    const before = previousDone.current;
+    previousDone.current = done;
+    if (!before) return;
+    const newly = done.flatMap((d, i) => (d && !before[i] ? [i] : []));
+    if (newly.length > 0) setJustDone(new Set(newly));
+    // doneKey captures every change to the done flags.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneKey]);
+
+  function go(next: number | null) {
+    setViewing(next);
+    setMoves((n) => n + 1);
+  }
+
+  if (installations.isPending || repos.isPending || destinations.isPending) {
     return (
-      <ErrorLine
-        error={failed}
-        onRetry={() => {
-          void installations.refetch();
-          void repos.refetch();
-          void destinations.refetch();
-        }}
-      />
+      <PlainLayout>
+        <LoadingRows rows={5} />
+      </PlainLayout>
+    );
+  }
+  const failed = installations.error ?? repos.error ?? destinations.error;
+  if (failed || !steps || !repos.data || !destinations.data || !installations.data) {
+    return (
+      <PlainLayout>
+        <ErrorLine
+          error={failed}
+          onRetry={() => {
+            void installations.refetch();
+            void repos.refetch();
+            void destinations.refetch();
+          }}
+        />
+      </PlainLayout>
     );
   }
 
   const activeRepos = repos.data.filter((r) => r.isActive);
   const activeDestinations = destinations.data.filter((d) => d.status === "active");
-  const activeDestinationIds = new Set(activeDestinations.map((d) => d.destinationId));
-  const steps: StepDef[] = [
-    { n: "00", title: "Sign in", done: true },
-    {
-      n: "01",
-      title: "Connect GitHub",
-      done: installations.data.some((i) => i.status === "active"),
-    },
-    { n: "02", title: "Choose repositories", done: activeRepos.length > 0 },
-    { n: "03", title: "Add a Discord destination", done: activeDestinations.length > 0 },
-    {
-      n: "04",
-      title: "Assign the destination",
-      done: activeRepos.some(
-        (r) => r.destinationId !== undefined && activeDestinationIds.has(r.destinationId),
-      ),
-    },
-  ];
   const firstOpen = steps.findIndex((s) => !s.done);
   const complete = firstOpen === -1;
-  const shown = viewing ?? (complete ? steps.length - 1 : firstOpen);
+  // In the complete state nothing is highlighted until a step is chosen.
+  const shown = viewing ?? (complete ? -1 : firstOpen);
+
+  const progress = (
+    <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-center lg:gap-4">
+      <p className="label">
+        {complete
+          ? "Setup complete"
+          : `Step ${firstOpen + 1} of ${steps.length} · ${steps[firstOpen]!.title}`}
+      </p>
+      {/* The step on screen gets a taller segment; the row keeps the taller
+          height, so switching steps never moves anything. */}
+      <div className="flex h-1.25 items-end gap-1 lg:w-75" aria-hidden="true">
+        {steps.map((s, i) => (
+          <span
+            key={s.n}
+            data-current={i === shown || undefined}
+            className={`flex-1 transition-colors ${i === shown ? "h-1.25" : "h-0.75"} ${
+              s.done ? "bg-ok" : i === shown ? "bg-ac" : "bg-ru"
+            }`}
+          />
+        ))}
+      </div>
+    </div>
+  );
 
   return (
-    <div>
-      <div className="mb-8 flex flex-col gap-3">
-        {/* The step on screen gets a taller segment; the row keeps the taller
-            height, so switching steps never moves the content below. */}
-        <div className="flex h-1.25 items-end gap-1" aria-hidden="true">
-          {steps.map((s, i) => (
-            <span
-              key={s.n}
-              data-current={i === shown || undefined}
-              className={`flex-1 transition-colors ${i === shown ? "h-1.25" : "h-0.75"} ${
-                s.done ? "bg-ink" : i === shown ? "bg-ac" : "bg-ru"
-              }`}
-            />
-          ))}
-        </div>
-        <p className="text-[13px] text-mu">
-          {complete
-            ? "Setup complete"
-            : `Step ${firstOpen + 1} of ${steps.length} · ${steps[firstOpen].title}`}
-        </p>
-      </div>
-
+    <PlainLayout aside={progress}>
       <div className="flex flex-col gap-10 lg:flex-row lg:gap-16">
-        <ol className="lg:w-82.5 lg:shrink-0" aria-label="Setup steps">
-          {steps.map((s, i) => (
-            <li key={s.n} className="border-b border-ru">
-              <button
-                type="button"
-                className={`flex w-full items-center gap-3 py-2.75 text-left ${i === shown ? "font-semibold text-ac" : ""}`}
-                aria-current={i === shown ? "step" : undefined}
-                onClick={() => setViewing(i)}
-              >
-                <StepGlyph state={s.done ? "done" : i === firstOpen ? "current" : "upcoming"} />
-                <span className="font-mono text-[12px] text-mu">{s.n}</span>
-                <span>{s.title}</span>
-                <span className="sr-only">
-                  {s.done ? "(done)" : i === firstOpen ? "(current)" : "(not started)"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <div className="lg:w-82.5 lg:shrink-0">
+          <p className="label mb-2">Setup path</p>
+          <ol aria-label="Setup steps">
+            {steps.map((s, i) => (
+              <li key={s.n} className="border-b border-ru">
+                <button
+                  type="button"
+                  className={`flex w-full items-center gap-3 py-2.75 text-left ${i === shown ? "font-semibold text-ac" : ""}`}
+                  aria-current={i === shown ? "step" : undefined}
+                  onClick={() => go(i)}
+                >
+                  <span
+                    key={justDone.has(i) ? "stamped" : "rest"}
+                    className={justDone.has(i) ? "stamp inline-flex" : "inline-flex"}
+                  >
+                    <StepGlyph state={s.done ? "done" : i === firstOpen ? "current" : "upcoming"} />
+                  </span>
+                  <span className="font-mono text-[12px] text-mu">{s.n}</span>
+                  <span>{s.title}</span>
+                  <span className="sr-only">
+                    {s.done ? "(done)" : i === firstOpen ? "(current)" : "(not started)"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
 
-        <section className="min-w-0 max-w-155 flex-1">
-          {complete && viewing === null ? (
+        <section key={shown} className={`min-w-0 max-w-155 flex-1 ${moves > 0 ? "settle-in" : ""}`}>
+          {shown === -1 ? (
             <Complete />
           ) : (
             <StepPanel
@@ -176,13 +205,50 @@ function Steps({ workspaceId }: { workspaceId: string }) {
               installationCount={installations.data.length}
               activeRepos={activeRepos}
               activeDestinations={activeDestinations}
-              onNext={() => setViewing(null)}
+              onNext={() => go(null)}
             />
           )}
+          {shown > 0 ? (
+            <div className="mt-8 border-t border-ru pt-4">
+              <button
+                type="button"
+                className="text-action tap-target"
+                onClick={() => go(shown - 1)}
+              >
+                Back to {steps[shown - 1]!.title}
+              </button>
+            </div>
+          ) : null}
         </section>
       </div>
-    </div>
+    </PlainLayout>
   );
+}
+
+/** Each step's state comes from the server's lists; undefined until all three loaded. */
+function deriveSteps(
+  installations: { status: string }[] | undefined,
+  repos: RepoDto[] | undefined,
+  destinations: DestinationDto[] | undefined,
+): StepDef[] | undefined {
+  if (!installations || !repos || !destinations) return undefined;
+  const activeRepos = repos.filter((r) => r.isActive);
+  const activeDestinationIds = new Set(
+    destinations.filter((d) => d.status === "active").map((d) => d.destinationId),
+  );
+  return [
+    { n: "00", title: "Sign in", done: true },
+    { n: "01", title: "Connect GitHub", done: installations.some((i) => i.status === "active") },
+    { n: "02", title: "Choose repositories", done: activeRepos.length > 0 },
+    { n: "03", title: "Add a Discord destination", done: activeDestinationIds.size > 0 },
+    {
+      n: "04",
+      title: "Assign the destination",
+      done: activeRepos.some(
+        (r) => r.destinationId !== undefined && activeDestinationIds.has(r.destinationId),
+      ),
+    },
+  ];
 }
 
 function StepGlyph({ state }: { state: "done" | "current" | "upcoming" }) {
@@ -194,9 +260,10 @@ function StepGlyph({ state }: { state: "done" | "current" | "upcoming" }) {
       aria-hidden="true"
       focusable="false"
       className="shrink-0"
+      data-glyph={state}
     >
       {state === "done" ? (
-        <circle cx="6" cy="6" r="5" fill="var(--ink)" />
+        <circle cx="6" cy="6" r="5" fill="var(--ok)" />
       ) : state === "current" ? (
         <circle cx="6" cy="6" r="4.75" fill="none" stroke="var(--ac)" strokeWidth="1.5" />
       ) : (

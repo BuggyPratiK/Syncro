@@ -545,6 +545,16 @@
     animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
   }
 
+  /* Ink settle for a panel the user just switched to (never on first paint). */
+  .settle-in {
+    animation: ink-settle var(--duration-base) var(--ease-out) both;
+  }
+  /* Empty states: the 01-03 path settles in 60 ms apart. */
+  .reveal {
+    animation: ink-settle var(--duration-base) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 2 * var(--stagger-step));
+  }
+
   /* Ink-in: rows a refresh actually returned fade from --sf to the page. */
   .ink-in {
     animation: ink-in var(--duration-count) var(--ease-out) both;
@@ -597,7 +607,9 @@
     .expand {
       transition: none;
     }
-    .expand[data-open] .settle {
+    .expand[data-open] .settle,
+    .settle-in,
+    .reveal {
       animation-name: fade-in;
       animation-delay: 0ms;
     }
