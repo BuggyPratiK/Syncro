@@ -70,6 +70,20 @@ describe("route guard", () => {
     expect(screen.getAllByText("FOUNDER TEXT REQUIRED").length).toBe(4);
   });
 
+  it("puts the vermilion backdrop on the sign-in screen only", async () => {
+    const { container, unmount } = renderApp({
+      path: "/repositories",
+      auth: fakeAuth({ isAuthenticated: false }),
+    });
+    await screen.findByRole("button", { name: "Sign in" });
+    expect(container.querySelector(".signin-backdrop")).not.toBeNull();
+    unmount();
+
+    const signedIn = renderApp({ path: "/repositories" });
+    await screen.findByText("octo-dev/api");
+    expect(signedIn.container.querySelector(".signin-backdrop")).toBeNull();
+  });
+
   it("sends a user without a workspace to onboarding, which creates it", async () => {
     const api = createFixtureApi({ seeded: false });
     renderApp({ path: "/repositories", api });

@@ -1,0 +1,78 @@
+/*
+ * Custom CSS for Logto's hosted sign-in page, so it matches Syncro's own
+ * signed-out screen (the .signin-backdrop rule in src/styles.css).
+ *
+ * This file is not part of the web build. Its content is pasted into the Logto
+ * Console (Sign-in experience > Branding > Custom CSS) for each tenant, or sent
+ * as `customCss` through the Management API (PATCH /api/sign-in-exp).
+ *
+ * Logto compiles its styles with CSS Modules, so class names carry a hash;
+ * elements are matched on part of the class name, as Logto's docs recommend.
+ * Logto marks its theme with data-theme on <html>, and the platform with a
+ * `desktop` or `mobile` class on <body>. On desktop, `main` is the card. Only
+ * the desktop layout is restyled; phones keep Logto's own layout.
+ *
+ * Logto's stylesheet can load after this one, so the few properties that
+ * must win use !important.
+ *
+ * Colours repeat Syncro's Paper and Ink tokens, because the page cannot read
+ * Syncro's CSS variables. Keep them in step with src/styles.css.
+ */
+
+html[data-theme] body {
+  /* Paper */
+  --syncro-bg: #f3eee4;
+  --syncro-sf: #fbf8f2;
+  --syncro-ac: #b8341a;
+  --syncro-glow: 12%;
+  --syncro-shadow-dark: rgb(0 0 0 / 0.1);
+  --syncro-shadow-accent: rgb(184 52 26 / 0.15);
+}
+
+html[data-theme="dark"] body {
+  /* Ink */
+  --syncro-bg: #151310;
+  --syncro-sf: #1d1a16;
+  --syncro-ac: #f0795a;
+  --syncro-glow: 24%;
+  --syncro-shadow-dark: rgb(0 0 0 / 0.1);
+  --syncro-shadow-accent: rgb(240 121 90 / 0.15);
+}
+
+/*
+ * The page background deepens into a vermilion glow from the bottom edge.
+ * Same eased stops as Syncro's sign-in screen, pre-mixed in oklab so the
+ * fade has no visible edge and does not turn brown.
+ */
+html[data-theme] body.desktop {
+  min-height: 100vh;
+  background-color: var(--syncro-bg) !important;
+  background-image: radial-gradient(
+    150% 80% at 50% 100% in oklab,
+    color-mix(in oklab, var(--syncro-ac) var(--syncro-glow), var(--syncro-bg)) 0%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.86), var(--syncro-bg)) 12%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.66), var(--syncro-bg)) 25%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.43), var(--syncro-bg)) 40%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.23), var(--syncro-bg)) 56%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.09), var(--syncro-bg)) 72%,
+    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.025), var(--syncro-bg)) 86%,
+    var(--syncro-bg) 100%
+  ) !important;
+  background-attachment: fixed !important;
+}
+
+/* The scrolling layer over the body must stay see-through. */
+body.desktop #app > div[class$="viewBox"] {
+  background: transparent !important;
+}
+
+/*
+ * Desktop card: Syncro's surface colour, and a two-sided shadow, neutral up
+ * and to the left, vermilion down and to the right.
+ */
+body.desktop #app main[class*="main"] {
+  background: var(--syncro-sf) !important;
+  box-shadow:
+    -10px -10px 30px 4px var(--syncro-shadow-dark),
+    10px 10px 30px 4px var(--syncro-shadow-accent) !important;
+}
