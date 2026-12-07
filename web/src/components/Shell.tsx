@@ -97,7 +97,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <li key={item.to} className="border-b border-ru">
                   <NavLink
                     to={item.to}
-                    className={(s) => `nav-item flex gap-3 py-2.5 ${navClass(s)}`}
+                    className={(s) => `nav-item flex items-baseline gap-3 py-2.5 ${navClass(s)}`}
                     {...prefetchOn(item.screen)}
                   >
                     <span className="nav-n font-mono text-[12px]">{item.n}</span>
