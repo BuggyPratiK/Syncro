@@ -511,10 +511,52 @@
       opacity var(--duration-fast) var(--ease-out);
   }
   @media (hover: hover) {
-    tr:hover > .row-bar:not([data-selected])::before {
+    :is(tr:hover > .row-bar, .row-bar:hover):not([data-selected])::before {
       opacity: 1;
       transform: scaleX(1);
     }
+  }
+  /* An expanded row (no cell border to carry it) shows the bar in --ac. */
+  .row-bar[data-expanded]::before {
+    background: var(--ac);
+    opacity: 1;
+    transform: none;
+  }
+
+  /*
+   * Expanding detail: the row grows from zero height (grid rows 0fr to 1fr)
+   * and its fields settle in one after another, 30 ms apart, at most six
+   * steps. Collapsed detail stays in the document but is inert.
+   */
+  .expand {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--duration-base) var(--ease-in-out);
+  }
+  .expand[data-open] {
+    grid-template-rows: 1fr;
+  }
+  .expand > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .expand[data-open] .settle {
+    animation: ink-settle var(--duration-base) var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
+  }
+
+  /* Ink-in: rows a refresh actually returned fade from --sf to the page. */
+  .ink-in {
+    animation: ink-in var(--duration-count) var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
+  }
+
+  kbd {
+    border: 1px solid var(--ru);
+    border-radius: 3px;
+    padding: 0 4px;
+    font-family: inherit;
+    font-size: 11px;
   }
   .seal-bar {
     position: absolute;
@@ -552,6 +594,13 @@
     .seal-bar {
       animation-name: fade-in;
     }
+    .expand {
+      transition: none;
+    }
+    .expand[data-open] .settle {
+      animation-name: fade-in;
+      animation-delay: 0ms;
+    }
     .skeleton-block {
       animation: none;
       opacity: 0.5;
@@ -575,6 +624,24 @@
   100% {
     transform: scaleX(0);
     transform-origin: right;
+  }
+}
+@keyframes ink-settle {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ink-in {
+  from {
+    background-color: var(--sf);
+  }
+  to {
+    background-color: transparent;
   }
 }
 @keyframes seal {
