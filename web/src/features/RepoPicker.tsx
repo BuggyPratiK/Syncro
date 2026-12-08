@@ -207,11 +207,17 @@ function ChooserForm({
       }
     }
     setResults(outcome);
+    const all = Object.values(outcome);
+    if (onDone && all.length > 0 && all.every((r) => r.ok)) {
+      // The caller moves on once the lists are fresh; until then the form stays
+      // as submitted (still pending) instead of flashing back to empty.
+      await invalidate();
+      onDone();
+      return;
+    }
     setSelected(new Set());
     setBusy(false);
     await invalidate();
-    const all = Object.values(outcome);
-    if (onDone && all.length > 0 && all.every((r) => r.ok)) onDone();
   }
 
   return (

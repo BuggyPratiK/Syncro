@@ -5,11 +5,12 @@
  *
  * Onboarding is seen once, so it moves more than the dashboard, and every move
  * follows the data. The panel slides in from the side the user travels toward
- * (never on first paint). When the server reports a step done, its glyph is
- * stamped, its progress segment fills and the next step lights, as one wave;
+ * (never on first paint). When the server reports a step done, its row inks
+ * in, its progress segment fills and the next step's ring draws, as one wave;
  * a return from a GitHub installation counts as that confirmation. When the
- * last step is confirmed, a dot runs the relay route GitHub, Syncro, Discord
- * once. Reduced motion turns all of it into fades.
+ * last step is confirmed, a dot carries the event along the relay route
+ * GitHub, Syncro, Discord once, inking the route behind it. Reduced motion
+ * turns all of it into fades.
  */
 
 import { ORG_INSTALLATIONS_SUPPORTED, type DestinationDto, type RepoDto } from "@contracts";
@@ -35,7 +36,7 @@ import {
   useRepos,
 } from "../api/queries";
 import { Button } from "../components/Button";
-import { GithubLogoIcon } from "../components/icons";
+import { DiscordLogoIcon, GithubLogoIcon } from "../components/icons";
 import { PlainLayout, SyncroMark } from "../components/Shell";
 import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
 import { DestinationForm } from "../features/DestinationForm";
@@ -88,6 +89,14 @@ export function OnboardingPage() {
 
   return <PlainLayout>{body}</PlainLayout>;
 }
+
+/**
+ * The step-completion wave. The done row inks in and its glyph grows into
+ * place at 0 ms (240 ms long); its progress segment fills from 80 ms (600 ms);
+ * the next step's ring draws round from 320 ms (280 ms), once the glyph has
+ * landed, so the eye travels row, bar, next row.
+ */
+const WAVE = { segment: "80ms", next: "320ms" };
 
 interface StepDef {
   n: string;
@@ -183,8 +192,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const complete = firstOpen === -1;
   // In the complete state nothing is highlighted until a step is chosen.
   const shown = viewing ?? (complete ? -1 : firstOpen);
-  // Completion sequence, as one wave: the done step's glyph stamps (0 ms), its
-  // segment fills (60 ms), then the next open step's glyph lights (200 ms).
+  // Completion sequence, as one wave (timings in WAVE).
   const fresh = justDone.steps;
   const nextLit = fresh.size > 0 && !complete ? firstOpen : -1;
 
@@ -200,13 +208,21 @@ function Steps({ workspaceId }: { workspaceId: string }) {
       <div className="flex h-1.25 items-end gap-1 lg:w-75" aria-hidden="true">
         {steps.map((s, i) => (
           <span
-            key={fresh.has(i) ? `${s.n}-${justDone.run}` : s.n}
+            key={s.n}
             data-current={i === shown || undefined}
-            className={`flex-1 transition-colors ${i === shown ? "h-1.25" : "h-0.75"} ${
-              s.done ? "bg-ok" : i === shown ? "bg-ac" : "bg-ru"
-            } ${fresh.has(i) ? "seg-fill" : ""}`}
-            style={fresh.has(i) ? ({ "--delay": "60ms" } as CSSProperties) : undefined}
-          />
+            className={`seg flex-1 transition-colors ${i === shown ? "h-1.25" : "h-0.75"} ${
+              i === shown && !s.done ? "bg-ac" : "bg-ru"
+            }`}
+          >
+            {s.done ? (
+              <span
+                key={fresh.has(i) ? `run-${justDone.run}` : "rest"}
+                className="seg-fill"
+                data-run={fresh.has(i) || undefined}
+                style={fresh.has(i) ? ({ "--delay": WAVE.segment } as CSSProperties) : undefined}
+              />
+            ) : null}
+          </span>
         ))}
       </div>
     </div>
@@ -221,15 +237,18 @@ function Steps({ workspaceId }: { workspaceId: string }) {
             {steps.map((s, i) => (
               <li key={s.n} className="border-b border-ru">
                 <button
+                  key={fresh.has(i) ? `run-${justDone.run}` : "rest"}
                   type="button"
-                  className={`flex w-full items-center gap-3 py-2.75 text-left ${i === shown ? "font-semibold text-ac" : ""}`}
+                  className={`flex w-full items-center gap-3 py-2.75 text-left transition-colors ${
+                    i === shown ? "font-semibold text-ac" : ""
+                  } ${fresh.has(i) ? "wave-done" : ""}`}
                   aria-current={i === shown ? "step" : undefined}
                   onClick={() => go(i, shown)}
                 >
                   <span
-                    key={fresh.has(i) || i === nextLit ? `stamped-${justDone.run}` : "rest"}
-                    className={fresh.has(i) || i === nextLit ? "stamp inline-flex" : "inline-flex"}
-                    style={i === nextLit ? ({ "--delay": "200ms" } as CSSProperties) : undefined}
+                    key={i === nextLit ? `run-${justDone.run}` : "rest"}
+                    className={i === nextLit ? "wave-next inline-flex" : "inline-flex"}
+                    style={i === nextLit ? ({ "--delay": WAVE.next } as CSSProperties) : undefined}
                   >
                     <StepGlyph state={s.done ? "done" : i === firstOpen ? "current" : "upcoming"} />
                   </span>
@@ -262,15 +281,27 @@ function Steps({ workspaceId }: { workspaceId: string }) {
               onNext={() => go(null, shown)}
             />
           )}
-          {shown > 0 ? (
-            <div className="mt-8 border-t border-ru pt-4">
-              <button
-                type="button"
-                className="text-action tap-target"
-                onClick={() => go(shown - 1, shown)}
-              >
-                Back to {steps[shown - 1]!.title}
-              </button>
+          {shown > 0 || (complete && shown !== -1) ? (
+            <div className="mt-8 flex flex-wrap justify-between gap-4 border-t border-ru pt-4">
+              {shown > 0 ? (
+                <button
+                  type="button"
+                  className="text-action tap-target"
+                  onClick={() => go(shown - 1, shown)}
+                >
+                  Back to {steps[shown - 1]!.title}
+                </button>
+              ) : null}
+              {/* Revisiting a step after setup is done: the way back to the summary. */}
+              {complete && shown !== -1 ? (
+                <button
+                  type="button"
+                  className="text-action tap-target ml-auto"
+                  onClick={() => go(null, shown)}
+                >
+                  Return to Setup complete
+                </button>
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -319,7 +350,16 @@ function StepGlyph({ state }: { state: "done" | "current" | "upcoming" }) {
       {state === "done" ? (
         <circle cx="6" cy="6" r="5" fill="var(--ok)" />
       ) : state === "current" ? (
-        <circle cx="6" cy="6" r="4.75" fill="none" stroke="var(--ac)" strokeWidth="1.5" />
+        <circle
+          cx="6"
+          cy="6"
+          r="4.75"
+          fill="none"
+          stroke="var(--ac)"
+          strokeWidth="1.5"
+          pathLength={100}
+          transform="rotate(-90 6 6)"
+        />
       ) : (
         <circle
           cx="6"
@@ -531,8 +571,13 @@ function AssignForm({
   );
 }
 
-/** When each relay node is stamped: as the dot (base delay, 2 × count travel) reaches it. */
-const RELAY_NODE_DELAYS = ["200ms", "800ms", "1400ms"];
+/**
+ * When each relay node grows into place: as the dot reaches it. The dot starts
+ * at 320 ms and travels for 1400 ms, reaching Syncro at 42 % (holding there
+ * until 58 %) and Discord at 100 %, so 320, 908 and 1720 ms (see
+ * relay-travel in styles.css).
+ */
+const RELAY_NODE_DELAYS = ["320ms", "908ms", "1720ms"];
 
 function Complete({
   celebrate,
@@ -545,16 +590,17 @@ function Complete({
   const nodes: { label: string; icon: ReactNode }[] = [
     { label: "GitHub", icon: <GithubLogoIcon size={14} /> },
     { label: "Syncro", icon: <SyncroMark size={14} /> },
-    { label: "Discord", icon: null },
+    { label: "Discord", icon: <DiscordLogoIcon size={14} /> },
   ];
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-serif text-[32px] leading-tight lg:text-[44px]">You’re set up</h1>
       <p>Pushes and pull requests on your watched branches now go to Discord.</p>
       <div className="relay-route my-2 max-w-105">
+        <span aria-hidden="true" className="relay-ink" data-run={celebrate || undefined} />
         {celebrate ? (
-          <span aria-hidden="true" className="relay-track" onAnimationEnd={onCelebrated}>
-            <span className="relay-dot" />
+          <span aria-hidden="true" className="relay-track">
+            <span className="relay-dot" onAnimationEnd={onCelebrated} />
           </span>
         ) : null}
         <ol aria-label="Relay route" className="grid grid-cols-3">
@@ -566,7 +612,8 @@ function Complete({
               }`}
             >
               <span
-                className={celebrate ? "stamp relative inline-flex" : "relative inline-flex"}
+                className="relay-node relative inline-flex"
+                data-run={celebrate || undefined}
                 style={
                   celebrate ? ({ "--delay": RELAY_NODE_DELAYS[i] } as CSSProperties) : undefined
                 }

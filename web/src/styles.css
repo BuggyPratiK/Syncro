@@ -579,6 +579,91 @@
     background: color-mix(in oklab, var(--bg) 40%, transparent);
   }
 
+  /*
+   * Paper / Ink switch. A 54 x 26 inner track with the sun and moon at the
+   * ends; a 24 x 22 thumb (2px from every edge) slides 26px to the chosen
+   * side and carries that side's icon, which turns into place on arrival.
+   * Pressing squeezes the thumb slightly. Its own view-transition name keeps
+   * it live while the page crossfades (see the view-transition rules).
+   */
+  .theme-switch {
+    position: relative;
+    width: 56px;
+    height: 28px;
+    flex-shrink: 0;
+    border: 1px solid var(--ru);
+    border-radius: 3px;
+    background: var(--sf);
+    color: var(--mu);
+    view-transition-name: theme-switch;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+  .theme-switch > svg {
+    position: absolute;
+    top: 6px;
+    left: 7px;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .theme-switch > svg:last-of-type {
+    left: 33px;
+  }
+  @media (hover: hover) {
+    .theme-switch:hover {
+      border-color: var(--mu);
+    }
+    .theme-switch:hover > svg {
+      color: var(--ink);
+    }
+  }
+  .theme-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 22px;
+    border-radius: 2px;
+    background: var(--ink);
+    color: var(--bg);
+    transition:
+      translate var(--duration-sheet) var(--ease-in-out),
+      scale var(--duration-press) var(--ease-out);
+  }
+  .theme-switch[data-on] .theme-switch-thumb {
+    translate: 26px 0;
+  }
+  .theme-switch:active .theme-switch-thumb {
+    scale: 0.92;
+  }
+  .theme-switch-thumb > svg {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      rotate var(--duration-sheet) var(--ease-out),
+      scale var(--duration-sheet) var(--ease-out);
+  }
+  .theme-switch-moon,
+  .theme-switch[data-on] .theme-switch-sun {
+    opacity: 0;
+    rotate: -90deg;
+    scale: 0.5;
+  }
+  .theme-switch[data-on] .theme-switch-sun {
+    rotate: 90deg;
+  }
+  .theme-switch[data-on] .theme-switch-moon {
+    opacity: 1;
+    rotate: 0deg;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .theme-switch-thumb,
+    .theme-switch-thumb > svg {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+  }
+
   /* Stamp: a status glyph that just became true scales in once. */
   .stamp [data-glyph] {
     animation: stamp var(--duration-fast) var(--ease-out) both;
@@ -697,11 +782,11 @@
   /*
    * Onboarding. It is seen once, so it moves more than the dashboard, but
    * each move still follows a confirmed change:
-   * - the step panel slides 16px in from the side the user is travelling
+   * - the step panel slides 24px in from the side the user is travelling
    *   toward (forward from the right, Back from the left);
-   * - a step the server reports done stamps its glyph, fills its progress
-   *   segment left to right and then lights the next step, as one wave
-   *   (delays set per element with --delay);
+   * - a step the server reports done plays one wave: its row inks in and its
+   *   glyph grows into place, its progress segment fills left to right, then
+   *   the next step's ring draws round (delays set per element with --delay);
    * - the selected count rolls up or down as repositories are ticked.
    */
   .panel-in {
@@ -713,9 +798,32 @@
   .stamp [data-glyph] {
     animation-delay: var(--delay, 0ms);
   }
+  .wave-done {
+    animation: ink-in var(--duration-count) var(--ease-out) both;
+  }
+  .wave-done [data-glyph],
+  .relay-node[data-run] [data-glyph] {
+    animation: wave-pop var(--duration-sheet) var(--ease-out) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  /* The circle carries pathLength="100", so the dash covers it exactly. */
+  .wave-next [data-glyph="current"] circle {
+    stroke-dasharray: 100;
+    animation: ring-draw var(--duration-rule) var(--ease-out) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .seg {
+    position: relative;
+    overflow: hidden;
+  }
   .seg-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--ok);
     transform-origin: left;
-    animation: seg-fill var(--duration-rule) var(--ease-out) both;
+  }
+  .seg-fill[data-run] {
+    animation: seg-fill var(--duration-count) var(--ease-out) both;
     animation-delay: var(--delay, 0ms);
   }
   .roll {
@@ -730,26 +838,40 @@
 
   /*
    * Relay route on the completed setup: GitHub, Syncro, Discord on one rule.
-   * When the server has just confirmed the last step, one accent dot travels
-   * the rule once and each node is stamped as the dot reaches it. At rest
-   * (any later visit) the nodes are simply shown done.
+   * When the server has just confirmed the last step, an accent dot carries
+   * the event along the rule after the panel has settled: GitHub to Syncro,
+   * a short hold while Syncro records it, then on to Discord, where the dot
+   * hands over to the node. The rule inks in --ok behind the dot and each
+   * node grows into place as the dot reaches it (the node delays in the page
+   * match the 42 % and 58 % keyframes). At rest the route is simply shown done.
    */
   .relay-route {
+    --relay-delay: calc(var(--duration-sheet) + var(--duration-press));
+    --relay-duration: calc(var(--duration-count) * 2 + var(--duration-base));
     position: relative;
   }
-  .relay-route::before {
+  .relay-route::before,
+  .relay-ink {
     content: "";
     position: absolute;
     inset: 6px 6px auto 6px;
     height: 1px;
     background: var(--ru);
   }
+  .relay-ink {
+    background: var(--ok);
+    transform-origin: left;
+  }
+  .relay-ink[data-run] {
+    animation: relay-ink var(--relay-duration) linear both;
+    animation-delay: var(--relay-delay);
+  }
   .relay-track {
     position: absolute;
     inset: 6px 6px auto 6px;
     height: 0;
-    animation: relay-travel calc(var(--duration-count) * 2) var(--ease-in-out) both;
-    animation-delay: var(--duration-base);
+    animation: relay-travel var(--relay-duration) linear both;
+    animation-delay: var(--relay-delay);
   }
   .relay-dot {
     position: absolute;
@@ -759,6 +881,8 @@
     height: 6px;
     border-radius: 3px;
     background: var(--ac);
+    animation: relay-dot var(--relay-duration) linear both;
+    animation-delay: var(--relay-delay);
   }
 
   /* Ink-in: rows a refresh actually returned fade from --sf to the page. */
@@ -823,14 +947,21 @@
     .expand[data-open] .settle,
     .panel-in,
     .panel-in[data-dir="back"],
-    .seg-fill,
+    .seg-fill[data-run],
     .roll[data-dir],
-    .reveal {
+    .reveal,
+    .wave-done [data-glyph],
+    .relay-node[data-run] [data-glyph],
+    .relay-ink[data-run] {
       animation-name: fade-in;
       animation-delay: 0ms;
     }
     .stamp [data-glyph] {
       animation-delay: 0ms;
+    }
+    .wave-done,
+    .wave-next [data-glyph="current"] circle {
+      animation: none;
     }
     .relay-track {
       display: none;
@@ -881,20 +1012,36 @@
 @keyframes panel-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(24px);
   }
 }
 
 @keyframes panel-in-back {
   from {
     opacity: 0;
-    transform: translateX(-16px);
+    transform: translateX(-24px);
   }
 }
 
 @keyframes seg-fill {
   from {
     transform: scaleX(0);
+  }
+}
+
+@keyframes wave-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -912,19 +1059,44 @@
   }
 }
 
+/* Two legs with a hold at Syncro; each leg eases in and out on its own. */
 @keyframes relay-travel {
   0% {
     transform: translateX(-100%);
-    opacity: 0;
+    animation-timing-function: var(--ease-in-out);
   }
-  8% {
-    opacity: 1;
-  }
-  92% {
-    opacity: 1;
+  42%,
+  58% {
+    transform: translateX(-50%);
+    animation-timing-function: var(--ease-in-out);
   }
   100% {
     transform: translateX(0);
+  }
+}
+@keyframes relay-ink {
+  0% {
+    transform: scaleX(0);
+    animation-timing-function: var(--ease-in-out);
+  }
+  42%,
+  58% {
+    transform: scaleX(0.5);
+    animation-timing-function: var(--ease-in-out);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes relay-dot {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  94% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
   }
 }
@@ -1004,6 +1176,13 @@
 ::view-transition-old(.route-fade),
 ::view-transition-new(.route-fade) {
   animation-duration: var(--duration-base);
+}
+/* The theme switch animates itself, live, above the crossfading page. */
+::view-transition-old(theme-switch) {
+  display: none;
+}
+::view-transition-new(theme-switch) {
+  animation: none;
 }
 ::view-transition-group(.tab-slide) {
   animation-duration: var(--duration-base);
