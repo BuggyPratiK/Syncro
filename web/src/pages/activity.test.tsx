@@ -101,3 +101,29 @@ describe("activity list", () => {
     expect(within(copy).getByText("Copy")).toHaveClass("invisible");
   });
 });
+
+describe("activity row details", () => {
+  it("shows a failed row's cause in the row, first line only", async () => {
+    const failed: DeliveryDto = {
+      ...delivery(3, 4),
+      status: "failed",
+      errorMessage: "Discord returned 404 (Unknown Webhook)\nsecond line",
+    };
+    renderApp({ path: "/activity", api: apiWith([failed]) });
+    const row = await screen.findByRole("button", { expanded: false });
+    expect(within(row).getByText("Discord returned 404 (Unknown Webhook)")).toBeInTheDocument();
+    expect(within(row).queryByText(/second line/)).toBeNull();
+  });
+
+  it("says so when the browser refuses to copy", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    renderApp({ path: "/activity", api: apiWith([delivery(8, 2)]) });
+    await user.click(await screen.findByRole("button", { expanded: false }));
+    const copy = screen.getByRole("button", { name: "Copy delivery ID" });
+    await user.click(copy);
+    expect(within(copy).getByText("Couldn’t copy")).not.toHaveClass("invisible");
+    expect(within(copy).getByText("Copied")).toHaveClass("invisible");
+    expect(screen.getByText("Couldn’t copy", { selector: "[role=status]" })).toBeInTheDocument();
+  });
+});

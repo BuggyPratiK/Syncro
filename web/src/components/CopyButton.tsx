@@ -2,10 +2,10 @@
  * Copies a non-secret identifier (a delivery ID or commit SHA) to the
  * clipboard. Never use it for webhook URLs, masked or not.
  *
- * "Copy" and "Copied" share one grid cell, so the button keeps the width of
- * the longer label and nothing around it moves. "Copied" shows for 1.2 s and
- * is announced politely. If the browser refuses clipboard access, the label
- * does not change.
+ * "Copy", "Copied" and "Couldn't copy" share one grid cell, so the button
+ * keeps the width of the longest label and nothing around it moves. The
+ * result shows for 1.2 s and is announced politely; "Couldn't copy" means the
+ * browser refused clipboard access.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -13,16 +13,23 @@ import { copyText } from "../lib/clipboard";
 
 const SHOWN_MS = 1200;
 
+type Result = "copied" | "refused" | null;
+
+const LABELS: Record<Exclude<Result, null>, string> = {
+  copied: "Copied",
+  refused: "Couldn’t copy",
+};
+
 export function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<Result>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   async function copy() {
-    if (!(await copyText(value))) return;
-    setCopied(true);
+    const ok = await copyText(value);
+    setResult(ok ? "copied" : "refused");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(false), SHOWN_MS);
+    timer.current = window.setTimeout(() => setResult(null), SHOWN_MS);
   }
 
   return (
@@ -34,13 +41,22 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
         aria-label={label}
         onClick={() => void copy()}
       >
-        <span className={`[grid-area:1/1] ${copied ? "invisible" : ""}`}>Copy</span>
-        <span className={`[grid-area:1/1] ${copied ? "" : "invisible"}`} aria-hidden="true">
-          Copied
+        <span className={`[grid-area:1/1] ${result ? "invisible" : ""}`}>Copy</span>
+        <span
+          className={`[grid-area:1/1] ${result === "copied" ? "" : "invisible"}`}
+          aria-hidden="true"
+        >
+          {LABELS.copied}
+        </span>
+        <span
+          className={`[grid-area:1/1] text-er ${result === "refused" ? "" : "invisible"}`}
+          aria-hidden="true"
+        >
+          {LABELS.refused}
         </span>
       </button>
       <span role="status" className="sr-only">
-        {copied ? "Copied" : ""}
+        {result ? LABELS[result] : ""}
       </span>
     </>
   );
