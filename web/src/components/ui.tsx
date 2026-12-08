@@ -34,7 +34,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-6">
+    <header className="relative mb-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           {kicker ? <p className="label">{kicker}</p> : null}

@@ -72,17 +72,28 @@ export function ActivityPage() {
       title="Activity"
       actions={
         deliveries.data ? (
-          <Button
-            className="inline-flex items-center gap-2"
-            onClick={() => {
-              turnOnce(refreshIcon.current);
-              void refresh();
-            }}
-            pending={refreshing}
-          >
-            <ArrowClockwiseIcon ref={refreshIcon} size={16} />
-            Refresh
-          </Button>
+          // The "Updated" line is out of the flow, so showing and clearing it
+          // never moves the list below: from sm up it hangs to the left of
+          // Refresh; on phones it drops into the slot reserved at the bottom of
+          // the header.
+          <div className="sm:relative">
+            {updated ? (
+              <div className="absolute bottom-0 left-0 whitespace-nowrap sm:bottom-auto sm:left-auto sm:right-full sm:top-1/2 sm:mr-4 sm:-translate-y-1/2">
+                <SuccessLine message={updated} onDone={clearUpdated} />
+              </div>
+            ) : null}
+            <Button
+              className="inline-flex items-center gap-2"
+              onClick={() => {
+                turnOnce(refreshIcon.current);
+                void refresh();
+              }}
+              pending={refreshing}
+            >
+              <ArrowClockwiseIcon ref={refreshIcon} size={16} />
+              Refresh
+            </Button>
+          </div>
         ) : null
       }
     >
@@ -90,11 +101,8 @@ export function ActivityPage() {
         GitHub events Syncro processed for your repositories, newest first. Events Syncro ignores
         (for example on unwatched branches) aren’t listed.
       </p>
-      {updated ? (
-        <div className="mt-3">
-          <SuccessLine message={updated} onDone={clearUpdated} />
-        </div>
-      ) : null}
+      {/* Phones have no room beside Refresh: the "Updated" line's slot. */}
+      <div aria-hidden="true" className="h-7 sm:hidden" />
       {refreshError ? (
         <div className="mt-3">
           <ErrorLine error={refreshError} onRetry={() => void refresh()} />
