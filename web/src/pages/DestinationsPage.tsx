@@ -26,6 +26,7 @@ import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
+import { PauseMark, PulseMark } from "../components/icons";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
 import {
   ConfirmDialog,
@@ -314,8 +315,19 @@ function DestinationBlock({
         >
           {destination.displayName}
         </h2>
-        <span key={seal ? `stamp-${seal.n}` : "rest"} className={seal?.stamp ? "stamp" : undefined}>
-          <StatusMark {...status} />
+        <span className="inline-flex items-center gap-2 self-center">
+          <span
+            key={seal ? `stamp-${seal.n}` : "rest"}
+            className={seal?.stamp ? "stamp" : undefined}
+          >
+            <StatusMark {...status} />
+          </span>
+          {/* Active: the pulse from the routing choice, traffic flows here.
+              Inactive: a pause mark in the same slot. */}
+          {active ? <PulseMark running /> : null}
+          {destination.status === "inactive" ? (
+            <PauseMark key={seal?.stamp ? `drawn-${seal.n}` : "rest"} drawn={seal?.stamp} />
+          ) : null}
         </span>
       </div>
       <p className="mt-2 break-all font-mono text-[11px] text-mu sm:text-[12px]">

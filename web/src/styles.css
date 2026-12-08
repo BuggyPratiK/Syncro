@@ -442,7 +442,8 @@
   }
 
   /*
-   * Pulse mark beside the Active routing choice (icons.tsx). While running, a
+   * Pulse mark beside "Active": the routing choice in the repository editor
+   * and an active destination's status (icons.tsx). While running, a
    * 4px accent dot travels the trace on the same route as the icon's line,
    * fading in and out at the ends, then rests before the next beat.
    */
@@ -458,6 +459,34 @@
   }
   .pulse-mark svg {
     display: block;
+  }
+
+  /*
+   * Pause mark beside "Inactive". After a confirmed deactivation its two
+   * bars draw top to bottom, the left one first (the Seal motion); at rest
+   * it is simply shown.
+   */
+  .pause-mark {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    color: var(--mu);
+  }
+  .pause-mark svg {
+    display: block;
+  }
+  .pause-mark[data-drawn] .pause-bar {
+    transform-box: fill-box;
+    transform-origin: top;
+    animation: seal var(--duration-base) var(--ease-out) both;
+  }
+  .pause-mark[data-drawn] .pause-bar:last-child {
+    animation-delay: var(--stagger-step);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pause-mark[data-drawn] .pause-bar {
+      animation-name: fade-in;
+    }
   }
   .pulse-dot {
     position: absolute;

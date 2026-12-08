@@ -108,6 +108,29 @@ export function PulseIcon(props: IconProps) {
 }
 
 /**
+ * Phosphor Pause, split into its two bars so they can be drawn one after the
+ * other. Beside "Inactive", in the slot the pulse mark uses for "Active", so
+ * a status change never shifts the line. With `drawn`, set only after a
+ * confirmed deactivation, the bars draw top to bottom (styles.css).
+ */
+export function PauseMark({ drawn = false }: { drawn?: boolean }) {
+  return (
+    <span className="pause-mark" data-drawn={drawn || undefined} aria-hidden="true">
+      <Icon size={16}>
+        <path
+          className="pause-bar"
+          d="M96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z"
+        />
+        <path
+          className="pause-bar"
+          d="M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40Z"
+        />
+      </Icon>
+    </span>
+  );
+}
+
+/**
  * Pulse icon beside an "Active" routing choice. While `running`, an accent dot
  * travels the trace left to right, like a heart monitor, to say notifications
  * flow. It is decorative: the radio label carries the meaning. With reduced
