@@ -3,15 +3,27 @@
  * a Discord destination and assign it. Each step's state is derived from the
  * server, so the page resumes correctly after a reload or a GitHub redirect.
  *
- * Motion follows the data: a step's glyph is stamped only when the server
- * reports that step done (after a save), and the panel settles in only when
- * the user moves between steps, never on first paint.
+ * Onboarding is seen once, so it moves more than the dashboard, and every move
+ * follows the data. The panel slides in from the side the user travels toward
+ * (never on first paint). When the server reports a step done, its glyph is
+ * stamped, its progress segment fills and the next step lights, as one wave;
+ * a return from a GitHub installation counts as that confirmation. When the
+ * last step is confirmed, a dot runs the relay route GitHub, Syncro, Discord
+ * once. Reduced motion turns all of it into fades.
  */
 
 import { ORG_INSTALLATIONS_SUPPORTED, type DestinationDto, type RepoDto } from "@contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { Link, useLocation } from "react-router";
 import { useApi } from "../api/api-context";
 import { describeError } from "../api/errors";
 import {
@@ -23,11 +35,13 @@ import {
   useRepos,
 } from "../api/queries";
 import { Button } from "../components/Button";
-import { PlainLayout } from "../components/Shell";
+import { GithubLogoIcon } from "../components/icons";
+import { PlainLayout, SyncroMark } from "../components/Shell";
 import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
 import { DestinationForm } from "../features/DestinationForm";
 import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";
+import { readGitHubReturn } from "../github/return-state";
 import { useAction } from "../lib/use-action";
 import { PATHS } from "../paths";
 
@@ -85,28 +99,57 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const installations = useInstallations(workspaceId);
   const repos = useRepos(workspaceId);
   const destinations = useDestinations(workspaceId);
+  const location = useLocation();
+  // What GitHub just confirmed, read once on arrival; the history entry is
+  // cleared below so a reload doesn't replay it.
+  const [arrival] = useState(() => readGitHubReturn(location.state));
   const [viewing, setViewing] = useState<number | null>(null);
-  // Counts moves between steps; the panel settles in only after the first.
+  // Counts moves between steps; the panel slides in only after the first,
+  // from the side the user is travelling toward.
   const [moves, setMoves] = useState(0);
-  // Steps the server reported done since the page loaded, for the Stamp.
-  const [justDone, setJustDone] = useState<ReadonlySet<number>>(new Set());
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
+  // Steps the server reported done since the page loaded, and a run number
+  // so a later completion restarts the sequence. A return from a successful
+  // GitHub installation is that confirmation for the GitHub step.
+  const [justDone, setJustDone] = useState<{ steps: ReadonlySet<number>; run: number }>(() =>
+    arrival === "install" ? { steps: new Set([1]), run: 1 } : { steps: new Set(), run: 0 },
+  );
+  // Set when the server confirms the last open step; the relay runs once.
+  const [celebrate, setCelebrate] = useState(false);
   const previousDone = useRef<boolean[] | null>(null);
   const steps = deriveSteps(installations.data, repos.data, destinations.data);
   const doneKey = steps?.map((s) => (s.done ? 1 : 0)).join("") ?? "";
+
+  useEffect(() => {
+    // Drop the marker from this history entry without a navigation, so a
+    // reload or Back does not replay the arrival.
+    if (arrival) window.history.replaceState({ ...window.history.state, usr: null }, "");
+  }, [arrival]);
 
   useEffect(() => {
     if (!steps) return;
     const done = steps.map((s) => s.done);
     const before = previousDone.current;
     previousDone.current = done;
+    // First load: nothing else animates.
     if (!before) return;
     const newly = done.flatMap((d, i) => (d && !before[i] ? [i] : []));
-    if (newly.length > 0) setJustDone(new Set(newly));
+    if (newly.length === 0) return;
+    // A step already marked (the GitHub step after an installation, when the
+    // page first rendered from a list fetched before the claim) is not
+    // played a second time.
+    setJustDone((prev) => {
+      const add = newly.filter((i) => !prev.steps.has(i));
+      return add.length === 0 ? prev : { steps: new Set(add), run: prev.run + 1 };
+    });
+    if (done.every(Boolean)) setCelebrate(true);
     // doneKey captures every change to the done flags.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneKey]);
 
-  function go(next: number | null) {
+  function go(next: number | null, from: number) {
+    setCelebrate(false);
+    setDirection(next !== null && next < from ? "back" : "forward");
     setViewing(next);
     setMoves((n) => n + 1);
   }
@@ -140,6 +183,10 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const complete = firstOpen === -1;
   // In the complete state nothing is highlighted until a step is chosen.
   const shown = viewing ?? (complete ? -1 : firstOpen);
+  // Completion sequence, as one wave: the done step's glyph stamps (0 ms), its
+  // segment fills (60 ms), then the next open step's glyph lights (200 ms).
+  const fresh = justDone.steps;
+  const nextLit = fresh.size > 0 && !complete ? firstOpen : -1;
 
   const progress = (
     <div className="flex flex-col gap-2 lg:flex-row-reverse lg:items-center lg:gap-4">
@@ -153,11 +200,12 @@ function Steps({ workspaceId }: { workspaceId: string }) {
       <div className="flex h-1.25 items-end gap-1 lg:w-75" aria-hidden="true">
         {steps.map((s, i) => (
           <span
-            key={s.n}
+            key={fresh.has(i) ? `${s.n}-${justDone.run}` : s.n}
             data-current={i === shown || undefined}
             className={`flex-1 transition-colors ${i === shown ? "h-1.25" : "h-0.75"} ${
               s.done ? "bg-ok" : i === shown ? "bg-ac" : "bg-ru"
-            }`}
+            } ${fresh.has(i) ? "seg-fill" : ""}`}
+            style={fresh.has(i) ? ({ "--delay": "60ms" } as CSSProperties) : undefined}
           />
         ))}
       </div>
@@ -176,11 +224,12 @@ function Steps({ workspaceId }: { workspaceId: string }) {
                   type="button"
                   className={`flex w-full items-center gap-3 py-2.75 text-left ${i === shown ? "font-semibold text-ac" : ""}`}
                   aria-current={i === shown ? "step" : undefined}
-                  onClick={() => go(i)}
+                  onClick={() => go(i, shown)}
                 >
                   <span
-                    key={justDone.has(i) ? "stamped" : "rest"}
-                    className={justDone.has(i) ? "stamp inline-flex" : "inline-flex"}
+                    key={fresh.has(i) || i === nextLit ? `stamped-${justDone.run}` : "rest"}
+                    className={fresh.has(i) || i === nextLit ? "stamp inline-flex" : "inline-flex"}
+                    style={i === nextLit ? ({ "--delay": "200ms" } as CSSProperties) : undefined}
                   >
                     <StepGlyph state={s.done ? "done" : i === firstOpen ? "current" : "upcoming"} />
                   </span>
@@ -195,9 +244,13 @@ function Steps({ workspaceId }: { workspaceId: string }) {
           </ol>
         </div>
 
-        <section key={shown} className={`min-w-0 max-w-155 flex-1 ${moves > 0 ? "settle-in" : ""}`}>
+        <section
+          key={shown}
+          className={`min-w-0 max-w-155 flex-1 ${moves > 0 ? "panel-in" : ""}`}
+          data-dir={direction}
+        >
           {shown === -1 ? (
-            <Complete />
+            <Complete celebrate={celebrate} onCelebrated={() => setCelebrate(false)} />
           ) : (
             <StepPanel
               index={shown}
@@ -205,7 +258,8 @@ function Steps({ workspaceId }: { workspaceId: string }) {
               installationCount={installations.data.length}
               activeRepos={activeRepos}
               activeDestinations={activeDestinations}
-              onNext={() => go(null)}
+              arrived={arrival !== null && moves === 0}
+              onNext={() => go(null, shown)}
             />
           )}
           {shown > 0 ? (
@@ -213,7 +267,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
               <button
                 type="button"
                 className="text-action tap-target"
-                onClick={() => go(shown - 1)}
+                onClick={() => go(shown - 1, shown)}
               >
                 Back to {steps[shown - 1]!.title}
               </button>
@@ -287,6 +341,7 @@ function StepPanel({
   installationCount,
   activeRepos,
   activeDestinations,
+  arrived,
   onNext,
 }: {
   index: number;
@@ -294,6 +349,8 @@ function StepPanel({
   installationCount: number;
   activeRepos: RepoDto[];
   activeDestinations: DestinationDto[];
+  /** GitHub has just returned to this page. */
+  arrived: boolean;
   onNext: () => void;
 }) {
   switch (index) {
@@ -332,7 +389,7 @@ function StepPanel({
     case 2:
       return (
         <StepBody title="Choose repositories">
-          <RepoPicker workspaceId={workspaceId} onDone={onNext} />
+          <RepoPicker workspaceId={workspaceId} onDone={onNext} arrived={arrived} />
         </StepBody>
       );
     case 3:
@@ -474,11 +531,75 @@ function AssignForm({
   );
 }
 
-function Complete() {
+/** When each relay node is stamped: as the dot (base delay, 2 × count travel) reaches it. */
+const RELAY_NODE_DELAYS = ["200ms", "800ms", "1400ms"];
+
+function Complete({
+  celebrate,
+  onCelebrated,
+}: {
+  /** The server has just confirmed the last step: run the relay once. */
+  celebrate: boolean;
+  onCelebrated: () => void;
+}) {
+  const nodes: { label: string; icon: ReactNode }[] = [
+    { label: "GitHub", icon: <GithubLogoIcon size={14} /> },
+    { label: "Syncro", icon: <SyncroMark size={14} /> },
+    { label: "Discord", icon: null },
+  ];
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-serif text-[32px] leading-tight lg:text-[44px]">You’re set up</h1>
       <p>Pushes and pull requests on your watched branches now go to Discord.</p>
+      <div className="relay-route my-2 max-w-105">
+        {celebrate ? (
+          <span aria-hidden="true" className="relay-track" onAnimationEnd={onCelebrated}>
+            <span className="relay-dot" />
+          </span>
+        ) : null}
+        <ol aria-label="Relay route" className="grid grid-cols-3">
+          {nodes.map((node, i) => (
+            <li
+              key={node.label}
+              className={`relative flex flex-col gap-2 ${
+                i === 0 ? "items-start" : i === 1 ? "items-center" : "items-end"
+              }`}
+            >
+              <span
+                className={celebrate ? "stamp relative inline-flex" : "relative inline-flex"}
+                style={
+                  celebrate ? ({ "--delay": RELAY_NODE_DELAYS[i] } as CSSProperties) : undefined
+                }
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <circle cx="6" cy="6" r="5" fill="var(--bg)" stroke="var(--ru)" strokeWidth="1" />
+                </svg>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 12 12"
+                  aria-hidden="true"
+                  focusable="false"
+                  className="absolute inset-0"
+                  data-glyph="done"
+                >
+                  <circle cx="6" cy="6" r="5" fill="var(--ok)" />
+                </svg>
+              </span>
+              <span className="flex items-center gap-1.5 text-[13px]">
+                {node.icon}
+                {node.label}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
       <p className="flex flex-wrap gap-4">
         <Link className="btn-primary" to={PATHS.repositories}>
           Go to Repositories

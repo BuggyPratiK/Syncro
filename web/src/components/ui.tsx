@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
   type RefObject,
@@ -200,6 +201,21 @@ export function Field({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A count that rolls up or down when it changes (styles.css, `.roll`). The
+ * first render does not animate, and tabular figures keep the width steady.
+ */
+export function RollingNumber({ value }: { value: number }) {
+  const [shown, setShown] = useState<{ value: number; dir?: "up" | "down" }>({ value });
+  // Adjusting state during render records the direction of the latest change.
+  if (shown.value !== value) setShown({ value, dir: value > shown.value ? "up" : "down" });
+  return (
+    <span key={value} className="roll tabular-nums" data-dir={shown.dir}>
+      {value}
+    </span>
   );
 }
 

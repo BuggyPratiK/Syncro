@@ -11,7 +11,7 @@ import {
   type RegisterRepoBody,
   type RepoListingDto,
 } from "@contracts";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type CSSProperties, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
 import {
@@ -22,14 +22,33 @@ import {
 } from "../api/queries";
 import { Button } from "../components/Button";
 import { StatusMark } from "../components/StatusMark";
-import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
+import {
+  ErrorLine,
+  Field,
+  LoadingRows,
+  RollingNumber,
+  SectionHeader,
+  Select,
+} from "../components/ui";
 import { useListing } from "../github/listing-store";
 import { formatTime } from "../lib/format";
 import { ConnectGitHubButton, LoadRepositoriesButton } from "./GitHubActions";
 
 type RowResult = { ok: true } | { ok: false; message: string };
 
-export function RepoPicker({ workspaceId, onDone }: { workspaceId: string; onDone?: () => void }) {
+/**
+ * `arrived` marks a listing GitHub has just returned: its rows ink in once, so
+ * the newly connected account's repositories read as new.
+ */
+export function RepoPicker({
+  workspaceId,
+  onDone,
+  arrived = false,
+}: {
+  workspaceId: string;
+  onDone?: () => void;
+  arrived?: boolean;
+}) {
   const listing = useListing();
   const installations = useInstallations(workspaceId);
 
@@ -73,17 +92,21 @@ export function RepoPicker({ workspaceId, onDone }: { workspaceId: string; onDon
       </div>
     );
   }
-  return <ListingChooser workspaceId={workspaceId} listing={listing} onDone={onDone} />;
+  return (
+    <ListingChooser workspaceId={workspaceId} listing={listing} onDone={onDone} arrived={arrived} />
+  );
 }
 
 function ListingChooser({
   workspaceId,
   listing,
   onDone,
+  arrived,
 }: {
   workspaceId: string;
   listing: RepoListingDto;
   onDone?: () => void;
+  arrived: boolean;
 }) {
   const repos = useRepos(workspaceId);
   if (repos.isPending) return <LoadingRows rows={4} />;
@@ -95,6 +118,7 @@ function ListingChooser({
       listing={listing}
       activeIds={activeIds}
       onDone={onDone}
+      arrived={arrived}
     />
   );
 }
@@ -118,11 +142,13 @@ function ChooserForm({
   listing,
   activeIds,
   onDone,
+  arrived,
 }: {
   workspaceId: string;
   listing: RepoListingDto;
   activeIds: Set<string>;
   onDone?: () => void;
+  arrived: boolean;
 }) {
   const api = useApi();
   const destinations = useDestinations(workspaceId);
@@ -196,17 +222,26 @@ function ChooserForm({
       </p>
       <div>
         <SectionHeader
-          aside={`${activeIds.size} of ${WORKSPACE_LIMITS.activeRepos} active · ${selected.size} selected`}
+          aside={
+            <>
+              {activeIds.size} of {WORKSPACE_LIMITS.activeRepos} active ·{" "}
+              <RollingNumber value={selected.size} /> selected
+            </>
+          }
         >
           Repositories
         </SectionHeader>
         <ul>
-          {sorted.map((repo) => {
+          {sorted.map((repo, i) => {
             const added = activeIds.has(repo.repoId);
             const disabled = added || !repo.admin || busy;
             const result = results[repo.repoId];
             return (
-              <li key={repo.repoId} className="border-b border-ru py-2.75">
+              <li
+                key={repo.repoId}
+                className={`border-b border-ru py-2.75 ${arrived ? "ink-in" : ""}`}
+                style={arrived ? ({ "--i": i } as CSSProperties) : undefined}
+              >
                 <label className={`flex min-h-7 items-center gap-3 ${disabled ? "text-mu" : ""}`}>
                   <input
                     type="checkbox"
@@ -279,7 +314,13 @@ function ChooserForm({
 
       <div>
         <Button type="submit" pending={busy} disabled={!busy && (selected.size === 0 || overLimit)}>
-          {selected.size > 1 ? `Add ${selected.size} repositories` : "Add repository"}
+          {selected.size > 1 ? (
+            <>
+              Add <RollingNumber value={selected.size} /> repositories
+            </>
+          ) : (
+            "Add repository"
+          )}
         </Button>
       </div>
     </form>

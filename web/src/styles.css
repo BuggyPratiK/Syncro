@@ -688,14 +688,77 @@
     animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
   }
 
-  /* Ink settle for a panel the user just switched to (never on first paint). */
-  .settle-in {
-    animation: ink-settle var(--duration-base) var(--ease-out) both;
-  }
   /* Empty states: the 01-03 path settles in 60 ms apart. */
   .reveal {
     animation: ink-settle var(--duration-base) var(--ease-out) both;
     animation-delay: calc(var(--i, 0) * 2 * var(--stagger-step));
+  }
+
+  /*
+   * Onboarding. It is seen once, so it moves more than the dashboard, but
+   * each move still follows a confirmed change:
+   * - the step panel slides 16px in from the side the user is travelling
+   *   toward (forward from the right, Back from the left);
+   * - a step the server reports done stamps its glyph, fills its progress
+   *   segment left to right and then lights the next step, as one wave
+   *   (delays set per element with --delay);
+   * - the selected count rolls up or down as repositories are ticked.
+   */
+  .panel-in {
+    animation: panel-in var(--duration-sheet) var(--ease-out) both;
+  }
+  .panel-in[data-dir="back"] {
+    animation-name: panel-in-back;
+  }
+  .stamp [data-glyph] {
+    animation-delay: var(--delay, 0ms);
+  }
+  .seg-fill {
+    transform-origin: left;
+    animation: seg-fill var(--duration-rule) var(--ease-out) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .roll {
+    display: inline-block;
+  }
+  .roll[data-dir="up"] {
+    animation: roll-up var(--duration-fast) var(--ease-out) both;
+  }
+  .roll[data-dir="down"] {
+    animation: roll-down var(--duration-fast) var(--ease-out) both;
+  }
+
+  /*
+   * Relay route on the completed setup: GitHub, Syncro, Discord on one rule.
+   * When the server has just confirmed the last step, one accent dot travels
+   * the rule once and each node is stamped as the dot reaches it. At rest
+   * (any later visit) the nodes are simply shown done.
+   */
+  .relay-route {
+    position: relative;
+  }
+  .relay-route::before {
+    content: "";
+    position: absolute;
+    inset: 6px 6px auto 6px;
+    height: 1px;
+    background: var(--ru);
+  }
+  .relay-track {
+    position: absolute;
+    inset: 6px 6px auto 6px;
+    height: 0;
+    animation: relay-travel calc(var(--duration-count) * 2) var(--ease-in-out) both;
+    animation-delay: var(--duration-base);
+  }
+  .relay-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ac);
   }
 
   /* Ink-in: rows a refresh actually returned fade from --sf to the page. */
@@ -758,10 +821,19 @@
       transition: none;
     }
     .expand[data-open] .settle,
-    .settle-in,
+    .panel-in,
+    .panel-in[data-dir="back"],
+    .seg-fill,
+    .roll[data-dir],
     .reveal {
       animation-name: fade-in;
       animation-delay: 0ms;
+    }
+    .stamp [data-glyph] {
+      animation-delay: 0ms;
+    }
+    .relay-track {
+      display: none;
     }
     .skeleton-block {
       animation: none;
@@ -802,6 +874,57 @@
   70%,
   100% {
     offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes panel-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes seg-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes roll-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+
+@keyframes roll-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.35em);
+  }
+}
+
+@keyframes relay-travel {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0);
     opacity: 0;
   }
 }

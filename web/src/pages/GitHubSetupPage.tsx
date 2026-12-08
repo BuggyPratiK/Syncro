@@ -16,6 +16,7 @@ import { PlainLayout } from "../components/Shell";
 import { ErrorLine, LoadingRows } from "../components/ui";
 import { setListing } from "../github/listing-store";
 import { takeAuthorizeInstallation } from "../github/pending-authorize";
+import type { GitHubReturnState } from "../github/return-state";
 import { parseSetupReturn, type SetupReturn } from "../github/setup-return";
 import { PATHS } from "../paths";
 
@@ -62,19 +63,29 @@ export function GitHubSetupPage() {
 
     // First-time setup continues in onboarding (destination and assignment
     // steps follow); otherwise the user came from "Add repositories".
-    const done = async () => {
+    // The navigation state tells onboarding what GitHub just confirmed, so it
+    // can mark the moment once; it carries no code, state or token.
+    const done = async (from: GitHubReturnState["fromGitHub"]) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.workspace(workspaceId) });
       const repos = await api.listRepos(workspaceId, { limit: 1 }).catch(() => null);
-      navigate(repos && repos.items.length === 0 ? PATHS.onboarding : PATHS.addRepositories, { replace: true });
+      const state: GitHubReturnState = { fromGitHub: from };
+      navigate(repos && repos.items.length === 0 ? PATHS.onboarding : PATHS.addRepositories, {
+        replace: true,
+        state,
+      });
     };
 
     switch (ret.kind) {
       case "install":
         api
-          .claimInstallation(workspaceId, { code: ret.code, state: ret.state, installationId: ret.installationId })
+          .claimInstallation(workspaceId, {
+            code: ret.code,
+            state: ret.state,
+            installationId: ret.installationId,
+          })
           .then((result) => {
             setListing(result.listing);
-            void done();
+            void done("install");
           })
           .catch((error: unknown) => setOutcome({ status: "failed", error }));
         return;
@@ -87,10 +98,14 @@ export function GitHubSetupPage() {
           return;
         }
         api
-          .repoListing(workspaceId, { code: ret.code, state: ret.state, installationId: authorizeInstallationId })
+          .repoListing(workspaceId, {
+            code: ret.code,
+            state: ret.state,
+            installationId: authorizeInstallationId,
+          })
           .then((listing) => {
             setListing(listing);
-            void done();
+            void done("authorize");
           })
           .catch((error: unknown) => setOutcome({ status: "failed", error }));
         return;
@@ -101,10 +116,16 @@ export function GitHubSetupPage() {
         });
         return;
       case "denied":
-        setOutcome({ status: "message", text: "GitHub authorization was cancelled. Nothing was changed." });
+        setOutcome({
+          status: "message",
+          text: "GitHub authorization was cancelled. Nothing was changed.",
+        });
         return;
       case "invalid":
-        setOutcome({ status: "message", text: "This link is incomplete or has already been used." });
+        setOutcome({
+          status: "message",
+          text: "This link is incomplete or has already been used.",
+        });
         return;
     }
   }, [api, navigate, queryClient, workspaceId]);
