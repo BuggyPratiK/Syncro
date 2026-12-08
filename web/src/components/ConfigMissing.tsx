@@ -1,7 +1,9 @@
+import { useDocumentTitle } from "../lib/use-document-title";
 import { PlainLayout } from "./Shell";
 
 /** Shown when the build is missing its public settings; lists names only. */
 export function ConfigMissing({ missing }: { missing: string[] }) {
+  useDocumentTitle("Not configured");
   return (
     <PlainLayout>
       <h1 className="font-serif text-[38px]">Syncro isn’t configured</h1>

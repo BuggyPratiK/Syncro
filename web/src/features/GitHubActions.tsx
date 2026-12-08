@@ -7,6 +7,8 @@
 import { WORKSPACE_LIMITS, type InstallationDto } from "@contracts";
 import { useId, useState } from "react";
 import { useApi } from "../api/api-context";
+import { Button } from "../components/Button";
+import { GithubLogoIcon } from "../components/icons";
 import { ErrorLine } from "../components/ui";
 import { rememberAuthorizeInstallation } from "../github/pending-authorize";
 import { goToGitHub } from "../github/redirect";
@@ -35,14 +37,16 @@ export function ConnectGitHubButton({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <button
-          type="button"
-          className={secondary ? "btn-secondary" : "btn-primary"}
+        <Button
+          variant={secondary ? "secondary" : "primary"}
+          className="inline-flex items-center gap-2"
           onClick={() => void connect()}
-          disabled={action.pending || atLimit}
+          pending={action.pending}
+          disabled={atLimit}
         >
-          {action.pending ? "Opening GitHub…" : label}
-        </button>
+          <GithubLogoIcon size={16} />
+          {label}
+        </Button>
       </div>
       {atLimit ? (
         <p className="text-[12px] text-mu">
@@ -91,7 +95,10 @@ export function LoadRepositoriesButton({
             GitHub account or organization
           </legend>
           {active.map((i) => (
-            <label key={i.installationId} className="flex items-center gap-3 border-b border-ru py-2.5">
+            <label
+              key={i.installationId}
+              className="flex items-center gap-3 border-b border-ru py-2.5"
+            >
               <input
                 type="radio"
                 name={groupId}
@@ -100,14 +107,17 @@ export function LoadRepositoriesButton({
                 onChange={() => setChosen(i.installationId)}
               />
               <span className="font-mono text-[12px]">{i.accountLogin}</span>
-              <span className="text-[12px] text-mu">{i.accountType === "User" ? "Personal" : "Organization"}</span>
+              <span className="text-[12px] text-mu">
+                {i.accountType === "User" ? "Personal" : "Organization"}
+              </span>
               <span className="ml-auto text-right font-mono text-[12px] text-mu">
                 connected {formatTime(i.claimedAt)} · ID {i.installationId}
               </span>
             </label>
           ))}
           <p className="mt-2 text-[12px] text-mu">
-            Seeing the same account twice? The app was reinstalled on GitHub; choose the most recent one.
+            Seeing the same account twice? The app was reinstalled on GitHub; choose the most recent
+            one.
           </p>
         </fieldset>
       ) : (
@@ -116,9 +126,9 @@ export function LoadRepositoriesButton({
         </p>
       )}
       <div>
-        <button type="button" className="btn-primary" onClick={() => void load()} disabled={action.pending}>
-          {action.pending ? "Opening GitHub…" : "Load repositories from GitHub"}
-        </button>
+        <Button onClick={() => void load()} pending={action.pending}>
+          Load repositories from GitHub
+        </Button>
       </div>
       {action.error ? <ErrorLine error={action.error} /> : null}
     </div>

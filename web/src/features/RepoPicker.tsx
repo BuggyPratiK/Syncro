@@ -11,19 +11,45 @@ import {
   type RegisterRepoBody,
   type RepoListingDto,
 } from "@contracts";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type CSSProperties, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
-import { useDestinations, useInstallations, useInvalidateWorkspace, useRepos } from "../api/queries";
+import {
+  useDestinations,
+  useInstallations,
+  useInvalidateWorkspace,
+  useRepos,
+} from "../api/queries";
+import { Button } from "../components/Button";
+import { PlusIcon } from "../components/icons";
 import { StatusMark } from "../components/StatusMark";
-import { ErrorLine, Field, LoadingRows, SectionHeader } from "../components/ui";
+import {
+  ErrorLine,
+  Field,
+  LoadingRows,
+  RollingNumber,
+  SectionHeader,
+  Select,
+} from "../components/ui";
 import { useListing } from "../github/listing-store";
 import { formatTime } from "../lib/format";
 import { ConnectGitHubButton, LoadRepositoriesButton } from "./GitHubActions";
 
 type RowResult = { ok: true } | { ok: false; message: string };
 
-export function RepoPicker({ workspaceId, onDone }: { workspaceId: string; onDone?: () => void }) {
+/**
+ * `arrived` marks a listing GitHub has just returned: its rows ink in once, so
+ * the newly connected account's repositories read as new.
+ */
+export function RepoPicker({
+  workspaceId,
+  onDone,
+  arrived = false,
+}: {
+  workspaceId: string;
+  onDone?: () => void;
+  arrived?: boolean;
+}) {
   const listing = useListing();
   const installations = useInstallations(workspaceId);
 
@@ -39,17 +65,22 @@ export function RepoPicker({ workspaceId, onDone }: { workspaceId: string; onDon
         {active.length === 0 ? (
           <>
             <p>Connect GitHub first. Syncro lists only repositories you administer.</p>
-            <ConnectGitHubButton workspaceId={workspaceId} installationCount={installations.data.length} />
+            <ConnectGitHubButton
+              workspaceId={workspaceId}
+              installationCount={installations.data.length}
+            />
           </>
         ) : (
           <>
             <p>
-              Syncro needs a fresh list of your repositories from GitHub. GitHub asks you to confirm, then
-              returns you here.
+              Syncro needs a fresh list of your repositories from GitHub. GitHub asks you to
+              confirm, then returns you here.
             </p>
             <LoadRepositoriesButton workspaceId={workspaceId} installations={installations.data} />
             <div className="border-t border-ru pt-4">
-              <p className="mb-3 text-[13px] text-mu">Repositories in another account or organization?</p>
+              <p className="mb-3 text-[13px] text-mu">
+                Repositories in another account or organization?
+              </p>
               <ConnectGitHubButton
                 workspaceId={workspaceId}
                 installationCount={installations.data.length}
@@ -62,23 +93,35 @@ export function RepoPicker({ workspaceId, onDone }: { workspaceId: string; onDon
       </div>
     );
   }
-  return <ListingChooser workspaceId={workspaceId} listing={listing} onDone={onDone} />;
+  return (
+    <ListingChooser workspaceId={workspaceId} listing={listing} onDone={onDone} arrived={arrived} />
+  );
 }
 
 function ListingChooser({
   workspaceId,
   listing,
   onDone,
+  arrived,
 }: {
   workspaceId: string;
   listing: RepoListingDto;
   onDone?: () => void;
+  arrived: boolean;
 }) {
   const repos = useRepos(workspaceId);
   if (repos.isPending) return <LoadingRows rows={4} />;
   if (repos.isError) return <ErrorLine error={repos.error} onRetry={() => void repos.refetch()} />;
   const activeIds = new Set(repos.data.filter((r) => r.isActive).map((r) => r.repoId));
-  return <ChooserForm workspaceId={workspaceId} listing={listing} activeIds={activeIds} onDone={onDone} />;
+  return (
+    <ChooserForm
+      workspaceId={workspaceId}
+      listing={listing}
+      activeIds={activeIds}
+      onDone={onDone}
+      arrived={arrived}
+    />
+  );
 }
 
 /**
@@ -100,11 +143,13 @@ function ChooserForm({
   listing,
   activeIds,
   onDone,
+  arrived,
 }: {
   workspaceId: string;
   listing: RepoListingDto;
   activeIds: Set<string>;
   onDone?: () => void;
+  arrived: boolean;
 }) {
   const api = useApi();
   const destinations = useDestinations(workspaceId);
@@ -151,37 +196,59 @@ function ChooserForm({
       } catch (error) {
         outcome[repoId] = { ok: false, message: describeError(error) };
         // Stop on refusals that will repeat for every remaining repository.
-        if (error instanceof ApiError && ["rate_limited", "listing_invalid", "repo_limit_reached", "unauthenticated"].includes(error.code)) {
+        if (
+          error instanceof ApiError &&
+          ["rate_limited", "listing_invalid", "repo_limit_reached", "unauthenticated"].includes(
+            error.code,
+          )
+        ) {
           setStopError(error);
           break;
         }
       }
     }
     setResults(outcome);
+    const all = Object.values(outcome);
+    if (onDone && all.length > 0 && all.every((r) => r.ok)) {
+      // The caller moves on once the lists are fresh; until then the form stays
+      // as submitted (still pending) instead of flashing back to empty.
+      await invalidate();
+      onDone();
+      return;
+    }
     setSelected(new Set());
     setBusy(false);
     await invalidate();
-    const all = Object.values(outcome);
-    if (onDone && all.length > 0 && all.every((r) => r.ok)) onDone();
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
       <p className="text-[13px] text-mu">
-        GitHub decided which repositories Syncro may read. Choose which of them post to Discord; you can
-        pause or change them later. Only repositories you administer can be added.
+        GitHub decided which repositories Syncro may read. Choose which of them post to Discord; you
+        can pause or change them later. Only repositories you administer can be added.
       </p>
       <div>
-        <SectionHeader aside={`${activeIds.size} of ${WORKSPACE_LIMITS.activeRepos} active · ${selected.size} selected`}>
+        <SectionHeader
+          aside={
+            <>
+              {activeIds.size} of {WORKSPACE_LIMITS.activeRepos} active ·{" "}
+              <RollingNumber value={selected.size} /> selected
+            </>
+          }
+        >
           Repositories
         </SectionHeader>
         <ul>
-          {sorted.map((repo) => {
+          {sorted.map((repo, i) => {
             const added = activeIds.has(repo.repoId);
             const disabled = added || !repo.admin || busy;
             const result = results[repo.repoId];
             return (
-              <li key={repo.repoId} className="border-b border-ru py-2.75">
+              <li
+                key={repo.repoId}
+                className={`border-b border-ru py-2.75 ${arrived ? "ink-in" : ""}`}
+                style={arrived ? ({ "--i": i } as CSSProperties) : undefined}
+              >
                 <label className={`flex min-h-7 items-center gap-3 ${disabled ? "text-mu" : ""}`}>
                   <input
                     type="checkbox"
@@ -189,23 +256,33 @@ function ChooserForm({
                     disabled={disabled}
                     onChange={() => toggle(repo.repoId)}
                   />
-                  <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{repo.fullName}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[12px]">
+                    {repo.fullName}
+                  </span>
                   {added ? (
                     <StatusMark kind="ok" label="Added" />
                   ) : !repo.admin ? (
                     <span className="text-[12px]">Needs admin access</span>
                   ) : null}
                 </label>
-                {result && !result.ok ? <p className="mt-1 pl-7 text-[12px] text-er">{result.message}</p> : null}
+                {result && !result.ok ? (
+                  <p className="mt-1 pl-7 text-[12px] text-er">{result.message}</p>
+                ) : null}
               </li>
             );
           })}
         </ul>
-        <p className="mt-2 text-[12px] text-mu">This list is valid until {formatTime(listing.expiresAt)}.</p>
+        <p className="mt-2 text-[12px] text-mu">
+          This list is valid until {formatTime(listing.expiresAt)}.
+        </p>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Branch to watch" htmlFor={branchId} hint="One exact branch name, used for every repository added now.">
+        <Field
+          label="Branch to watch"
+          htmlFor={branchId}
+          hint="Applies to every repository added now."
+        >
           <input
             id={branchId}
             className="input font-mono text-[12px]"
@@ -214,10 +291,13 @@ function ChooserForm({
             onChange={(e) => setBranch(e.target.value)}
           />
         </Field>
-        <Field label="Destination" htmlFor={destinationId} hint="Optional. You can assign one later.">
-          <select
+        <Field
+          label="Destination"
+          htmlFor={destinationId}
+          hint="Optional. You can assign one later."
+        >
+          <Select
             id={destinationId}
-            className="input"
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
           >
@@ -227,22 +307,37 @@ function ChooserForm({
                 {d.displayName}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
 
       {overLimit ? (
         <p className="text-[13px] text-er" role="alert">
-          You can add {remaining} more active {remaining === 1 ? "repository" : "repositories"} (limit{" "}
-          {WORKSPACE_LIMITS.activeRepos}).
+          You can add {remaining} more active {remaining === 1 ? "repository" : "repositories"}{" "}
+          (limit {WORKSPACE_LIMITS.activeRepos}).
         </p>
       ) : null}
       {stopError ? <ErrorLine error={stopError} /> : null}
 
       <div>
-        <button type="submit" className="btn-primary" disabled={busy || selected.size === 0 || overLimit}>
-          {busy ? "Adding…" : selected.size > 1 ? `Add ${selected.size} repositories` : "Add repository"}
-        </button>
+        <Button
+          type="submit"
+          className="inline-flex items-center gap-2"
+          pending={busy}
+          disabled={!busy && (selected.size === 0 || overLimit)}
+        >
+          <PlusIcon size={16} />
+          {/* One flex item, so the button's icon gap doesn't split the words. */}
+          <span>
+            {selected.size > 1 ? (
+              <>
+                Add <RollingNumber value={selected.size} /> repositories
+              </>
+            ) : (
+              "Add repository"
+            )}
+          </span>
+        </Button>
       </div>
     </form>
   );

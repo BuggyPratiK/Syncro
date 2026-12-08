@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
 import { useInvalidateWorkspace } from "../api/queries";
+import { Button } from "../components/Button";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
 import { ErrorLine, Field } from "../components/ui";
 import { useAction } from "../lib/use-action";
@@ -13,11 +14,14 @@ export function DestinationForm({
   activeCount,
   onCreated,
   onCancel,
+  autoFocus = false,
 }: {
   workspaceId: string;
   activeCount: number;
   onCreated: (destination: DestinationDto) => void;
   onCancel?: () => void;
+  /** Only when the form is opened by an explicit action, such as Add destination. */
+  autoFocus?: boolean;
 }) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
@@ -57,6 +61,7 @@ export function DestinationForm({
           value={displayName}
           maxLength={REQUEST_LIMITS.displayNameMax}
           onChange={(e) => setDisplayName(e.target.value)}
+          autoFocus={autoFocus}
           required
         />
       </Field>
@@ -69,13 +74,13 @@ export function DestinationForm({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-4">
-        <button
+        <Button
           type="submit"
-          className="btn-primary"
-          disabled={action.pending || atLimit || !displayName.trim() || !webhookUrl.trim()}
+          pending={action.pending}
+          disabled={!action.pending && (atLimit || !displayName.trim() || !webhookUrl.trim())}
         >
-          {action.pending ? "Saving…" : "Save destination"}
-        </button>
+          Save destination
+        </Button>
         {onCancel ? (
           <button type="button" className="text-action tap-target" onClick={onCancel} disabled={action.pending}>
             Cancel

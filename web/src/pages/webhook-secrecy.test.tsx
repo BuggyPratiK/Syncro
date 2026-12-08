@@ -22,7 +22,8 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const spy of consoleSpies) {
-    for (const call of spy.mock.calls) expect(JSON.stringify(call)).not.toContain("Sup3rSecretT0ken");
+    for (const call of spy.mock.calls)
+      expect(JSON.stringify(call)).not.toContain("Sup3rSecretT0ken");
   }
 });
 
@@ -59,7 +60,9 @@ describe("webhook URL input", () => {
     await screen.findByText("Destination added");
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][1]).toEqual({ displayName: "release-notes", webhookUrl: SECRET });
-    expect(await screen.findByText("discord.com/api/webhooks/123456789012345678/••••")).toBeVisible();
+    expect(
+      await screen.findByText("discord.com/api/webhooks/123456789012345678/••••"),
+    ).toBeVisible();
     expectSecretNowhere(container);
   });
 
@@ -76,6 +79,35 @@ describe("webhook URL input", () => {
 
     expect(await screen.findByText(/isn’t a valid Discord webhook URL/)).toBeVisible();
     expect(screen.getByLabelText("Discord webhook URL")).toHaveValue("");
+    expectSecretNowhere(container);
+  });
+
+  it("shows typed text only on request and hides it again once the field is cleared", async () => {
+    const user = userEvent.setup();
+    const api = createFixtureApi({ seeded: true });
+    vi.spyOn(api, "createDestination").mockRejectedValue(new ApiError("invalid_webhook_url", 400));
+    const { container } = renderApp({ path: "/destinations", api });
+
+    await user.click(await screen.findByRole("button", { name: "Add destination" }));
+    const field = screen.getByLabelText("Discord webhook URL");
+    const toggle = screen.getByRole("button", { name: "Show webhook URL" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    await user.type(screen.getByLabelText("Name"), "x");
+    await user.type(field, SECRET);
+    await user.click(toggle);
+    expect(field).toHaveAttribute("type", "text");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // Revealed, the field still keeps the browser from storing or checking it.
+    expect(field).toHaveAttribute("autocomplete", "off");
+    expect(field).toHaveAttribute("spellcheck", "false");
+
+    // Every submit clears the field, which hides it again.
+    await user.click(screen.getByRole("button", { name: "Save destination" }));
+    expect(await screen.findByText(/isn’t a valid Discord webhook URL/)).toBeVisible();
+    expect(field).toHaveValue("");
+    expect(field).toHaveAttribute("type", "password");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
     expectSecretNowhere(container);
   });
 

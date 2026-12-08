@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router";
+import { ArrowLeftIcon } from "../components/icons";
 import { Shell } from "../components/Shell";
 import { DisabledNote, PageHeader } from "../components/ui";
 import { RepoPicker } from "../features/RepoPicker";
@@ -12,11 +13,11 @@ export function AddRepositoriesPage() {
   return (
     <Shell>
       <PageHeader
-        kicker="01"
         title="Add repositories"
         actions={
-          <Link className="text-action tap-target" to={PATHS.repositories}>
-            Back to Repositories
+          <Link className="text-action tap-target back-action" to={PATHS.repositories}>
+            <ArrowLeftIcon size={16} />
+            <span>Back to Repositories</span>
           </Link>
         }
       />

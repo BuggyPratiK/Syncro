@@ -10,13 +10,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { ArrowLeftIcon } from "../components/icons";
 import { useApi } from "../api/api-context";
 import { queryKeys, useMe } from "../api/queries";
 import { PlainLayout } from "../components/Shell";
 import { ErrorLine, LoadingRows } from "../components/ui";
 import { setListing } from "../github/listing-store";
 import { takeAuthorizeInstallation } from "../github/pending-authorize";
+import type { GitHubReturnState } from "../github/return-state";
 import { parseSetupReturn, type SetupReturn } from "../github/setup-return";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { PATHS } from "../paths";
 
 type Outcome =
@@ -31,6 +34,7 @@ interface Captured {
 }
 
 export function GitHubSetupPage() {
+  useDocumentTitle("Connecting GitHub");
   const api = useApi();
   const me = useMe();
   const navigate = useNavigate();
@@ -62,19 +66,35 @@ export function GitHubSetupPage() {
 
     // First-time setup continues in onboarding (destination and assignment
     // steps follow); otherwise the user came from "Add repositories".
-    const done = async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workspace(workspaceId) });
+    // The navigation state tells onboarding what GitHub just confirmed, so it
+    // can mark the moment once; it carries no code, state or token.
+    const done = async (from: GitHubReturnState["fromGitHub"]) => {
+      // Refetch the cached lists too, not only mark them stale: none is on
+      // screen here, and the next page would otherwise draw once from the
+      // pre-connection copy (the GitHub step still open) before updating.
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.workspace(workspaceId),
+        refetchType: "all",
+      });
       const repos = await api.listRepos(workspaceId, { limit: 1 }).catch(() => null);
-      navigate(repos && repos.items.length === 0 ? PATHS.onboarding : PATHS.addRepositories, { replace: true });
+      const state: GitHubReturnState = { fromGitHub: from };
+      navigate(repos && repos.items.length === 0 ? PATHS.onboarding : PATHS.addRepositories, {
+        replace: true,
+        state,
+      });
     };
 
     switch (ret.kind) {
       case "install":
         api
-          .claimInstallation(workspaceId, { code: ret.code, state: ret.state, installationId: ret.installationId })
+          .claimInstallation(workspaceId, {
+            code: ret.code,
+            state: ret.state,
+            installationId: ret.installationId,
+          })
           .then((result) => {
             setListing(result.listing);
-            void done();
+            void done("install");
           })
           .catch((error: unknown) => setOutcome({ status: "failed", error }));
         return;
@@ -87,10 +107,14 @@ export function GitHubSetupPage() {
           return;
         }
         api
-          .repoListing(workspaceId, { code: ret.code, state: ret.state, installationId: authorizeInstallationId })
+          .repoListing(workspaceId, {
+            code: ret.code,
+            state: ret.state,
+            installationId: authorizeInstallationId,
+          })
           .then((listing) => {
             setListing(listing);
-            void done();
+            void done("authorize");
           })
           .catch((error: unknown) => setOutcome({ status: "failed", error }));
         return;
@@ -101,10 +125,16 @@ export function GitHubSetupPage() {
         });
         return;
       case "denied":
-        setOutcome({ status: "message", text: "GitHub authorization was cancelled. Nothing was changed." });
+        setOutcome({
+          status: "message",
+          text: "GitHub authorization was cancelled. Nothing was changed.",
+        });
         return;
       case "invalid":
-        setOutcome({ status: "message", text: "This link is incomplete or has already been used." });
+        setOutcome({
+          status: "message",
+          text: "This link is incomplete or has already been used.",
+        });
         return;
     }
   }, [api, navigate, queryClient, workspaceId]);
@@ -131,8 +161,9 @@ export function GitHubSetupPage() {
         </div>
         {outcome.status !== "working" || me.isError || noWorkspace ? (
           <p className="mt-6">
-            <Link className="text-action tap-target" to={PATHS.addRepositories}>
-              Back to Syncro
+            <Link className="text-action tap-target back-action" to={PATHS.addRepositories}>
+              <ArrowLeftIcon size={16} />
+              <span>Back to Syncro</span>
             </Link>
           </p>
         ) : null}

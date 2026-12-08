@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createFixtureApi } from "../dev/fixture-api";
@@ -26,7 +26,10 @@ describe("stored strings", () => {
     const row = await screen.findByRole("button", { expanded: false });
     await user.click(row);
 
-    expect(screen.getByText(`Commit message: ${MARKUP}`)).toBeVisible();
+    // Once in the row (the failed row's cause, wide screens) and once in the detail.
+    const details = document.getElementById("delivery-11111111-2222-4333-8444-555555555555")!;
+    expect(within(details).getByText(`Commit message: ${MARKUP}`)).toBeVisible();
+    expect(screen.getAllByText(`Commit message: ${MARKUP}`)).toHaveLength(2);
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
@@ -45,24 +48,43 @@ describe("stored strings", () => {
 });
 
 describe("route guard", () => {
-  it.each(["/", "/repositories", "/activity", "/destinations", "/account", "/onboarding", "/github/setup"])(
-    "shows sign-in and calls no API for %s when signed out",
-    async (path) => {
-      const api = createFixtureApi({ seeded: true });
-      const signIn = vi.fn();
-      renderApp({ path, api, auth: fakeAuth({ isAuthenticated: false, signIn }) });
+  it.each([
+    "/",
+    "/repositories",
+    "/activity",
+    "/destinations",
+    "/account",
+    "/onboarding",
+    "/github/setup",
+  ])("shows sign-in and calls no API for %s when signed out", async (path) => {
+    const api = createFixtureApi({ seeded: true });
+    const signIn = vi.fn();
+    renderApp({ path, api, auth: fakeAuth({ isAuthenticated: false, signIn }) });
 
-      const button = await screen.findByRole("button", { name: "Sign in" });
-      expect(api.calls).toEqual([]);
-      await userEvent.setup().click(button);
-      expect(signIn).toHaveBeenCalledTimes(1);
-    },
-  );
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(api.calls).toEqual([]);
+    await userEvent.setup().click(button);
+    expect(signIn).toHaveBeenCalledTimes(1);
+  });
 
   it("keeps the legal pages public", async () => {
     renderApp({ path: "/privacy", auth: fakeAuth({ isAuthenticated: false }) });
     expect(await screen.findByRole("heading", { name: "Privacy notice" })).toBeVisible();
     expect(screen.getAllByText("FOUNDER TEXT REQUIRED").length).toBe(4);
+  });
+
+  it("puts the vermilion backdrop on the sign-in screen only", async () => {
+    const { container, unmount } = renderApp({
+      path: "/repositories",
+      auth: fakeAuth({ isAuthenticated: false }),
+    });
+    await screen.findByRole("button", { name: "Sign in" });
+    expect(container.querySelector(".signin-backdrop")).not.toBeNull();
+    unmount();
+
+    const signedIn = renderApp({ path: "/repositories" });
+    await screen.findByText("octo-dev/api");
+    expect(signedIn.container.querySelector(".signin-backdrop")).toBeNull();
   });
 
   it("sends a user without a workspace to onboarding, which creates it", async () => {
@@ -71,5 +93,35 @@ describe("route guard", () => {
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/onboarding"));
     expect(await screen.findByRole("heading", { name: "Connect GitHub" })).toBeVisible();
     expect(api.calls.filter((c) => c.method === "bootstrap")).toHaveLength(1);
+  });
+
+  it("gives the step on screen the taller progress segment", async () => {
+    const { container } = renderApp({
+      path: "/onboarding",
+      api: createFixtureApi({ seeded: false }),
+    });
+    await screen.findByRole("heading", { name: "Connect GitHub" });
+    const current = () => [...container.querySelectorAll("[data-current]")];
+    const segments = () => [...(current()[0]?.parentElement?.children ?? [])];
+
+    expect(current()).toHaveLength(1);
+    expect(segments().indexOf(current()[0]!)).toBe(1);
+
+    await userEvent.click(screen.getByRole("button", { name: /Add a Discord destination/ }));
+    expect(current()).toHaveLength(1);
+    expect(segments().indexOf(current()[0]!)).toBe(3);
+  });
+});
+
+describe("tab titles", () => {
+  it.each([
+    ["/repositories", "Repositories · Syncro"],
+    ["/activity", "Activity · Syncro"],
+    ["/destinations", "Destinations · Syncro"],
+    ["/account", "Account · Syncro"],
+    ["/privacy", "Privacy notice · Syncro"],
+  ])("%s names the tab %s", async (path, title) => {
+    renderApp({ path, api: createFixtureApi({ seeded: true }) });
+    await waitFor(() => expect(document.title).toBe(title));
   });
 });

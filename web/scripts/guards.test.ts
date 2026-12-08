@@ -30,6 +30,11 @@ describe("bundle secret check", () => {
     expect(scan(bundle({ "assets/index.js": "const a=1;", "index.html": "<html></html>" }))).toEqual([]);
   });
 
+  it("ignores the toolbar endpoint variable name copied from a local env file", () => {
+    const env = 'x={VITE_AGENTATION_ENDPOINT:"http://localhost:4747"}';
+    expect(scan(bundle({ "assets/index.js": env }))).toEqual([]);
+  });
+
   it.each([
     ["PEM block", "-----BEGIN RSA PRIVATE KEY-----"],
     ["Discord webhook URL", "https://discord.com/api/webhooks/1/abc"],
@@ -39,6 +44,7 @@ describe("bundle secret check", () => {
     ["GitHub token prefix", "ghu_"],
     ["GitHub token prefix", "ghs_"],
     ["GitHub token prefix", "ghr_"],
+    ["Development feedback toolbar", "agentation.com"],
   ])("flags %s", (name, text) => {
     const findings = scan(bundle({ "assets/index.js": `x="${text}"` }));
     expect(findings).toEqual([{ file: join("assets", "index.js"), name }]);

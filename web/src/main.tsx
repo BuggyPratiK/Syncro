@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode, type ReactNode } from "react";
+import { lazy, StrictMode, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { HttpApiProvider } from "./api/api-context";
@@ -17,12 +17,21 @@ applySavedTheme();
 const root = createRoot(document.getElementById("root")!);
 const queryClient = createQueryClient();
 
+// Development only, written inline like the fixture switch below so the
+// production build drops the import entirely (the bundle check verifies it).
+const FeedbackToolbar = import.meta.env.DEV ? lazy(() => import("./dev/feedback-toolbar")) : null;
+
 function render(tree: ReactNode) {
   root.render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>{tree}</BrowserRouter>
       </QueryClientProvider>
+      {FeedbackToolbar ? (
+        <Suspense fallback={null}>
+          <FeedbackToolbar />
+        </Suspense>
+      ) : null}
     </StrictMode>,
   );
 }

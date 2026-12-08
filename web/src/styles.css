@@ -41,6 +41,47 @@
 }
 
 /*
+ * Metric-matched fallbacks: until a web font arrives, text renders in a local
+ * font scaled to the same width and line box, so the swap moves nothing.
+ * Values were measured in Chrome against Georgia, Arial and Courier New, which
+ * ship with both Windows and macOS. Re-measure if a font file changes.
+ */
+@font-face {
+  font-family: "Newsreader Fallback";
+  src: local("Georgia");
+  size-adjust: 97.25%;
+  ascent-override: 76.09%;
+  descent-override: 27.76%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-weight: 100 500;
+  src: local("Arial");
+  size-adjust: 102.3%;
+  ascent-override: 94.82%;
+  descent-override: 24.44%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-weight: 600 900;
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  size-adjust: 102.3%;
+  ascent-override: 94.82%;
+  descent-override: 24.44%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Courier New");
+  size-adjust: 100%;
+  ascent-override: 102.02%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+/*
  * Theme tokens. Paper (light) is the default; Ink (dark) is tuned separately,
  * not inverted. Ink follows the system preference unless the user chose a
  * theme, which sets data-theme on <html> (see src/lib/theme.ts).
@@ -57,6 +98,25 @@
   --ok: #2f6b45;
   --wa: #8a5b0c;
   --er: #a52a12;
+
+  /* Strength of the vermilion glow on the signed-out backdrop. */
+  --glow: 12%;
+
+  /*
+   * Motion durations, mirrored in src/lib/motion.ts (a test keeps the two in
+   * step). Components use these and the --ease-* curves below, never raw
+   * values. Exits run at about 70 % of the matching enter duration.
+   */
+  --duration-press: 80ms;
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-sheet: 240ms;
+  --duration-rule: 280ms;
+  --duration-count: 600ms;
+  --stagger-step: 30ms;
+
+  /* Height of the fixed mobile tab bar (Shell: 52px items plus a 1px top rule). */
+  --tabbar-height: 53px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,6 +132,7 @@
     --ok: #6fbf8a;
     --wa: #dda94a;
     --er: #f28d72;
+    --glow: 24%;
   }
 }
 
@@ -87,6 +148,31 @@
   --ok: #6fbf8a;
   --wa: #dda94a;
   --er: #f28d72;
+  --glow: 24%;
+}
+
+/*
+ * The design system allows only the ten colour tokens, the two radii and no
+ * shadows or blur, so Tailwind's defaults for those namespaces are cleared:
+ * a class such as bg-blue-500, shadow-md, blur-sm or rounded-lg does not
+ * compile at all.
+ */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --radius-*: initial;
+  --ease-*: initial;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-in-out);
 }
 
 @theme inline {
@@ -101,9 +187,9 @@
   --color-wa: var(--wa);
   --color-er: var(--er);
 
-  --font-serif: "Newsreader", Georgia, serif;
-  --font-sans: "Instrument Sans", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-serif: "Newsreader", "Newsreader Fallback", Georgia, serif;
+  --font-sans: "Instrument Sans", "Instrument Sans Fallback", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, monospace;
 
   --radius-xs: 2px;
   --radius-sm: 3px;
@@ -115,11 +201,45 @@
     background: var(--bg);
     color: var(--ink);
   }
+  html {
+    scrollbar-gutter: stable;
+    /* Native checkboxes, radios and the text caret use the accent token
+       instead of the browser's own blue. */
+    accent-color: var(--ac);
+    caret-color: var(--ac);
+    /* Keep focused or scrolled-to elements clear of the fixed mobile tab bar
+       (WCAG 2.2, 2.4.11 Focus Not Obscured). */
+    scroll-padding-top: 16px;
+    scroll-padding-bottom: calc(var(--tabbar-height) + 16px);
+    @variant lg {
+      scroll-padding-bottom: 16px;
+    }
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
   body {
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
+    /* Counts, times and IDs change in place; equal-width digits stop the
+       text around them from shifting. */
+    font-variant-numeric: tabular-nums;
+  }
+  /*
+   * Reduced motion: movement is opt-in per component (transform animations
+   * sit behind motion-safe: or check prefersReducedMotion()). As a safety
+   * net, no animation loops and scrolling never animates. Colour and opacity
+   * fades remain, as the design system allows.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+    }
   }
   :focus-visible {
     outline: 2px solid var(--ac);
@@ -135,16 +255,34 @@
     letter-spacing: 0.09em;
     color: var(--mu);
   }
-  /* Text action: underlined, inherits ink. */
+  /*
+   * Text action: underlined, inherits its colour. On hover the underline
+   * drops 1px and darkens to the text colour.
+   */
   .text-action {
     text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 3px;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
     cursor: pointer;
     white-space: nowrap;
+    transition-property: text-underline-offset, text-decoration-color, color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
   }
-  .text-action:disabled {
+  @media (hover: hover) {
+    .text-action:hover:not(:disabled, [aria-disabled="true"]) {
+      text-underline-offset: 4px;
+      text-decoration-color: currentColor;
+    }
+  }
+  .text-action:disabled,
+  .text-action[aria-disabled="true"] {
     color: var(--mu);
     cursor: not-allowed;
+  }
+  .text-action[aria-busy="true"] {
+    cursor: progress;
   }
   /* Standalone actions (not links inside running text) get a 44px touch
      height on phones; from the sm breakpoint they size to their text. */
@@ -153,7 +291,122 @@
     align-items: center;
     min-height: 44px;
     @variant sm {
+      position: relative;
       min-height: 0;
+      /* Text-sized from sm up, so an invisible box keeps the target at
+         least 24px tall (WCAG 2.2 target size) without moving anything. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: -4px -2px;
+      }
+    }
+  }
+  /*
+   * Skip link: off screen until it has keyboard focus, then a ruled --sf tab
+   * in the top-left corner, above the sidebar and the phone bar.
+   */
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 60;
+    padding: 8px 12px;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    background: var(--sf);
+    color: var(--ink);
+    font-size: 13px;
+    translate: 0 calc(-100% - 16px);
+  }
+  .skip-link:focus {
+    translate: 0 0;
+  }
+  /*
+   * Extends a small control's target with an invisible box, without changing
+   * layout. --hit-y and --hit-x set how far it reaches past each edge.
+   */
+  .hit-area {
+    position: relative;
+  }
+  .hit-area::before {
+    content: "";
+    position: absolute;
+    inset: var(--hit-y, -4px) var(--hit-x, -4px);
+  }
+  /*
+   * Secret field (WebhookUrlInput): the Show toggle sits inside the input at
+   * the right, full height, so it is easy to hit on phones. Its focus ring
+   * is drawn inside the field. Showing the text draws a slash across the
+   * eye from its top-left (and the eye opens a gap for it); hiding retracts
+   * the slash the way it came, a little faster. No icon swap, so nothing
+   * flashes in between.
+   */
+  .secret-field {
+    position: relative;
+    display: block;
+  }
+  .secret-field > .input {
+    padding-right: 44px;
+  }
+  .secret-toggle {
+    position: absolute;
+    inset-block: 1px;
+    right: 1px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    border-radius: 0 2px 2px 0;
+    color: var(--mu);
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .secret-toggle:focus-visible {
+    outline-offset: -2px;
+  }
+  .secret-toggle:disabled {
+    cursor: not-allowed;
+  }
+  @media (hover: hover) {
+    .secret-toggle:hover:not(:disabled) {
+      color: var(--ink);
+    }
+  }
+  .secret-toggle[aria-pressed="true"] {
+    color: var(--ink);
+  }
+  .eye-toggle .eye-slash {
+    stroke-linecap: round;
+    stroke-dasharray: 1 2;
+    /* Just past the start, so a hidden slash leaves no round-cap dot. */
+    stroke-dashoffset: 1.05;
+    transition: stroke-dashoffset calc(var(--duration-base) * 0.7) var(--ease-in);
+  }
+  .eye-toggle[data-slashed] .eye-slash {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--duration-base) var(--ease-out);
+  }
+
+  /*
+   * Back action: a leading arrow and its text. On hover the whole action
+   * leans back, the arrow 4px and the text 2px, so the arrow leads. Same
+   * size throughout: nothing around it moves.
+   */
+  .back-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .back-action > * {
+    flex-shrink: 0;
+    transition: translate var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .back-action:hover > svg {
+      translate: -4px 0;
+    }
+    .back-action:hover > span {
+      translate: -2px 0;
     }
   }
   .input {
@@ -164,36 +417,1077 @@
     padding: 9px 10px;
     color: var(--ink);
   }
+  .input::placeholder {
+    color: var(--mu);
+  }
   @media (max-width: 600px) {
     .input {
       padding: 12px;
       font-size: 16px;
     }
   }
+  /*
+   * Focus underline for a field's control: a 2px accent rule draws from the
+   * left while the control has focus. It adds to the focus outline, which
+   * always stays.
+   */
+  .field-control {
+    position: relative;
+  }
+  .field-control::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: var(--ac);
+    border-radius: 0 0 3px 3px;
+    pointer-events: none;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+  /*
+   * A customizable select moves focus into its option list while open, so
+   * :focus-within alone would retract the line on open and redraw it on
+   * close. The open list keeps it drawn. A separate rule, so a browser
+   * without :open still keeps the :focus-within one.
+   */
+  .field-control:focus-within::after {
+    transform: scaleX(1);
+  }
+  .field-control:has(.select:open)::after {
+    transform: scaleX(1);
+  }
+
+  /*
+   * Select with its own caret (ui.tsx). The browser keeps the native list;
+   * the caret turns over while it is open. Browsers without :open drop the
+   * rule and keep the caret still.
+   */
+  .select-wrap {
+    position: relative;
+    display: block;
+  }
+
+  /*
+   * Signed-out backdrop (sign-in screen only, never the dashboard): the page
+   * background deepening into a vermilion glow. The stops follow an eased
+   * falloff, each pre-mixed in oklab, so the glow fades out with no visible
+   * edge and stays a clean warm red instead of brown. --glow sets the
+   * strength per theme; at its peak muted text on it still meets AA contrast.
+   *
+   * Wide screens: the glow rises from the bottom edge. Phones: it hangs from
+   * the top, behind the title, because the on-screen keyboard covers the
+   * bottom half while someone signs in.
+   */
+  .signin-backdrop {
+    --glow-stops:
+      color-mix(in oklab, var(--ac) var(--glow), var(--bg)) 0%,
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.86), var(--bg)) 12%,
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.66), var(--bg)) 25%,
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.43), var(--bg)) 40%,
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.23), var(--bg)) 56%,
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.09), var(--bg)) 72%,
+      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.025), var(--bg)) 86%, var(--bg) 100%;
+    background-color: var(--bg);
+    background-image: radial-gradient(150% 55% at 50% 0% in oklab, var(--glow-stops));
+    @variant sm {
+      background-image: radial-gradient(150% 80% at 50% 100% in oklab, var(--glow-stops));
+    }
+  }
+  .select {
+    appearance: none;
+    padding-right: 34px;
+    cursor: pointer;
+  }
+  .select:disabled {
+    cursor: not-allowed;
+  }
+  .select-caret {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    margin-top: -7px;
+    color: var(--mu);
+    pointer-events: none;
+    transition:
+      rotate var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+  .select-wrap:has(> .select:open) .select-caret {
+    rotate: 180deg;
+    color: var(--ink);
+  }
+  /*
+   * Where the browser has the customizable select (appearance: base-select),
+   * the option list is ours: a ruled --sf panel under the field that fades
+   * and drops 4px into place, and fades out on close. Elsewhere the native
+   * list stays. The browser still owns keyboard handling and positioning.
+   */
+  @supports (appearance: base-select) {
+    .select,
+    .select::picker(select) {
+      appearance: base-select;
+    }
+    .select::picker-icon {
+      display: none;
+    }
+    /*
+     * Open below the field whenever the list fits there; flip above only when
+     * it does not. The browser's default picks whichever side has more room.
+     */
+    .select::picker(select) {
+      position-try-order: normal;
+      margin-block: 4px;
+      padding: 4px 0;
+      border: 1px solid var(--ru);
+      border-radius: 3px;
+      background: var(--sf);
+      color: var(--ink);
+      opacity: 0;
+      translate: 0 -4px;
+      transition:
+        opacity var(--duration-fast) var(--ease-out),
+        translate var(--duration-fast) var(--ease-out),
+        overlay var(--duration-fast) allow-discrete,
+        display var(--duration-fast) allow-discrete;
+    }
+    .select::picker(select):popover-open {
+      opacity: 1;
+      translate: 0 0;
+    }
+    .select option {
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    .select option::checkmark {
+      color: var(--ac);
+    }
+    @media (hover: hover) {
+      .select option:hover {
+        background: color-mix(in oklab, var(--ink) 6%, var(--sf));
+      }
+    }
+    .select option:focus-visible {
+      outline: 2px solid var(--ac);
+      outline-offset: -2px;
+    }
+    /* Where the panel starts from as it opens. */
+    @starting-style {
+      .select::picker(select):popover-open {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
+  }
+
+  /*
+   * Help toggle (HelpTip.tsx): a 24px target around a 16px icon, and a ruled
+   * bubble under the field label. No shadow: the 1px ink border separates it
+   * from the page. It scales in from 0.97 at the trigger's corner.
+   */
+  .help-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+    color: var(--mu);
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .help-toggle[aria-expanded="true"] {
+    color: var(--ink);
+  }
+  @media (hover: hover) {
+    .help-toggle:hover {
+      color: var(--ink);
+    }
+  }
+  .help-bubble {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 10;
+    width: min(320px, 100%);
+    margin-top: 4px;
+    padding: 10px 12px;
+    background: var(--sf);
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.5;
+    transform-origin: top left;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  /*
+   * Pulse mark beside "Active": the routing choice in the repository editor
+   * and an active destination's status (icons.tsx). While running, a
+   * 4px accent dot travels the trace on the same route as the icon's line,
+   * fading in and out at the ends, then rests before the next beat.
+   */
+  .pulse-mark {
+    position: relative;
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    color: var(--mu);
+  }
+  .pulse-mark[data-running] {
+    color: var(--ink);
+  }
+  .pulse-mark svg {
+    display: block;
+  }
+
+  /*
+   * Pause mark beside "Inactive". After a confirmed deactivation its two
+   * bars draw top to bottom, the left one first (the Seal motion); at rest
+   * it is simply shown.
+   */
+  .pause-mark {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    color: var(--mu);
+  }
+  .pause-mark svg {
+    display: block;
+  }
+  .pause-mark[data-drawn] .pause-bar {
+    transform-box: fill-box;
+    transform-origin: top;
+    animation: seal var(--duration-base) var(--ease-out) both;
+  }
+  .pause-mark[data-drawn] .pause-bar:last-child {
+    animation-delay: var(--stagger-step);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pause-mark[data-drawn] .pause-bar {
+      animation-name: fade-in;
+    }
+  }
+  .bell-slash {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .bell-slash svg {
+    display: block;
+  }
+  .bell-slash-line {
+    stroke-linecap: round;
+    stroke-dasharray: 1 2;
+  }
+  .bell-slash[data-drawn] .bell-slash-line {
+    animation: slash-draw var(--duration-base) var(--ease-out) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bell-slash[data-drawn] .bell-slash-line {
+      animation: none;
+    }
+  }
+  .pulse-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ac);
+    /* The icon's centre line, scaled from its 256-unit grid to 16px. */
+    offset-path: path("M1.5 8H3.5L5.9 2.75L10 13L12.5 8H14.5");
+    offset-rotate: 0deg;
+    animation: pulse-travel calc(var(--duration-count) * 3) var(--ease-in-out) infinite;
+  }
+
+  /*
+   * Buttons. A pending button keeps its label and width, stays focusable
+   * (aria-disabled, so keyboard focus is not lost) and shows a 2px progress
+   * rule along its inside bottom edge.
+   */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    position: relative;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 3px;
+    white-space: nowrap;
+    transition-property: background-color, border-color, color, transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
   .btn-primary {
     background: var(--ac);
     color: var(--on);
-    font-size: 13px;
-    font-weight: 500;
     padding: 11px 20px;
-    border-radius: 3px;
-    white-space: nowrap;
   }
-  .btn-primary:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+  .btn-danger {
+    background: var(--er);
+    color: var(--on);
+    padding: 11px 20px;
   }
   .btn-secondary {
     border: 1px solid var(--ink);
     color: var(--ink);
-    font-size: 13px;
-    font-weight: 500;
     padding: 10px 18px;
-    border-radius: 3px;
-    white-space: nowrap;
   }
-  .btn-secondary:disabled {
+  /* Hover shifts the fill about 6 % toward --ink: darker on Paper, lighter on Ink. */
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in oklab, var(--ac), var(--ink) 6%);
+    }
+    .btn-danger:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in oklab, var(--er), var(--ink) 6%);
+    }
+    .btn-secondary:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in oklab, var(--ink) 6%, transparent);
+    }
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger):active:not(:disabled, [aria-disabled="true"]) {
+    transition-duration: var(--duration-press);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.btn-primary, .btn-secondary, .btn-danger):active:not(:disabled, [aria-disabled="true"]) {
+      transform: scale(0.98);
+    }
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger):disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"] {
+    cursor: progress;
+  }
+  :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: currentColor;
+    border-radius: 0 0 3px 3px;
+    animation: pending-rule calc(var(--duration-count) * 2) var(--ease-in-out) infinite;
+  }
+
+  /*
+   * Dialogs and sheets (components/Dialog.tsx). Preflight removes the
+   * browser's centring margin, so it is set here. The backdrop is the page
+   * background at 40 %, without blur. While a modal is open the page behind
+   * it does not scroll; the stable scrollbar gutter keeps the layout still.
+   */
+  .dialog {
+    margin: auto;
+    width: calc(100% - 40px);
+    max-width: 28rem;
+    background: var(--bg);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    padding: 24px;
+  }
+  @media (max-width: 39.99rem) {
+    .dialog {
+      margin: auto 0 0;
+      width: 100%;
+      max-width: none;
+      border-width: 1px 0 0;
+    }
+  }
+  .sheet {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  .dialog::backdrop,
+  .sheet::backdrop {
+    background: color-mix(in oklab, var(--bg) 40%, transparent);
+  }
+
+  /*
+   * Paper / Ink switch. A 54 x 26 inner track with the sun and moon at the
+   * ends; a 24 x 22 thumb (2px from every edge) slides 26px to the chosen
+   * side and carries that side's icon, which turns into place on arrival.
+   * Pressing squeezes the thumb slightly. Its own view-transition name keeps
+   * it live while the page crossfades (see the view-transition rules).
+   */
+  .theme-switch {
+    position: relative;
+    width: 56px;
+    height: 28px;
+    flex-shrink: 0;
+    border: 1px solid var(--ru);
+    border-radius: 3px;
+    background: var(--sf);
+    color: var(--mu);
+    view-transition-name: theme-switch;
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+  /* A 44px-tall target (the phone bar's padding has room for it); the
+     switch itself stays 28px. */
+  .theme-switch::before {
+    content: "";
+    position: absolute;
+    inset: -9px -4px;
+  }
+  .theme-switch > svg {
+    position: absolute;
+    top: 6px;
+    left: 7px;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .theme-switch > svg:last-of-type {
+    left: 33px;
+  }
+  @media (hover: hover) {
+    .theme-switch:hover {
+      border-color: var(--mu);
+    }
+    .theme-switch:hover > svg {
+      color: var(--ink);
+    }
+  }
+  .theme-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 22px;
+    border-radius: 2px;
+    background: var(--ink);
+    color: var(--bg);
+    transition:
+      translate var(--duration-sheet) var(--ease-in-out),
+      scale var(--duration-press) var(--ease-out);
+  }
+  .theme-switch[data-on] .theme-switch-thumb {
+    translate: 26px 0;
+  }
+  .theme-switch:active .theme-switch-thumb {
+    scale: 0.92;
+  }
+  .theme-switch-thumb > svg {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      rotate var(--duration-sheet) var(--ease-out),
+      scale var(--duration-sheet) var(--ease-out);
+  }
+  .theme-switch-moon,
+  .theme-switch[data-on] .theme-switch-sun {
+    opacity: 0;
+    rotate: -90deg;
+    scale: 0.5;
+  }
+  .theme-switch[data-on] .theme-switch-sun {
+    rotate: 90deg;
+  }
+  .theme-switch[data-on] .theme-switch-moon {
+    opacity: 1;
+    rotate: 0deg;
+    scale: 1;
+  }
+  /*
+   * Once the thumb has nearly arrived: on light, the sun's rays stretch out
+   * from short and turned to full length; on dark, the moon's big star and
+   * then its small one come out. Leaving a state has no delay.
+   */
+  .theme-switch-rays,
+  .theme-switch-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      rotate var(--duration-rule) var(--ease-out),
+      scale var(--duration-rule) var(--ease-out);
+  }
+  .theme-switch:not([data-on]) .theme-switch-rays {
+    transition-delay: var(--duration-fast);
+  }
+  .theme-switch[data-on] .theme-switch-rays {
+    rotate: -45deg;
+    scale: 0.7;
+  }
+  .theme-switch-star {
+    opacity: 0;
+    scale: 0;
+  }
+  .theme-switch[data-on] .theme-switch-star {
+    opacity: 1;
+    scale: 1;
+    transition-delay: var(--duration-fast);
+  }
+  .theme-switch[data-on] .theme-switch-star:last-child {
+    transition-delay: calc(var(--duration-fast) + var(--stagger-step) * 2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .theme-switch-thumb,
+    .theme-switch-thumb > svg,
+    .theme-switch-rays,
+    .theme-switch-star {
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+    .theme-switch[data-on] .theme-switch-rays {
+      rotate: none;
+      scale: none;
+    }
+    .theme-switch-star {
+      scale: none;
+    }
+  }
+
+  /* Stamp: a status glyph that just became true scales in once. */
+  .stamp [data-glyph] {
+    animation: stamp var(--duration-fast) var(--ease-out) both;
+  }
+
+  /*
+   * Ruling skeleton: each placeholder row's rule draws left to right, rows in
+   * order top to bottom (the delay is set per row), while the text blocks
+   * breathe between 40 % and 60 % opacity until real content replaces them.
+   */
+  .skeleton-row {
+    position: relative;
+  }
+  .skeleton-row::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 1px;
+    background: var(--ru);
+    transform-origin: left;
+    animation: rule-draw var(--duration-rule) var(--ease-out) both;
+    animation-delay: var(--row-delay, 0ms);
+  }
+  .skeleton-block {
+    background: var(--ru);
+    animation: breathe calc(var(--duration-count) * 2) var(--ease-in-out) infinite alternate;
+  }
+
+  /*
+   * Sidebar navigation: on hover the label nudges 2px toward the content (no
+   * nudge with reduced motion). The current page keeps its accent and does
+   * not react.
+   */
+  .nav-item .nav-label {
+    display: inline-block;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .nav-item:not([aria-current="page"]):hover .nav-label {
+      transform: translateX(2px);
+    }
+  }
+
+  /*
+   * Rows and blocks share one 3px bar slot on their left edge. The selected
+   * row draws it in --ac (its cell border); pointer hover slides in a --ru
+   * bar there instead. A confirmed write seals the row or block: an --ac bar
+   * fills top to bottom, shown only after the server has accepted the change.
+   */
+  .row-bar {
+    position: relative;
+  }
+  .row-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 -3px;
+    width: 3px;
+    background: var(--ru);
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      opacity var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    :is(tr:hover > .row-bar, .row-bar:hover):not([data-selected])::before {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+  /* An expanded row (no cell border to carry it) shows the bar in --ac. */
+  .row-bar[data-expanded]::before {
+    background: var(--ac);
+    opacity: 1;
+    transform: none;
+  }
+
+  /*
+   * Expanding detail: the row grows from zero height (grid rows 0fr to 1fr)
+   * and its fields settle in one after another, 30 ms apart, at most six
+   * steps. Collapsed detail stays in the document but is inert.
+   */
+  .expand {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--duration-base) var(--ease-in-out);
+  }
+  .expand[data-open] {
+    grid-template-rows: 1fr;
+  }
+  .expand > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .expand[data-open] .settle {
+    animation: ink-settle var(--duration-base) var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
+  }
+
+  /* Empty states: the 01-03 path settles in 60 ms apart. */
+  .reveal {
+    animation: ink-settle var(--duration-base) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 2 * var(--stagger-step));
+  }
+
+  /*
+   * Onboarding. It is seen once, so it moves more than the dashboard, but
+   * each move still follows a confirmed change:
+   * - the step panel slides 24px in from the side the user is travelling
+   *   toward (forward from the right, Back from the left);
+   * - a step the server reports done plays one wave: its row inks in and its
+   *   glyph grows into place, its progress segment fills left to right, then
+   *   the next step's ring draws round (delays set per element with --delay);
+   * - the selected count rolls up or down as repositories are ticked.
+   */
+  .panel-in {
+    animation: panel-in var(--duration-sheet) var(--ease-out) both;
+  }
+  .panel-in[data-dir="back"] {
+    animation-name: panel-in-back;
+  }
+  .stamp [data-glyph] {
+    animation-delay: var(--delay, 0ms);
+  }
+  .wave-done {
+    animation: ink-in var(--duration-count) var(--ease-out) both;
+  }
+  .wave-done [data-glyph],
+  .relay-node[data-run] [data-glyph] {
+    animation: wave-pop var(--duration-sheet) var(--ease-out) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  /* The circle carries pathLength="100", so the dash covers it exactly. */
+  .wave-next [data-glyph="current"] circle {
+    stroke-dasharray: 100;
+    animation: ring-draw var(--duration-rule) var(--ease-out) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .seg {
+    position: relative;
+    overflow: hidden;
+  }
+  .seg-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--ok);
+    transform-origin: left;
+  }
+  .seg-fill[data-run] {
+    animation: seg-fill var(--duration-count) var(--ease-out) both;
+    animation-delay: var(--delay, 0ms);
+  }
+  .roll {
+    display: inline-block;
+  }
+  .roll[data-dir="up"] {
+    animation: roll-up var(--duration-fast) var(--ease-out) both;
+  }
+  .roll[data-dir="down"] {
+    animation: roll-down var(--duration-fast) var(--ease-out) both;
+  }
+
+  /*
+   * Relay route on the completed setup: GitHub, Syncro, Discord on one rule.
+   * When the server has just confirmed the last step, an accent dot carries
+   * the event along the rule after the panel has settled: GitHub to Syncro,
+   * a short hold while Syncro records it, then on to Discord, where the dot
+   * hands over to the node. The rule inks in --ok behind the dot and each
+   * node grows into place as the dot reaches it (the node delays in the page
+   * match the 42 % and 58 % keyframes). At rest the route is simply shown done.
+   */
+  .relay-route {
+    --relay-delay: calc(var(--duration-sheet) + var(--duration-press));
+    --relay-duration: calc(var(--duration-count) * 2 + var(--duration-base));
+    position: relative;
+  }
+  .relay-route::before,
+  .relay-ink {
+    content: "";
+    position: absolute;
+    inset: 6px 6px auto 6px;
+    height: 1px;
+    background: var(--ru);
+  }
+  .relay-ink {
+    background: var(--ok);
+    transform-origin: left;
+  }
+  .relay-ink[data-run] {
+    animation: relay-ink var(--relay-duration) linear both;
+    animation-delay: var(--relay-delay);
+  }
+  .relay-track {
+    position: absolute;
+    inset: 6px 6px auto 6px;
+    height: 0;
+    animation: relay-travel var(--relay-duration) linear both;
+    animation-delay: var(--relay-delay);
+  }
+  .relay-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ac);
+    animation: relay-dot var(--relay-duration) linear both;
+    animation-delay: var(--relay-delay);
+  }
+
+  /* Ink-in: rows a refresh actually returned fade from --sf to the page. */
+  .ink-in {
+    animation: ink-in var(--duration-count) var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
+  }
+
+  kbd {
+    border: 1px solid var(--ru);
+    border-radius: 3px;
+    padding: 0 4px;
+    font-family: inherit;
+    font-size: 11px;
+  }
+  .seal-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--ac);
+    transform-origin: top;
+    animation: seal var(--duration-base) var(--ease-out) both;
+  }
+
+  /* Reduced motion: fades or nothing. */
+  @media (prefers-reduced-motion: reduce) {
+    .field-control::after {
+      transform: none;
+      opacity: 0;
+      transition: opacity var(--duration-fast) var(--ease-out);
+    }
+    .field-control:focus-within::after {
+      opacity: 1;
+    }
+    .field-control:has(.select:open)::after {
+      opacity: 1;
+    }
+    :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"]::after {
+      animation: none;
+      opacity: 0.6;
+    }
+    .stamp [data-glyph] {
+      animation-name: fade-in;
+    }
+    .eye-toggle .eye-slash {
+      transition: none;
+    }
+    .skeleton-row::after {
+      animation: none;
+    }
+    .select-caret,
+    .help-bubble {
+      transition: none;
+    }
+    /* The option panel only fades. */
+    .select::picker(select) {
+      translate: none;
+    }
+    @starting-style {
+      .select::picker(select):popover-open {
+        translate: none;
+      }
+    }
+    .pulse-dot {
+      display: none;
+    }
+    .row-bar::before {
+      transform: none;
+    }
+    .seal-bar {
+      animation-name: fade-in;
+    }
+    .expand {
+      transition: none;
+    }
+    .expand[data-open] .settle,
+    .panel-in,
+    .panel-in[data-dir="back"],
+    .seg-fill[data-run],
+    .roll[data-dir],
+    .reveal,
+    .wave-done [data-glyph],
+    .relay-node[data-run] [data-glyph],
+    .relay-ink[data-run] {
+      animation-name: fade-in;
+      animation-delay: 0ms;
+    }
+    .stamp [data-glyph] {
+      animation-delay: 0ms;
+    }
+    .wave-done,
+    .wave-next [data-glyph="current"] circle {
+      animation: none;
+    }
+    .relay-track {
+      display: none;
+    }
+    .skeleton-block {
+      animation: none;
+      opacity: 0.5;
+    }
+  }
+}
+
+@keyframes pending-rule {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  50% {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+  50.01% {
+    transform: scaleX(1);
+    transform-origin: right;
+  }
+  100% {
+    transform: scaleX(0);
+    transform-origin: right;
+  }
+}
+@keyframes pulse-travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes panel-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes seg-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes wave-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes ring-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes roll-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+
+@keyframes roll-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.35em);
+  }
+}
+
+/* Two legs with a hold at Syncro; each leg eases in and out on its own. */
+@keyframes relay-travel {
+  0% {
+    transform: translateX(-100%);
+    animation-timing-function: var(--ease-in-out);
+  }
+  42%,
+  58% {
+    transform: translateX(-50%);
+    animation-timing-function: var(--ease-in-out);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes relay-ink {
+  0% {
+    transform: scaleX(0);
+    animation-timing-function: var(--ease-in-out);
+  }
+  42%,
+  58% {
+    transform: scaleX(0.5);
+    animation-timing-function: var(--ease-in-out);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes relay-dot {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ink-settle {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ink-in {
+  from {
+    background-color: var(--sf);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+/* From just past the start (no round-cap dot) to fully drawn. */
+@keyframes slash-draw {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes seal {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rule-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+/*
+ * View transitions. Page changes crossfade at the base duration; the mobile
+ * tab indicator slides from the old tab to the new one; a theme switch
+ * crossfades the whole page (the root snapshot). Browsers without view
+ * transitions apply each change at once. With reduced motion nothing moves:
+ * the crossfades stay, the indicator appears in place.
+ */
+::view-transition-group(root),
+::view-transition-group(.route-fade),
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(.route-fade),
+::view-transition-new(.route-fade) {
+  animation-duration: var(--duration-base);
+}
+/* The theme switch animates itself, live, above the crossfading page. */
+::view-transition-old(theme-switch) {
+  display: none;
+}
+::view-transition-new(theme-switch) {
+  animation: none;
+}
+::view-transition-group(.tab-slide) {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-in-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation: none !important;
   }
 }

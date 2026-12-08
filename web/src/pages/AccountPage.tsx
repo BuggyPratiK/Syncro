@@ -4,10 +4,10 @@ import { LegalLinks, Shell } from "../components/Shell";
 import { PageHeader, SectionHeader } from "../components/ui";
 import { useThemePreference, type ThemePreference } from "../lib/theme";
 
-const THEMES: Array<{ value: ThemePreference; label: string; note: string }> = [
-  { value: "system", label: "System", note: "Follows your device" },
-  { value: "light", label: "Paper", note: "Light" },
-  { value: "dark", label: "Ink", note: "Dark" },
+const THEMES: Array<{ value: ThemePreference; label: string }> = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 export function AccountPage() {
@@ -17,7 +17,7 @@ export function AccountPage() {
 
   return (
     <Shell>
-      <PageHeader kicker="04" title="Account" />
+      <PageHeader title="Account" />
       <div className="flex max-w-155 flex-col gap-10">
         <section>
           <SectionHeader>Appearance</SectionHeader>
@@ -40,7 +40,6 @@ export function AccountPage() {
                     className="sr-only"
                   />
                   <span className={theme === t.value ? "font-medium" : ""}>{t.label}</span>
-                  <span className="text-[12px] text-mu">{t.note}</span>
                 </label>
               ))}
             </div>
