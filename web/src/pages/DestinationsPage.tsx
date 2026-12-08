@@ -26,7 +26,7 @@ import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
-import { PauseMark, PulseMark } from "../components/icons";
+import { PauseMark, PlusIcon, PulseMark } from "../components/icons";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
 import {
   ConfirmDialog,
@@ -79,10 +79,11 @@ export function DestinationsPage() {
           <button
             ref={addButtonRef}
             type="button"
-            className="btn-primary"
+            className="btn-primary inline-flex items-center gap-2"
             onClick={() => setAdding(true)}
             disabled={atLimit || !destinations.data}
           >
+            <PlusIcon size={16} />
             Add destination
           </button>
         ) : null
@@ -156,7 +157,12 @@ export function DestinationsPage() {
             steps={["Create a webhook in Discord", "Add it here", "Assign it to repositories"]}
             action={
               canWrite ? (
-                <button type="button" className="btn-primary" onClick={() => setAdding(true)}>
+                <button
+                  type="button"
+                  className="btn-primary inline-flex items-center gap-2"
+                  onClick={() => setAdding(true)}
+                >
+                  <PlusIcon size={16} />
                   Add destination
                 </button>
               ) : null
