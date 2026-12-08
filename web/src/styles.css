@@ -657,10 +657,52 @@
     rotate: 0deg;
     scale: 1;
   }
+  /*
+   * Once the thumb has nearly arrived: on light, the sun's rays stretch out
+   * from short and turned to full length; on dark, the moon's big star and
+   * then its small one come out. Leaving a state has no delay.
+   */
+  .theme-switch-rays,
+  .theme-switch-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity var(--duration-fast) var(--ease-out),
+      rotate var(--duration-rule) var(--ease-out),
+      scale var(--duration-rule) var(--ease-out);
+  }
+  .theme-switch:not([data-on]) .theme-switch-rays {
+    transition-delay: var(--duration-fast);
+  }
+  .theme-switch[data-on] .theme-switch-rays {
+    rotate: -45deg;
+    scale: 0.7;
+  }
+  .theme-switch-star {
+    opacity: 0;
+    scale: 0;
+  }
+  .theme-switch[data-on] .theme-switch-star {
+    opacity: 1;
+    scale: 1;
+    transition-delay: var(--duration-fast);
+  }
+  .theme-switch[data-on] .theme-switch-star:last-child {
+    transition-delay: calc(var(--duration-fast) + var(--stagger-step) * 2);
+  }
   @media (prefers-reduced-motion: reduce) {
     .theme-switch-thumb,
-    .theme-switch-thumb > svg {
+    .theme-switch-thumb > svg,
+    .theme-switch-rays,
+    .theme-switch-star {
       transition: opacity var(--duration-fast) var(--ease-out);
+    }
+    .theme-switch[data-on] .theme-switch-rays {
+      rotate: none;
+      scale: none;
+    }
+    .theme-switch-star {
+      scale: none;
     }
   }
 

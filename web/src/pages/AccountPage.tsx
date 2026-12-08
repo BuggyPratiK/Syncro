@@ -4,8 +4,8 @@ import { LegalLinks, Shell } from "../components/Shell";
 import { PageHeader, SectionHeader } from "../components/ui";
 import { useThemePreference, type ThemePreference } from "../lib/theme";
 
-const THEMES: Array<{ value: ThemePreference; label: string; note?: string }> = [
-  { value: "system", label: "System", note: "Follows your device" },
+const THEMES: Array<{ value: ThemePreference; label: string }> = [
+  { value: "system", label: "System" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
@@ -40,7 +40,6 @@ export function AccountPage() {
                     className="sr-only"
                   />
                   <span className={theme === t.value ? "font-medium" : ""}>{t.label}</span>
-                  {t.note ? <span className="text-[12px] text-mu">{t.note}</span> : null}
                 </label>
               ))}
             </div>
