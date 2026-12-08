@@ -41,6 +41,27 @@ function apply(preference: ThemePreference): void {
   const root = document.documentElement;
   if (preference === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", preference);
+  syncBrowserBar();
+}
+
+/**
+ * Matches a phone browser's toolbar to the page background, read from the
+ * live --bg token so the colours stay in the token file. Runs again on the
+ * next frame if the stylesheet hasn't applied yet.
+ */
+function syncBrowserBar(retry = true): void {
+  const colour = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  if (!colour) {
+    if (retry) requestAnimationFrame(() => syncBrowserBar(false));
+    return;
+  }
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.append(meta);
+  }
+  meta.content = colour;
 }
 
 function subscribe(listener: () => void): () => void {
@@ -51,6 +72,8 @@ function subscribe(listener: () => void): () => void {
 /** Applies the saved preference; call once before the first render. */
 export function applySavedTheme(): void {
   apply(read());
+  // Following the system: the toolbar follows a system theme change too.
+  window.matchMedia?.(DARK_QUERY).addEventListener("change", () => syncBrowserBar());
 }
 
 export function setThemePreference(next: ThemePreference): void {
