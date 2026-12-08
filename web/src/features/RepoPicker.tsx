@@ -327,13 +327,16 @@ function ChooserForm({
           disabled={!busy && (selected.size === 0 || overLimit)}
         >
           <PlusIcon size={16} />
-          {selected.size > 1 ? (
-            <>
-              Add <RollingNumber value={selected.size} /> repositories
-            </>
-          ) : (
-            "Add repository"
-          )}
+          {/* One flex item, so the button's icon gap doesn't split the words. */}
+          <span>
+            {selected.size > 1 ? (
+              <>
+                Add <RollingNumber value={selected.size} /> repositories
+              </>
+            ) : (
+              "Add repository"
+            )}
+          </span>
         </Button>
       </div>
     </form>
