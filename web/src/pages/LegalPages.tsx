@@ -5,6 +5,7 @@
  */
 
 import { PlainLayout } from "../components/Shell";
+import { useDocumentTitle } from "../lib/use-document-title";
 
 const PLACEHOLDER = "FOUNDER TEXT REQUIRED";
 
@@ -22,6 +23,7 @@ function LegalSection({ title }: { title: string }) {
 }
 
 export function PrivacyPage() {
+  useDocumentTitle("Privacy notice");
   return (
     <PlainLayout>
       <article className="max-w-155">
@@ -39,6 +41,7 @@ export function PrivacyPage() {
 }
 
 export function TermsPage() {
+  useDocumentTitle("Terms of use");
   return (
     <PlainLayout>
       <article className="max-w-155">

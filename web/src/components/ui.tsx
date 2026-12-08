@@ -16,6 +16,7 @@ import {
 import { describeError } from "../api/errors";
 import { staggerDelay } from "../lib/motion";
 import type { DiscardGuard } from "../lib/use-discard-guard";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { CaretDownIcon } from "./icons";
@@ -33,6 +34,7 @@ export function PageHeader({
   actions?: ReactNode;
   children?: ReactNode;
 }) {
+  useDocumentTitle(title);
   return (
     <header className="relative mb-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

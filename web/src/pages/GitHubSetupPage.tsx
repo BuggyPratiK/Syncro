@@ -19,6 +19,7 @@ import { setListing } from "../github/listing-store";
 import { takeAuthorizeInstallation } from "../github/pending-authorize";
 import type { GitHubReturnState } from "../github/return-state";
 import { parseSetupReturn, type SetupReturn } from "../github/setup-return";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { PATHS } from "../paths";
 
 type Outcome =
@@ -33,6 +34,7 @@ interface Captured {
 }
 
 export function GitHubSetupPage() {
+  useDocumentTitle("Connecting GitHub");
   const api = useApi();
   const me = useMe();
   const navigate = useNavigate();

@@ -109,3 +109,16 @@ describe("route guard", () => {
     expect(segments().indexOf(current()[0]!)).toBe(3);
   });
 });
+
+describe("tab titles", () => {
+  it.each([
+    ["/repositories", "Repositories · Syncro"],
+    ["/activity", "Activity · Syncro"],
+    ["/destinations", "Destinations · Syncro"],
+    ["/account", "Account · Syncro"],
+    ["/privacy", "Privacy notice · Syncro"],
+  ])("%s names the tab %s", async (path, title) => {
+    renderApp({ path, api: createFixtureApi({ seeded: true }) });
+    await waitFor(() => expect(document.title).toBe(title));
+  });
+});

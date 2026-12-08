@@ -8,6 +8,7 @@ import { AccountPage } from "./pages/AccountPage";
 import { ActivityPage } from "./pages/ActivityPage";
 import { DestinationsPage } from "./pages/DestinationsPage";
 import { RepositoriesPage } from "./pages/RepositoriesPage";
+import { useDocumentTitle } from "./lib/use-document-title";
 import { PATHS } from "./paths";
 import { useWorkspace, WorkspaceGate } from "./workspace/workspace-context";
 
@@ -59,6 +60,7 @@ function Home() {
 }
 
 function NotFound() {
+  useDocumentTitle("Page not found");
   return (
     <PlainLayout>
       <h1 className="font-serif text-[38px]">Page not found</h1>

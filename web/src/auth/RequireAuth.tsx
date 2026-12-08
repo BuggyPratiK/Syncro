@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PlainLayout } from "../components/Shell";
 import { LoadingRows } from "../components/ui";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { useAuth } from "./auth-context";
 
 /**
@@ -30,6 +31,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export function SignInPage() {
+  useDocumentTitle("Sign in");
   const auth = useAuth();
   return (
     <div className="signin-backdrop">
