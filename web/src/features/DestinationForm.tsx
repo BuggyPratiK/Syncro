@@ -14,11 +14,14 @@ export function DestinationForm({
   activeCount,
   onCreated,
   onCancel,
+  autoFocus = false,
 }: {
   workspaceId: string;
   activeCount: number;
   onCreated: (destination: DestinationDto) => void;
   onCancel?: () => void;
+  /** Only when the form is opened by an explicit action, such as Add destination. */
+  autoFocus?: boolean;
 }) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
@@ -58,6 +61,7 @@ export function DestinationForm({
           value={displayName}
           maxLength={REQUEST_LIMITS.displayNameMax}
           onChange={(e) => setDisplayName(e.target.value)}
+          autoFocus={autoFocus}
           required
         />
       </Field>

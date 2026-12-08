@@ -53,6 +53,14 @@ export function DestinationsPage() {
   const destinations = useDestinations(workspaceId);
   const repos = useRepos(workspaceId);
   const [adding, setAdding] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  // The Add destination button is hidden while the form is open; once the
+  // form closes (cancelled or saved), focus goes back to it.
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding) addButtonRef.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
   const [success, setSuccess] = useState<string | null>(null);
   const { seal, mark: markSealed, clear: clearSeal } = useSeal();
   const clearSuccess = useCallback(() => {
@@ -69,6 +77,7 @@ export function DestinationsPage() {
       actions={
         canWrite && !adding ? (
           <button
+            ref={addButtonRef}
             type="button"
             className="btn-primary"
             onClick={() => setAdding(true)}
@@ -81,8 +90,10 @@ export function DestinationsPage() {
     >
       {destinations.data ? (
         <p className="mt-2 text-[13px] text-mu">
-          {activeCount} of {WORKSPACE_LIMITS.activeDestinations} active destinations. Only Discord
-          is supported.
+          {activeCount} of {WORKSPACE_LIMITS.activeDestinations} active destinations.{" "}
+          {atLimit && canWrite
+            ? "That’s the maximum: deactivate one to add another."
+            : "Only Discord is supported."}
         </p>
       ) : null}
       {success ? (
@@ -100,6 +111,7 @@ export function DestinationsPage() {
         <DestinationForm
           workspaceId={workspaceId}
           activeCount={activeCount}
+          autoFocus
           onCreated={() => {
             setAdding(false);
             setSuccess("Destination added");

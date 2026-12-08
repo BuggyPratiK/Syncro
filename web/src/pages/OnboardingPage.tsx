@@ -44,9 +44,11 @@ import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";
 import { readGitHubReturn } from "../github/return-state";
 import { useAction } from "../lib/use-action";
+import { useDocumentTitle } from "../lib/use-document-title";
 import { PATHS } from "../paths";
 
 export function OnboardingPage() {
+  useDocumentTitle("Setup");
   const me = useMe();
   const queryClient = useQueryClient();
   const api = useApi();
@@ -126,6 +128,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   // Set when the server confirms the last open step; the relay runs once.
   const [celebrate, setCelebrate] = useState(false);
   const previousDone = useRef<boolean[] | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const steps = deriveSteps(installations.data, repos.data, destinations.data);
   const doneKey = steps?.map((s) => (s.done ? 1 : 0)).join("") ?? "";
 
@@ -155,6 +158,19 @@ function Steps({ workspaceId }: { workspaceId: string }) {
     // doneKey captures every change to the done flags.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneKey]);
+
+  // After a move, a control inside the old panel (Back, Save, Assign) has
+  // gone with it. Put keyboard focus on the new panel's heading, which also
+  // brings it into view on a phone. A move started from the step list keeps
+  // focus on that list. A saved step can change panels only once the server
+  // confirms it, after the move itself, so the panel shown is watched too.
+  const panelKey = viewing ?? steps?.findIndex((s) => !s.done);
+  useEffect(() => {
+    if (moves === 0) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    panelRef.current?.querySelector<HTMLElement>("h1")?.focus();
+  }, [moves, panelKey]);
 
   function go(next: number | null, from: number) {
     setCelebrate(false);
@@ -265,6 +281,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
 
         <section
           key={shown}
+          ref={panelRef}
           className={`min-w-0 max-w-155 flex-1 ${moves > 0 ? "panel-in" : ""}`}
           data-dir={direction}
         >
@@ -465,7 +482,9 @@ function StepPanel({
 function StepBody({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="font-serif text-[32px] leading-tight lg:text-[44px]">{title}</h1>
+      <h1 tabIndex={-1} className="font-serif text-[32px] leading-tight lg:text-[44px]">
+        {title}
+      </h1>
       {children}
     </div>
   );
@@ -595,7 +614,9 @@ function Complete({
   ];
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="font-serif text-[32px] leading-tight lg:text-[44px]">You’re set up</h1>
+      <h1 tabIndex={-1} className="font-serif text-[32px] leading-tight lg:text-[44px]">
+        You’re set up
+      </h1>
       <p>Pushes and pull requests on your watched branches now go to Discord.</p>
       <div className="relay-route my-2 max-w-105">
         <span aria-hidden="true" className="relay-ink" data-run={celebrate || undefined} />

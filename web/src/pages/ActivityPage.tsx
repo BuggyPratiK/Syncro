@@ -45,6 +45,7 @@ export function ActivityPage() {
   const [keyNote, setKeyNote] = useState("");
   const keyNoteTimer = useRef<number | undefined>(undefined);
   const refreshIcon = useRef<SVGSVGElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
   const clearUpdated = useCallback(() => setUpdated(null), []);
 
   const items = deliveries.data?.pages.flatMap((p) => p.items) ?? [];
@@ -145,6 +146,18 @@ export function ActivityPage() {
     );
   }
 
+  // Loading the last page replaces Load older with "No older activity", which
+  // would drop keyboard focus; it moves to the first row that was loaded.
+  async function loadOlder() {
+    const before = items.length;
+    await deliveries.fetchNextPage();
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body) return;
+      listRef.current?.querySelectorAll<HTMLElement>("[data-row-toggle]")[before]?.focus();
+    });
+  }
+
   function toggle(id: string, open?: boolean) {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -202,6 +215,7 @@ export function ActivityPage() {
         <span className="label">Status</span>
       </div>
       <ol
+        ref={listRef}
         aria-label="Deliveries"
         onKeyDown={onListKey}
         className="border-t border-ink md:border-t-0"
@@ -223,7 +237,7 @@ export function ActivityPage() {
           <Button
             variant="text"
             className="tap-target"
-            onClick={() => void deliveries.fetchNextPage()}
+            onClick={() => void loadOlder()}
             pending={deliveries.isFetchingNextPage}
           >
             Load older →
