@@ -16,7 +16,7 @@
 import { useRef, useState, type Ref } from "react";
 import { looksLikeDiscordWebhook, WEBHOOK_HINT, WEBHOOK_SHAPE_WARNING } from "../lib/discord-hint";
 import { HelpTip } from "./HelpTip";
-import { EyeIcon, EyeSlashIcon } from "./icons";
+import { EyeToggleIcon } from "./icons";
 import { Field } from "./ui";
 
 export function WebhookUrlInput({
@@ -56,8 +56,6 @@ export function WebhookUrlInput({
     setPrevious(value);
     if (value === "" && revealed) setRevealed(false);
   }
-  // Set on the first toggle, so the icon swap animates only after a click.
-  const [toggled, setToggled] = useState(false);
   const helpId = `${id}-help`;
   return (
     <Field
@@ -106,16 +104,12 @@ export function WebhookUrlInput({
           aria-label="Show webhook URL"
           aria-pressed={revealed}
           aria-controls={id}
-          data-toggled={toggled || undefined}
           disabled={disabled}
           // Keep focus (and the caret) in the field when clicked.
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            setToggled(true);
-            setRevealed((shown) => !shown);
-          }}
+          onClick={() => setRevealed((shown) => !shown)}
         >
-          {revealed ? <EyeSlashIcon key="hide" size={16} /> : <EyeIcon key="show" size={16} />}
+          <EyeToggleIcon slashed={revealed} size={16} />
         </button>
       </span>
     </Field>

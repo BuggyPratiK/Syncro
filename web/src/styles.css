@@ -297,8 +297,10 @@
   /*
    * Secret field (WebhookUrlInput): the Show toggle sits inside the input at
    * the right, full height, so it is easy to hit on phones. Its focus ring
-   * is drawn inside the field. After the first click the icon swaps with a
-   * short fade and scale.
+   * is drawn inside the field. Showing the text draws a slash across the
+   * eye from its top-left (and the eye opens a gap for it); hiding retracts
+   * the slash the way it came, a little faster. No icon swap, so nothing
+   * flashes in between.
    */
   .secret-field {
     position: relative;
@@ -333,8 +335,16 @@
   .secret-toggle[aria-pressed="true"] {
     color: var(--ink);
   }
-  .secret-toggle[data-toggled] > svg {
-    animation: stamp var(--duration-fast) var(--ease-out) both;
+  .eye-toggle .eye-slash {
+    stroke-linecap: round;
+    stroke-dasharray: 1 2;
+    /* Just past the start, so a hidden slash leaves no round-cap dot. */
+    stroke-dashoffset: 1.05;
+    transition: stroke-dashoffset calc(var(--duration-base) * 0.7) var(--ease-in);
+  }
+  .eye-toggle[data-slashed] .eye-slash {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--duration-base) var(--ease-out);
   }
 
   /*
@@ -396,7 +406,16 @@
     transform-origin: left;
     transition: transform var(--duration-base) var(--ease-out);
   }
+  /*
+   * A customizable select moves focus into its option list while open, so
+   * :focus-within alone would retract the line on open and redraw it on
+   * close. The open list keeps it drawn. A separate rule, so a browser
+   * without :open still keeps the :focus-within one.
+   */
   .field-control:focus-within::after {
+    transform: scaleX(1);
+  }
+  .field-control:has(.select:open)::after {
     transform: scaleX(1);
   }
 
@@ -473,7 +492,12 @@
     .select::picker-icon {
       display: none;
     }
+    /*
+     * Open below the field whenever the list fits there; flip above only when
+     * it does not. The browser's default picks whichever side has more room.
+     */
     .select::picker(select) {
+      position-try-order: normal;
       margin-block: 4px;
       padding: 4px 0;
       border: 1px solid var(--ru);
@@ -1102,6 +1126,9 @@
     .field-control:focus-within::after {
       opacity: 1;
     }
+    .field-control:has(.select:open)::after {
+      opacity: 1;
+    }
     :is(.btn-primary, .btn-secondary, .btn-danger)[aria-busy="true"]::after {
       animation: none;
       opacity: 0.6;
@@ -1109,8 +1136,8 @@
     .stamp [data-glyph] {
       animation-name: fade-in;
     }
-    .secret-toggle[data-toggled] > svg {
-      animation-name: fade-in;
+    .eye-toggle .eye-slash {
+      transition: none;
     }
     .skeleton-row::after {
       animation: none;
