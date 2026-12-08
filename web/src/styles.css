@@ -294,6 +294,71 @@
       min-height: 0;
     }
   }
+  /*
+   * Secret field (WebhookUrlInput): the Show toggle sits inside the input at
+   * the right, full height, so it is easy to hit on phones. Its focus ring
+   * is drawn inside the field. After the first click the icon swaps with a
+   * short fade and scale.
+   */
+  .secret-field {
+    position: relative;
+    display: block;
+  }
+  .secret-field > .input {
+    padding-right: 44px;
+  }
+  .secret-toggle {
+    position: absolute;
+    inset-block: 1px;
+    right: 1px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    border-radius: 0 2px 2px 0;
+    color: var(--mu);
+    cursor: pointer;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .secret-toggle:focus-visible {
+    outline-offset: -2px;
+  }
+  .secret-toggle:disabled {
+    cursor: not-allowed;
+  }
+  @media (hover: hover) {
+    .secret-toggle:hover:not(:disabled) {
+      color: var(--ink);
+    }
+  }
+  .secret-toggle[aria-pressed="true"] {
+    color: var(--ink);
+  }
+  .secret-toggle[data-toggled] > svg {
+    animation: stamp var(--duration-fast) var(--ease-out) both;
+  }
+
+  /*
+   * Back action: a leading arrow and its text. On hover the whole action
+   * leans back, the arrow 4px and the text 2px, so the arrow leads. Same
+   * size throughout: nothing around it moves.
+   */
+  .back-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .back-action > * {
+    flex-shrink: 0;
+    transition: translate var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .back-action:hover > svg {
+      translate: -4px 0;
+    }
+    .back-action:hover > span {
+      translate: -2px 0;
+    }
+  }
   .input {
     width: 100%;
     background: var(--sf);
@@ -393,6 +458,63 @@
   .select-wrap:has(> .select:open) .select-caret {
     rotate: 180deg;
     color: var(--ink);
+  }
+  /*
+   * Where the browser has the customizable select (appearance: base-select),
+   * the option list is ours: a ruled --sf panel under the field that fades
+   * and drops 4px into place, and fades out on close. Elsewhere the native
+   * list stays. The browser still owns keyboard handling and positioning.
+   */
+  @supports (appearance: base-select) {
+    .select,
+    .select::picker(select) {
+      appearance: base-select;
+    }
+    .select::picker-icon {
+      display: none;
+    }
+    .select::picker(select) {
+      margin-block: 4px;
+      padding: 4px 0;
+      border: 1px solid var(--ru);
+      border-radius: 3px;
+      background: var(--sf);
+      color: var(--ink);
+      opacity: 0;
+      translate: 0 -4px;
+      transition:
+        opacity var(--duration-fast) var(--ease-out),
+        translate var(--duration-fast) var(--ease-out),
+        overlay var(--duration-fast) allow-discrete,
+        display var(--duration-fast) allow-discrete;
+    }
+    .select::picker(select):popover-open {
+      opacity: 1;
+      translate: 0 0;
+    }
+    .select option {
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    .select option::checkmark {
+      color: var(--ac);
+    }
+    @media (hover: hover) {
+      .select option:hover {
+        background: color-mix(in oklab, var(--ink) 6%, var(--sf));
+      }
+    }
+    .select option:focus-visible {
+      outline: 2px solid var(--ac);
+      outline-offset: -2px;
+    }
+    /* Where the panel starts from as it opens. */
+    @starting-style {
+      .select::picker(select):popover-open {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
   }
 
   /*
@@ -764,22 +886,13 @@
   }
 
   /*
-   * Sidebar navigation: on hover the number darkens to the text colour and
-   * the label nudges 2px toward the content (no nudge with reduced motion).
-   * The current page keeps its accent and does not react.
+   * Sidebar navigation: on hover the label nudges 2px toward the content (no
+   * nudge with reduced motion). The current page keeps its accent and does
+   * not react.
    */
-  .nav-item .nav-n {
-    color: var(--mu);
-    transition: color var(--duration-fast) var(--ease-out);
-  }
   .nav-item .nav-label {
     display: inline-block;
     transition: transform var(--duration-fast) var(--ease-out);
-  }
-  @media (hover: hover) {
-    .nav-item:not([aria-current="page"]):hover .nav-n {
-      color: var(--ink);
-    }
   }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .nav-item:not([aria-current="page"]):hover .nav-label {
@@ -996,12 +1109,24 @@
     .stamp [data-glyph] {
       animation-name: fade-in;
     }
+    .secret-toggle[data-toggled] > svg {
+      animation-name: fade-in;
+    }
     .skeleton-row::after {
       animation: none;
     }
     .select-caret,
     .help-bubble {
       transition: none;
+    }
+    /* The option panel only fades. */
+    .select::picker(select) {
+      translate: none;
+    }
+    @starting-style {
+      .select::picker(select):popover-open {
+        translate: none;
+      }
     }
     .pulse-dot {
       display: none;

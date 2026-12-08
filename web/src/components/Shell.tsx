@@ -46,10 +46,10 @@ export function Wordmark({ compact = false }: { compact?: boolean }) {
 }
 
 const NAV = [
-  { n: "01", label: "Repositories", to: PATHS.repositories, screen: "repositories" },
-  { n: "02", label: "Activity", to: PATHS.activity, screen: "activity" },
-  { n: "03", label: "Destinations", to: PATHS.destinations, screen: "destinations" },
-  { n: "04", label: "Account", to: PATHS.account, screen: "account" },
+  { label: "Repositories", to: PATHS.repositories, screen: "repositories" },
+  { label: "Activity", to: PATHS.activity, screen: "activity" },
+  { label: "Destinations", to: PATHS.destinations, screen: "destinations" },
+  { label: "Account", to: PATHS.account, screen: "account" },
 ] as const;
 
 function navClass({ isActive }: { isActive: boolean }): string {
@@ -99,10 +99,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 <li key={item.to} className="border-b border-ru">
                   <NavLink
                     to={item.to}
-                    className={(s) => `nav-item flex items-baseline gap-3 py-2.5 ${navClass(s)}`}
+                    className={(s) => `nav-item flex py-2.5 text-[15px] ${navClass(s)}`}
                     {...prefetchOn(item.screen)}
                   >
-                    <span className="nav-n font-mono text-[12px]">{item.n}</span>
                     <span className="nav-label">{item.label}</span>
                   </NavLink>
                 </li>
@@ -139,7 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
             key={item.to}
             to={item.to}
             className={({ isActive }) =>
-              `relative flex min-h-13 flex-col items-center justify-center border-t-2 border-transparent text-[11px] ${
+              `relative flex min-h-13 items-center justify-center border-t-2 border-transparent text-[13px] ${
                 isActive ? "text-ac font-semibold" : "text-ink"
               }`
             }
@@ -154,9 +153,6 @@ export function Shell({ children }: { children: ReactNode }) {
                     <span aria-hidden="true" className="absolute inset-x-0 -top-0.5 h-0.5 bg-ac" />
                   </ViewTransition>
                 ) : null}
-                <span className={`font-mono text-[11px] ${isActive ? "text-ac" : "text-mu"}`}>
-                  {item.n}
-                </span>
                 <span>{item.label}</span>
               </>
             )}
