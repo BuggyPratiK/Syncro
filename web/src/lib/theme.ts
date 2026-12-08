@@ -4,21 +4,30 @@
  * The choice is a per-browser display preference, so it is kept in
  * localStorage under one fixed key and holds only "light" or "dark". It is
  * applied as data-theme on <html>, which the CSS tokens in styles.css read.
- * Storage can be unavailable (private mode, blocked site data); the app then
- * simply follows the system.
+ * Storage can be unavailable (private mode, blocked site data); the choice
+ * then lasts for this page view only.
+ *
+ * Every control reads one shared preference, so the header switch and the
+ * Account page always agree.
  *
  * Switching crossfades the page through the View Transitions API where the
  * browser has it (the duration and the reduced-motion rule live in
  * styles.css); elsewhere the new theme applies at once.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export type ThemePreference = "system" | "light" | "dark";
 
 const KEY = "syncro.theme";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** Holds the choice when storage refuses it. */
+let unsaved: ThemePreference | null = null;
+const listeners = new Set<() => void>();
 
 function read(): ThemePreference {
+  if (unsaved) return unsaved;
   try {
     // eslint-disable-next-line no-restricted-globals -- display preference only; never tokens or data
     const value = localStorage.getItem(KEY);
@@ -34,28 +43,53 @@ function apply(preference: ThemePreference): void {
   else root.setAttribute("data-theme", preference);
 }
 
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Applies the saved preference; call once before the first render. */
 export function applySavedTheme(): void {
   apply(read());
 }
 
+export function setThemePreference(next: ThemePreference): void {
+  try {
+    // eslint-disable-next-line no-restricted-globals -- display preference only; never tokens or data
+    if (next === "system") localStorage.removeItem(KEY);
+    // eslint-disable-next-line no-restricted-globals -- display preference only; never tokens or data
+    else localStorage.setItem(KEY, next);
+    unsaved = null;
+  } catch {
+    unsaved = next;
+  }
+  const commit = () => {
+    apply(next);
+    for (const listener of listeners) listener();
+  };
+  if (typeof document.startViewTransition === "function") document.startViewTransition(commit);
+  else commit();
+}
+
 export function useThemePreference(): [ThemePreference, (next: ThemePreference) => void] {
-  const [preference, setPreference] = useState<ThemePreference>(read);
-  const update = useCallback((next: ThemePreference) => {
-    try {
-      // eslint-disable-next-line no-restricted-globals -- display preference only; never tokens or data
-      if (next === "system") localStorage.removeItem(KEY);
-      // eslint-disable-next-line no-restricted-globals -- display preference only; never tokens or data
-      else localStorage.setItem(KEY, next);
-    } catch {
-      // The choice still applies for this page view.
-    }
-    if (typeof document.startViewTransition === "function") {
-      document.startViewTransition(() => apply(next));
-    } else {
-      apply(next);
-    }
-    setPreference(next);
-  }, []);
+  const preference = useSyncExternalStore(subscribe, read);
+  const update = useCallback((next: ThemePreference) => setThemePreference(next), []);
   return [preference, update];
+}
+
+function subscribeSystem(listener: () => void): () => void {
+  const query = window.matchMedia?.(DARK_QUERY);
+  query?.addEventListener("change", listener);
+  return () => query?.removeEventListener("change", listener);
+}
+
+function systemIsDark(): boolean {
+  return window.matchMedia?.(DARK_QUERY).matches ?? false;
+}
+
+/** Whether Ink is showing now: the forced choice, or the system's when following it. */
+export function useIsDark(): boolean {
+  const [preference] = useThemePreference();
+  const systemDark = useSyncExternalStore(subscribeSystem, systemIsDark);
+  return preference === "system" ? systemDark : preference === "dark";
 }

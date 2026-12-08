@@ -2,6 +2,7 @@ import { ViewTransition, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { useWorkspace } from "../workspace/workspace-context";
 
 /**
@@ -112,12 +113,15 @@ export function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-ru px-5 py-4 lg:hidden">
-          <Link to={PATHS.repositories} aria-label="Syncro home">
+        {/* Phones: wordmark and theme switch on a ruled bar. Wide screens: the
+            sidebar has the wordmark, so only the switch, top right. */}
+        <div className="flex items-center justify-between border-b border-ru px-5 py-4 lg:justify-end lg:border-b-0 lg:px-7 lg:pb-0 lg:pt-5 xl:px-10">
+          <Link to={PATHS.repositories} aria-label="Syncro home" className="lg:hidden">
             <Wordmark compact />
           </Link>
+          <ThemeSwitch />
         </div>
-        <main className="flex-1 px-5 pb-28 pt-5 sm:px-7 lg:px-7 lg:pb-10 lg:pt-6 xl:px-10 xl:pt-7.5">
+        <main className="flex-1 px-5 pb-28 pt-5 sm:px-7 lg:px-7 lg:pb-10 lg:pt-0 xl:px-10">
           {children}
         </main>
       </div>

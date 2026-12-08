@@ -10,18 +10,18 @@ afterEach(() => {
 });
 
 describe("appearance", () => {
-  it("forces Ink or Paper and returns to following the system", async () => {
+  it("forces dark or light and returns to following the system", async () => {
     const user = userEvent.setup();
     renderApp({ path: "/account" });
 
     expect(await screen.findByRole("radio", { name: /System/ })).toBeChecked();
     expect(document.documentElement).not.toHaveAttribute("data-theme");
 
-    await user.click(screen.getByRole("radio", { name: /Ink/ }));
+    await user.click(screen.getByRole("radio", { name: /Dark/ }));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     expect(window.localStorage.getItem("syncro.theme")).toBe("dark");
 
-    await user.click(screen.getByRole("radio", { name: /Paper/ }));
+    await user.click(screen.getByRole("radio", { name: /Light/ }));
     expect(document.documentElement).toHaveAttribute("data-theme", "light");
 
     await user.click(screen.getByRole("radio", { name: /System/ }));
@@ -40,7 +40,7 @@ describe("theme crossfade", () => {
     try {
       const user = userEvent.setup();
       renderApp({ path: "/account" });
-      await user.click(await screen.findByRole("radio", { name: /Ink/ }));
+      await user.click(await screen.findByRole("radio", { name: /Dark/ }));
       expect(start).toHaveBeenCalledTimes(1);
       expect(document.documentElement).toHaveAttribute("data-theme", "dark");
     } finally {
