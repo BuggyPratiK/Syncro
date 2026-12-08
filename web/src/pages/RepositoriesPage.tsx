@@ -35,7 +35,7 @@ import { ApiError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
-import { PlusIcon, PulseMark } from "../components/icons";
+import { BellSlashMark, PlusIcon, PulseMark } from "../components/icons";
 import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import {
@@ -76,8 +76,12 @@ export function RepositoriesPage() {
   const headingId = useId();
   const [saved, setSaved] = useState(false);
   const { seal, mark: markSealed, clear: clearSeal } = useSeal();
+  // The repository whose confirmed save just stopped it sending: its bell's
+  // slash draws once.
+  const [silenced, setSilenced] = useState<string | null>(null);
   const clearSaved = useCallback(() => {
     setSaved(false);
+    setSilenced(null);
     clearSeal();
   }, [clearSeal]);
 
@@ -102,6 +106,11 @@ export function RepositoriesPage() {
     wasOpen.current = selectedId !== null;
   }, [selectedId, wide]);
 
+  const silentCount =
+    repos.data && destinations.data
+      ? repos.data.filter((r) => notSending(r.isActive, r.destinationId, destinations.data)).length
+      : 0;
+
   const header = (
     <PageHeader
       title="Repositories"
@@ -118,6 +127,14 @@ export function RepositoriesPage() {
         <p className="mt-2 text-[13px] text-mu">
           {repos.data.filter((r) => r.isActive).length} of {WORKSPACE_LIMITS.activeRepos} active
           repositories. Paused repositories don’t count toward the limit.
+          {silentCount > 0 ? (
+            <span className="text-wa">
+              {" "}
+              {silentCount === 1
+                ? "1 active repository sends nothing: give it an active destination."
+                : `${silentCount} active repositories send nothing: give them an active destination.`}
+            </span>
+          ) : null}
         </p>
       ) : null}
       {saved ? (
@@ -185,8 +202,9 @@ export function RepositoriesPage() {
       onCancel={closePanel}
       onRequestClose={() => guard.attempt(closePanel)}
       onDirtyChange={setPanelDirty}
-      onSaved={(statusChanged) => {
+      onSaved={(statusChanged, stoppedSending) => {
         setSaved(true);
+        setSilenced(stoppedSending ? panelRepo.repoId : null);
         markSealed(panelRepo.repoId, statusChanged);
         closePanel();
       }}
@@ -216,6 +234,14 @@ export function RepositoriesPage() {
                 const destination = repo.destinationId ? byId.get(repo.destinationId) : undefined;
                 const isSelected = repo.repoId === selectedId;
                 const sealed = seal?.id === repo.repoId ? seal : null;
+                const silent = notSending(repo.isActive, repo.destinationId, destinations.data);
+                const silentNote = silent ? (
+                  <NotSending
+                    key={sealed ? `slash-${sealed.n}` : "rest"}
+                    reason={silent}
+                    drawn={sealed !== null && silenced === repo.repoId}
+                  />
+                ) : null;
                 const toggle = () =>
                   guard.attempt(() => (isSelected ? closePanel() : openPanel(repo.repoId)));
                 const mark = (
@@ -249,13 +275,23 @@ export function RepositoriesPage() {
                       ) : null}
                       <span className="block truncate font-mono text-[12px]">{repo.fullName}</span>
                       <span className="mt-1 block sm:hidden">{mark}</span>
+                      {silentNote ? (
+                        <span className="mt-1 block md:hidden">{silentNote}</span>
+                      ) : null}
                     </td>
                     <td className="hidden py-2.75 pr-3 sm:table-cell">{mark}</td>
                     <td className="hidden py-2.75 pr-3 font-mono text-[12px] xl:table-cell">
                       {repo.watchedBranch}
                     </td>
                     <td className="hidden py-2.75 pr-3 md:table-cell">
-                      <DestinationName destination={destination} />
+                      {silent === "none" ? (
+                        silentNote
+                      ) : (
+                        <>
+                          <DestinationName destination={destination} hideState={silent !== null} />
+                          {silentNote ? <span className="mt-1 block">{silentNote}</span> : null}
+                        </>
+                      )}
                     </td>
                     <td className="py-2.75 text-right">
                       <button
@@ -309,12 +345,48 @@ export function RepositoriesPage() {
   );
 }
 
-function DestinationName({ destination }: { destination: DestinationDto | undefined }) {
+/**
+ * Why an active repository sends nothing: it has no destination, or its
+ * destination is inactive. Null when it sends, or when it is paused (the
+ * Paused status already says so).
+ */
+function notSending(
+  isActive: boolean,
+  destinationId: string | null | undefined,
+  destinations: DestinationDto[],
+): "none" | "inactive" | null {
+  if (!isActive) return null;
+  const destination = destinationId
+    ? destinations.find((d) => d.destinationId === destinationId)
+    : undefined;
+  if (!destination) return "none";
+  return destination.status === "active" ? null : "inactive";
+}
+
+function NotSending({ reason, drawn }: { reason: "none" | "inactive"; drawn: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-wa">
+      <BellSlashMark drawn={drawn} />
+      {reason === "none" ? "Not sending · no destination" : "Not sending · destination inactive"}
+    </span>
+  );
+}
+
+function DestinationName({
+  destination,
+  hideState = false,
+}: {
+  destination: DestinationDto | undefined;
+  /** The not-sending note below already explains an inactive destination. */
+  hideState?: boolean;
+}) {
   if (!destination) return <span className="text-[13px] text-mu">No destination</span>;
   return (
     <span className="text-[13px]">
       {destination.displayName}
-      {destination.status !== "active" ? <span className="text-mu"> (inactive)</span> : null}
+      {destination.status !== "active" && !hideState ? (
+        <span className="text-mu"> (inactive)</span>
+      ) : null}
     </span>
   );
 }
@@ -346,8 +418,11 @@ function EditPanel({
   /** Esc and other ways of leaving: may ask about unsaved changes. */
   onRequestClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
-  /** After the server confirmed the save; says whether Active/Paused changed. */
-  onSaved: (statusChanged: boolean) => void;
+  /**
+   * After the server confirmed the save; says whether Active/Paused changed
+   * and whether the save left an active repository sending nothing.
+   */
+  onSaved: (statusChanged: boolean, stoppedSending: boolean) => void;
 }) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
@@ -388,7 +463,9 @@ function EditPanel({
     const result = await action.run(() => api.updateRepo(workspaceId, repo.repoId, patch));
     if (result.ok) {
       await invalidate();
-      onSaved(patch.isActive !== undefined);
+      const wasSilent = notSending(repo.isActive, repo.destinationId, destinations) !== null;
+      const nowSilent = notSending(isActive, destination || null, destinations) !== null;
+      onSaved(patch.isActive !== undefined, nowSilent && !wasSilent);
     }
   }
 

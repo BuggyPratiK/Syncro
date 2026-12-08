@@ -184,6 +184,46 @@ export function PauseMark({ drawn = false }: { drawn?: boolean }) {
 }
 
 /**
+ * Crossed-out bell: notifications are not being sent. It rests crossed out;
+ * with `drawn` (only after a confirmed save made it so) the slash draws from
+ * the top-left to the bottom-right while a mask opens the matching gap in the
+ * bell, the same movement as the webhook field's eye. Decorative: the text
+ * beside it carries the meaning.
+ */
+export function BellSlashMark({ drawn = false, size = 14 }: { drawn?: boolean; size?: number }) {
+  const mask = useId();
+  return (
+    <span className="bell-slash" data-drawn={drawn || undefined} aria-hidden="true">
+      <Icon size={size}>
+        <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+          <rect width="256" height="256" fill="white" />
+          <path
+            className="bell-slash-line"
+            d="M48,40 208,216"
+            pathLength={1}
+            fill="none"
+            stroke="black"
+            strokeWidth={48}
+          />
+        </mask>
+        <path
+          mask={`url(#${mask})`}
+          d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z"
+        />
+        <path
+          className="bell-slash-line"
+          d="M48,40 208,216"
+          pathLength={1}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={16}
+        />
+      </Icon>
+    </span>
+  );
+}
+
+/**
  * Pulse icon beside an "Active" routing choice. While `running`, an accent dot
  * travels the trace left to right, like a heart monitor, to say notifications
  * flow. It is decorative: the radio label carries the meaning. With reduced

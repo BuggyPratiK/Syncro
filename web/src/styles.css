@@ -674,6 +674,25 @@
       animation-name: fade-in;
     }
   }
+  .bell-slash {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .bell-slash svg {
+    display: block;
+  }
+  .bell-slash-line {
+    stroke-linecap: round;
+    stroke-dasharray: 1 2;
+  }
+  .bell-slash[data-drawn] .bell-slash-line {
+    animation: slash-draw var(--duration-base) var(--ease-out) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bell-slash[data-drawn] .bell-slash-line {
+      animation: none;
+    }
+  }
   .pulse-dot {
     position: absolute;
     top: 0;
@@ -1387,6 +1406,15 @@
   }
   to {
     background-color: transparent;
+  }
+}
+/* From just past the start (no round-cap dot) to fully drawn. */
+@keyframes slash-draw {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 @keyframes seal {
