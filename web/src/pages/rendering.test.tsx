@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createFixtureApi } from "../dev/fixture-api";
@@ -26,7 +26,10 @@ describe("stored strings", () => {
     const row = await screen.findByRole("button", { expanded: false });
     await user.click(row);
 
-    expect(screen.getByText(`Commit message: ${MARKUP}`)).toBeVisible();
+    // Once in the row (the failed row's cause, wide screens) and once in the detail.
+    const details = document.getElementById("delivery-11111111-2222-4333-8444-555555555555")!;
+    expect(within(details).getByText(`Commit message: ${MARKUP}`)).toBeVisible();
+    expect(screen.getAllByText(`Commit message: ${MARKUP}`)).toHaveLength(2);
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();

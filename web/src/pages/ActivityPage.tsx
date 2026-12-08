@@ -279,6 +279,8 @@ function DeliveryRow({
   const status = deliveryStatus(delivery.status);
   const detailsId = `delivery-${delivery.deliveryId}`;
   const fields = detailFields(delivery);
+  const failedCause =
+    delivery.status === "failed" ? delivery.errorMessage?.split("\n")[0]?.trim() : undefined;
   return (
     <li
       className={`border-b border-ru ${freshIndex >= 0 ? "ink-in" : ""}`}
@@ -311,8 +313,14 @@ function DeliveryRow({
         <span className="truncate font-mono text-[12px] text-mu [grid-area:repo] before:content-['·_'] md:text-ink md:before:content-none">
           {delivery.summary.repoFullName}
         </span>
-        <span className="font-mono text-[12px] [grid-area:event]">
+        <span className="min-w-0 font-mono text-[12px] [grid-area:event]">
           {describeEvent(delivery.summary)}
+          {/* From md up a failed row carries its cause, so failures can be
+              scanned without opening each one. The text is the stored,
+              already-masked error; the detail shows it in full. */}
+          {failedCause ? (
+            <span className="hidden truncate font-sans text-er md:block">{failedCause}</span>
+          ) : null}
         </span>
         <span className="[grid-area:status]">
           <StatusMark {...status} />
