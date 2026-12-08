@@ -66,7 +66,13 @@ export function GitHubSetupPage() {
     // The navigation state tells onboarding what GitHub just confirmed, so it
     // can mark the moment once; it carries no code, state or token.
     const done = async (from: GitHubReturnState["fromGitHub"]) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workspace(workspaceId) });
+      // Refetch the cached lists too, not only mark them stale: none is on
+      // screen here, and the next page would otherwise draw once from the
+      // pre-connection copy (the GitHub step still open) before updating.
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.workspace(workspaceId),
+        refetchType: "all",
+      });
       const repos = await api.listRepos(workspaceId, { limit: 1 }).catch(() => null);
       const state: GitHubReturnState = { fromGitHub: from };
       navigate(repos && repos.items.length === 0 ? PATHS.onboarding : PATHS.addRepositories, {
