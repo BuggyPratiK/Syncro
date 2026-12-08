@@ -87,7 +87,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const prefetchOn = usePrefetchHandlers();
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden shrink-0 flex-col justify-between border-r border-ru px-4.5 py-6 lg:flex lg:w-44 xl:w-55 xl:px-6 xl:py-7">
+      {/* Sticky, so the switch and legal links at its foot stay in reach on long pages. */}
+      <aside className="hidden shrink-0 flex-col justify-between border-r border-ru px-4.5 py-6 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-44 xl:w-55 xl:px-6 xl:py-7">
         <div>
           <Link to={PATHS.repositories} aria-label="Syncro home">
             <Wordmark />
@@ -109,19 +110,22 @@ export function Shell({ children }: { children: ReactNode }) {
             </ul>
           </nav>
         </div>
-        <LegalLinks />
+        <div className="flex flex-col items-start gap-4">
+          <ThemeSwitch />
+          <LegalLinks />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Phones: wordmark and theme switch on a ruled bar. Wide screens: the
-            sidebar has the wordmark, so only the switch, top right. */}
-        <div className="flex items-center justify-between border-b border-ru px-5 py-4 lg:justify-end lg:border-b-0 lg:px-7 lg:pb-0 lg:pt-5 xl:px-10">
-          <Link to={PATHS.repositories} aria-label="Syncro home" className="lg:hidden">
+        {/* Phones: wordmark and theme switch on a ruled bar. Wide screens keep
+            both in the sidebar (the switch above the legal links). */}
+        <div className="flex items-center justify-between border-b border-ru px-5 py-4 lg:hidden">
+          <Link to={PATHS.repositories} aria-label="Syncro home">
             <Wordmark compact />
           </Link>
           <ThemeSwitch />
         </div>
-        <main className="flex-1 px-5 pb-28 pt-5 sm:px-7 lg:px-7 lg:pb-10 lg:pt-0 xl:px-10">
+        <main className="flex-1 px-5 pb-28 pt-5 sm:px-7 lg:px-7 lg:pb-10 lg:pt-6 xl:px-10 xl:pt-7.5">
           {children}
         </main>
       </div>
