@@ -36,7 +36,7 @@ import {
   useRepos,
 } from "../api/queries";
 import { Button } from "../components/Button";
-import { DiscordLogoIcon, GithubLogoIcon } from "../components/icons";
+import { ArrowLeftIcon, DiscordLogoIcon, GithubLogoIcon } from "../components/icons";
 import { PlainLayout, SyncroMark } from "../components/Shell";
 import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
 import { DestinationForm } from "../features/DestinationForm";
@@ -286,10 +286,11 @@ function Steps({ workspaceId }: { workspaceId: string }) {
               {shown > 0 ? (
                 <button
                   type="button"
-                  className="text-action tap-target"
+                  className="text-action tap-target back-action"
                   onClick={() => go(shown - 1, shown)}
                 >
-                  Back to {steps[shown - 1]!.title}
+                  <ArrowLeftIcon size={16} />
+                  <span>Back to {steps[shown - 1]!.title}</span>
                 </button>
               ) : null}
               {/* Revisiting a step after setup is done: the way back to the summary. */}

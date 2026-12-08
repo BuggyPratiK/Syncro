@@ -35,7 +35,7 @@ import { ApiError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
-import { PulseMark } from "../components/icons";
+import { PlusIcon, PulseMark } from "../components/icons";
 import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import {
@@ -107,7 +107,8 @@ export function RepositoriesPage() {
       title="Repositories"
       actions={
         canWrite ? (
-          <Link className="btn-primary" to={PATHS.addRepositories}>
+          <Link className="btn-primary inline-flex items-center gap-2" to={PATHS.addRepositories}>
+            <PlusIcon size={16} />
             Add repositories
           </Link>
         ) : null

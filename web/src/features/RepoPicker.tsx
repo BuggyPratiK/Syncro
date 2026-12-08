@@ -21,6 +21,7 @@ import {
   useRepos,
 } from "../api/queries";
 import { Button } from "../components/Button";
+import { PlusIcon } from "../components/icons";
 import { StatusMark } from "../components/StatusMark";
 import {
   ErrorLine,
@@ -319,7 +320,13 @@ function ChooserForm({
       {stopError ? <ErrorLine error={stopError} /> : null}
 
       <div>
-        <Button type="submit" pending={busy} disabled={!busy && (selected.size === 0 || overLimit)}>
+        <Button
+          type="submit"
+          className="inline-flex items-center gap-2"
+          pending={busy}
+          disabled={!busy && (selected.size === 0 || overLimit)}
+        >
+          <PlusIcon size={16} />
           {selected.size > 1 ? (
             <>
               Add <RollingNumber value={selected.size} /> repositories

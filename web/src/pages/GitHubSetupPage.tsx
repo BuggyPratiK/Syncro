@@ -10,6 +10,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { ArrowLeftIcon } from "../components/icons";
 import { useApi } from "../api/api-context";
 import { queryKeys, useMe } from "../api/queries";
 import { PlainLayout } from "../components/Shell";
@@ -158,8 +159,9 @@ export function GitHubSetupPage() {
         </div>
         {outcome.status !== "working" || me.isError || noWorkspace ? (
           <p className="mt-6">
-            <Link className="text-action tap-target" to={PATHS.addRepositories}>
-              Back to Syncro
+            <Link className="text-action tap-target back-action" to={PATHS.addRepositories}>
+              <ArrowLeftIcon size={16} />
+              <span>Back to Syncro</span>
             </Link>
           </p>
         ) : null}
