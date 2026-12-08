@@ -29,7 +29,8 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
     <>
       <button
         type="button"
-        className="text-action inline-grid min-h-6 items-center font-sans text-[12px]"
+        // 24px tall in the row; the invisible hit area reaches 44px on phones.
+        className="text-action hit-area inline-grid min-h-6 items-center font-sans text-[12px] [--hit-y:-12px] sm:[--hit-y:-4px]"
         aria-label={label}
         onClick={() => void copy()}
       >

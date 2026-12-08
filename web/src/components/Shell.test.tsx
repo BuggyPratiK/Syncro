@@ -57,3 +57,15 @@ describe("tab bar", () => {
     expect(current).toBeDefined();
   });
 });
+
+describe("skip link", () => {
+  it("is the first tab stop and moves focus to the screen", async () => {
+    const user = userEvent.setup();
+    await openAccount();
+    await user.tab();
+    const skip = screen.getByRole("link", { name: "Skip to content" });
+    expect(skip).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+});

@@ -291,8 +291,48 @@
     align-items: center;
     min-height: 44px;
     @variant sm {
+      position: relative;
       min-height: 0;
+      /* Text-sized from sm up, so an invisible box keeps the target at
+         least 24px tall (WCAG 2.2 target size) without moving anything. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: -4px -2px;
+      }
     }
+  }
+  /*
+   * Skip link: off screen until it has keyboard focus, then a ruled --sf tab
+   * in the top-left corner, above the sidebar and the phone bar.
+   */
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 60;
+    padding: 8px 12px;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    background: var(--sf);
+    color: var(--ink);
+    font-size: 13px;
+    translate: 0 calc(-100% - 16px);
+  }
+  .skip-link:focus {
+    translate: 0 0;
+  }
+  /*
+   * Extends a small control's target with an invisible box, without changing
+   * layout. --hit-y and --hit-x set how far it reaches past each edge.
+   */
+  .hit-area {
+    position: relative;
+  }
+  .hit-area::before {
+    content: "";
+    position: absolute;
+    inset: var(--hit-y, -4px) var(--hit-x, -4px);
   }
   /*
    * Secret field (WebhookUrlInput): the Show toggle sits inside the input at
@@ -772,6 +812,13 @@
     color: var(--mu);
     view-transition-name: theme-switch;
     transition: border-color var(--duration-fast) var(--ease-out);
+  }
+  /* A 44px-tall target (the phone bar's padding has room for it); the
+     switch itself stays 28px. */
+  .theme-switch::before {
+    content: "";
+    position: absolute;
+    inset: -9px -4px;
   }
   .theme-switch > svg {
     position: absolute;

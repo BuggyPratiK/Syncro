@@ -1,4 +1,4 @@
-import { ViewTransition, type ReactNode } from "react";
+import { useRef, ViewTransition, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
@@ -85,12 +85,25 @@ export function LegalLinks() {
 /** Signed-in layout: sidebar on wide screens, top bar and bottom tabs on mobile. */
 export function Shell({ children }: { children: ReactNode }) {
   const prefetchOn = usePrefetchHandlers();
+  const mainRef = useRef<HTMLElement>(null);
   return (
     <div className="min-h-screen lg:flex">
+      {/* First tab stop: past the sidebar to the screen itself. It moves focus
+          in code rather than through a #hash, which the router would own. */}
+      <a
+        href="#main"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       {/* Sticky, so the switch and legal links at its foot stay in reach on long pages. */}
       <aside className="hidden shrink-0 flex-col justify-between border-r border-ru px-4.5 py-6 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-44 xl:w-55 xl:px-6 xl:py-7">
         <div>
-          <Link to={PATHS.repositories} aria-label="Syncro home">
+          <Link to={PATHS.repositories} aria-label="Syncro home" className="hit-area">
             <Wordmark />
           </Link>
           <nav aria-label="Main" className="mt-8">
@@ -119,12 +132,17 @@ export function Shell({ children }: { children: ReactNode }) {
         {/* Phones: wordmark and theme switch on a ruled bar. Wide screens keep
             both in the sidebar (the switch above the legal links). */}
         <div className="flex items-center justify-between border-b border-ru px-5 py-4 lg:hidden">
-          <Link to={PATHS.repositories} aria-label="Syncro home">
+          <Link to={PATHS.repositories} aria-label="Syncro home" className="hit-area">
             <Wordmark compact />
           </Link>
           <ThemeSwitch />
         </div>
-        <main className="flex-1 px-5 pb-28 pt-5 sm:px-7 lg:px-7 lg:pb-10 lg:pt-6 xl:px-10 xl:pt-7.5">
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex-1 outline-none px-5 pb-28 pt-5 sm:px-7 lg:px-7 lg:pb-10 lg:pt-6 xl:px-10 xl:pt-7.5"
+        >
           {children}
         </main>
       </div>
@@ -172,7 +190,7 @@ export function PlainLayout({ children, aside }: { children: ReactNode; aside?: 
   return (
     <div className="mx-auto flex min-h-screen max-w-245 flex-col px-5 py-6 sm:px-10">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-ink pb-4">
-        <Link to={PATHS.home} aria-label="Syncro home">
+        <Link to={PATHS.home} aria-label="Syncro home" className="hit-area">
           <Wordmark />
         </Link>
         {aside ? <div className="w-full lg:w-auto">{aside}</div> : null}
