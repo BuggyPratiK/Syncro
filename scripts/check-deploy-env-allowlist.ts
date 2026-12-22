@@ -43,7 +43,7 @@ const RETIRED_SECRETS = ["GH_APP_PRIVATE_KEY", "GH_WEBHOOK_SECRET", "DISCORD_WEB
 
 export const SECRET_VALUE_PATTERNS: readonly RegExp[] = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}/,
+  /\bgh[pousr]_[A-Za-z0-9._-]{20,}/,
   /\bgithub_pat_[A-Za-z0-9_]{20,}/,
   /discord(?:app)?\.com\/api\/webhooks\/\d+\/[^\s"']+/i,
 ];
