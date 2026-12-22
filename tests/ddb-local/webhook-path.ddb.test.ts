@@ -113,6 +113,19 @@ async function delivery(id: string) {
   return out.Item as Record<string, unknown> | undefined;
 }
 
+/**
+ * Lets DynamoDB apply the next request, then drops its reply, so the SDK
+ * retries a write that already succeeded.
+ */
+function loseNextReply(): jest.SpyInstance {
+  const { requestHandler } = ddb.config;
+  const send = requestHandler.handle.bind(requestHandler);
+  return jest.spyOn(requestHandler, "handle").mockImplementationOnce(async (request, options) => {
+    await send(request, options);
+    throw Object.assign(new Error("reply lost"), { name: "TimeoutError" });
+  });
+}
+
 beforeAll(async () => {
   await openSignups();
   setParameterReaderForTests(async (name) => (name.endsWith("/sender/github-webhook-secret") ? SECRET : "dummy-private-key"));
@@ -167,6 +180,21 @@ describe("workspace delivery path", () => {
     const second = await deliver(body, first.deliveryId);
     expect(second.status).toBe(200);
     expect(sends).toHaveLength(1);
+  });
+
+  it("still sends once when the claim is saved but its reply is lost", async () => {
+    const w = await world();
+    const handle = loseNextReply();
+
+    const { status, deliveryId } = await deliver(pushBody(w));
+
+    // The first two requests are the claim and the SDK's own retry of it.
+    const bodies = handle.mock.calls.slice(0, 2).map(([request]) => String(request.body));
+    expect(bodies[0]).toContain("claim_id");
+    expect(bodies[1]).toBe(bodies[0]);
+    expect(status).toBe(200);
+    expect(sends).toHaveLength(1);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "processed", attempt_count: 1 });
   });
 
   it("another workspace never sees the delivery or its children", async () => {

@@ -20,6 +20,7 @@ export interface DeliveryItem {
   processed_at?: string; // ISO 8601 UTC
   error_message?: string;
   lease_expires_at?: number; // Unix epoch ms — allows safe recovery of interrupted executions
+  claim_id?: string; // Random ID of the claim that holds the lease
   attempt_count?: number; // Total number of processing attempts
   last_attempt_at?: string; // ISO 8601 UTC
   ttl: number; // Unix epoch — auto-deleted after 30 days
