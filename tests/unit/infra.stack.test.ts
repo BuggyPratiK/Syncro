@@ -136,6 +136,21 @@ describe("SyncroStack", () => {
       .filter((m) => m !== "OPTIONS");
     expect(methods.sort()).toEqual(["GET", "POST"]);
   });
+
+  it("throttles every webhook API method at 2 requests per second with a burst of 20", () => {
+    const stages = Object.values(template.findResources("AWS::ApiGateway::Stage")) as Array<{
+      Properties: { MethodSettings: unknown[] };
+    }>;
+    expect(stages).toHaveLength(1);
+    expect(stages[0].Properties.MethodSettings).toEqual([
+      expect.objectContaining({
+        HttpMethod: "*",
+        ResourcePath: "/*",
+        ThrottlingRateLimit: 2,
+        ThrottlingBurstLimit: 20,
+      }),
+    ]);
+  });
 });
 
 describe("SyncroStack configuration", () => {

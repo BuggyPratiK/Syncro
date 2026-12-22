@@ -31,6 +31,13 @@ export const SENDER_PARAMS = {
 /** Per-destination Discord webhook URLs, one parameter per workspace destination. */
 export const DESTINATION_PARAM_PATTERN = `${SSM_PARAM_PREFIX}/ws/*/dest/*/discord-webhook-url`;
 
+/**
+ * Stage-wide throttle of the public webhook API; API Gateway answers 429 above
+ * it. Unsigned requests are billed too, so this limit is also what bounds the
+ * cost of a flood. The burst leaves room for many pushes arriving at once.
+ */
+export const WEBHOOK_STAGE_THROTTLE = { rateLimit: 2, burstLimit: 20 } as const;
+
 export interface SyncroStackProps extends cdk.StackProps {
   /** The Syncro GitHub App's numeric ID (not a secret). */
   githubAppId: string;
@@ -147,8 +154,8 @@ export class SyncroStack extends cdk.Stack {
       description: "Syncro GitHub Webhook Receiver",
       deployOptions: {
         stageName: "v1",
-        throttlingBurstLimit: 100,
-        throttlingRateLimit: 50,
+        throttlingRateLimit: WEBHOOK_STAGE_THROTTLE.rateLimit,
+        throttlingBurstLimit: WEBHOOK_STAGE_THROTTLE.burstLimit,
       },
       defaultCorsPreflightOptions: {
         allowOrigins: apigateway.Cors.ALL_ORIGINS,
