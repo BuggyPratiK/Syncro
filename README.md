@@ -184,6 +184,28 @@ npm run cdk:diff   # output can include Lambda environment values: keep it local
 
 > These are operating rules, not IAM enforcement. An AWS administrator can still bypass the workflow technically. A least-privilege deployment identity with OIDC is planned future hardening.
 
+#### Request floods
+
+AWS bills unsigned requests too, so the webhook API protects itself:
+
+| Situation | What happens |
+|---|---|
+| More than 2 requests per second (bursts of 20) | API Gateway answers 429 |
+| One hour averaging 1 request per second or more | Alarm `syncro-webhook-api-busy` notifies the `syncro-alerts` topic |
+| Three such hours in a row | Alarm `syncro-webhook-api-flood` shuts the API off and notifies the topic |
+
+To receive the alerts, subscribe an e-mail address to the `syncro-alerts` SNS topic once in the AWS console and confirm the message AWS sends.
+
+While the API is off, no notifications are sent and GitHub records each webhook as failed. When the flood is over, turn the API back on with the limits from `infra/lib/syncro-stack.ts`:
+
+```bash
+aws apigateway update-stage --rest-api-id <api-id> --stage-name v1 --patch-operations \
+  'op=replace,path=/*/*/throttling/rateLimit,value=2' \
+  'op=replace,path=/*/*/throttling/burstLimit,value=20'
+```
+
+In Git Bash, set `MSYS_NO_PATHCONV=1` first so the paths are not rewritten. GitHub keeps failed webhooks for 3 days; redeliver them from the GitHub App's **Advanced** settings page.
+
 The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
 ```text
 Outputs:

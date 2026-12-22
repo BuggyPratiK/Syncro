@@ -18,6 +18,7 @@ import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as logs from "aws-cdk-lib/aws-logs";
 import { Construct } from "constructs";
 import { DashboardApi, type DashboardApiProps } from "./dashboard";
+import { WebhookFloodGuard } from "./webhook-flood-guard";
 
 /** SSM parameter namespace for production secrets. */
 export const SSM_PARAM_PREFIX = "/syncro/prod";
@@ -175,6 +176,8 @@ export class SyncroStack extends cdk.Stack {
     // GET /health
     const health = api.root.addResource("health");
     health.addMethod("GET", lambdaIntegration);
+
+    new WebhookFloodGuard(this, "FloodGuard", { api });
 
     if (props.dashboard) {
       new DashboardApi(this, "Dashboard", {
