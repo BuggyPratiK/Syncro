@@ -12,8 +12,9 @@
  * `SECRETS_EPOCH` value, which replaces the running containers.
  */
 
-import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
-import { getBaseEnv, getWebhookEnv } from "./env";
+import { GetParameterCommand, type SSMClient } from "@aws-sdk/client-ssm";
+import { getWebhookEnv } from "./env";
+import { createSsmClient } from "./ssm-client";
 import { logger } from "../utils/logger";
 
 export interface SenderSecrets {
@@ -42,7 +43,7 @@ export type ParameterReader = (name: string) => Promise<string | undefined>;
 let _ssm: SSMClient | undefined;
 
 const defaultReader: ParameterReader = async (name) => {
-  if (!_ssm) _ssm = new SSMClient({ region: getBaseEnv().AWS_REGION, maxAttempts: 2 });
+  if (!_ssm) _ssm = createSsmClient();
   const out = await _ssm.send(new GetParameterCommand({ Name: name, WithDecryption: true }));
   return out.Parameter?.Value;
 };

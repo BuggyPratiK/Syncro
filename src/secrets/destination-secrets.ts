@@ -18,8 +18,8 @@
  * permission tests for both roles are in place.
  */
 
-import { GetParameterCommand, PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
-import { getBaseEnv } from "../config/env";
+import { GetParameterCommand, PutParameterCommand, type SSMClient } from "@aws-sdk/client-ssm";
+import { createSsmClient } from "../config/ssm-client";
 import { SECRETS } from "../contracts/constants";
 import { ContractError } from "../contracts/errors";
 import { ID_PATTERNS } from "../contracts/ids";
@@ -43,7 +43,7 @@ export function isDestinationParamName(name: string): boolean {
 
 let defaultClient: SSMClient | undefined;
 function realClient(): SsmSender {
-  if (!defaultClient) defaultClient = new SSMClient({ region: getBaseEnv().AWS_REGION, maxAttempts: 2 });
+  if (!defaultClient) defaultClient = createSsmClient();
   return defaultClient as unknown as SsmSender;
 }
 
