@@ -245,6 +245,8 @@ export interface RepoOps {
    * Saves a 15-minute snapshot of the repositories GitHub listed for the user.
    * The installation must be claimed by this workspace and the GitHub account
    * must be the one linked to the workspace. No GitHub token is stored.
+   * Repositories the workspace registered under another installation (the App
+   * was reinstalled) are moved to this one and keep their settings.
    */
   saveVerifiedListing(ctx: WorkspaceContext, listing: VerifiedRepositoryListing): Promise<ListingSnapshot>;
   /** Returns `null` if the snapshot is unknown, expired or owned by another workspace. */

@@ -358,6 +358,26 @@ describe("installation events", () => {
     expect(sends).toHaveLength(0);
   });
 
+  it("reinstalling the GitHub App brings notifications back without adding the repository again", async () => {
+    const w = await world();
+    const githubUserId = (await getInstallation(w.ctx, w.installationId))!.claimedByGithubUserId;
+    await installationEvent(w, "deleted");
+
+    const reinstalled = { ...w, installationId: ghId() };
+    await claimInstallation(w.ctx, verifiedInstallation({ installationId: reinstalled.installationId, githubUserId }));
+    await saveVerifiedListing(
+      w.ctx,
+      verifiedListing({ installationId: reinstalled.installationId, githubUserId, repos: [{ repoId: w.repoId }] }),
+    );
+
+    await deliver(pushBody(reinstalled));
+    expect(sends).toHaveLength(1);
+    // Late events of the removed installation stay refused.
+    const late = await deliver(pushBody(w));
+    expect(await delivery(late.deliveryId)).toMatchObject({ status: "ignored", error_message: "installation_mismatch" });
+    expect(sends).toHaveLength(1);
+  });
+
   it.each(["created", "suspend", "unsuspend", "new_permissions_accepted"])("%s changes nothing", async (action) => {
     const w = await world();
 

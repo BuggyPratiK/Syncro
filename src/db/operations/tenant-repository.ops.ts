@@ -37,6 +37,7 @@ import { requireRole } from "../../tenancy/context";
 import { cancellationReasons } from "../dynamo-errors";
 import { sendTransaction, type TxItem } from "../transaction";
 import { getVerifiedListing } from "./listing.ops";
+import { installationCheck, moveRepos } from "./repository-move.ops";
 
 function toRecord(item: TenantRepoConfigItem): RepoRecord {
   return {
@@ -83,16 +84,6 @@ async function verifyRepoAssociation(
     verifiedAt: listing.verifiedAt,
   } as VerifiedRepoAssociation;
 }
-
-const installationCheck = (ctx: WorkspaceContext, installationId: string): TxItem => ({
-  ConditionCheck: {
-    TableName: tableName(),
-    Key: tenantKeys.installation(installationId),
-    ConditionExpression: "workspace_id = :ws AND #status = :active",
-    ExpressionAttributeNames: { "#status": "status" },
-    ExpressionAttributeValues: { ":ws": ctx.workspaceId, ":active": "active" },
-  },
-});
 
 const destinationCheck = (ctx: WorkspaceContext, destinationId: string): TxItem => ({
   ConditionCheck: {
@@ -149,7 +140,12 @@ export async function registerRepo(
   const existing = await readRepo(verified.repoId);
   if (existing) {
     if (existing.workspace_id !== ctx.workspaceId) throw new ContractError("repo_claimed");
-    if (existing.is_active === true) return toRecord(existing); // already registered and active
+    if (existing.is_active === true) {
+      // Already registered: the only thing that may need to change is the installation.
+      if (existing.installation_id === verified.installationId) return toRecord(existing);
+      await moveRepos(ctx, verified, [verified]);
+      return toRecord((await readRepo(verified.repoId))!);
+    }
   }
 
   const now = new Date(nowMs).toISOString();
