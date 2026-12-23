@@ -329,13 +329,12 @@ export class Scene {
     const { canvas, gl } = this;
     const area = Math.max(1, canvas.clientWidth * canvas.clientHeight);
     // Never coarser than the page's own pixels, however large the window.
-    const px = Math.max(1, Math.min(devicePixelRatio, 2.25, Math.sqrt(PICTURE / area)));
+    const px = Math.max(1, Math.min(devicePixelRatio, 3, Math.sqrt(PICTURE / area)));
     this.scale = Math.min(1, Math.sqrt((canvas.clientWidth < 800 ? SCENE.narrow : SCENE.wide) / (area * px * px)));
     // A picture one pixel off its place on screen would be stretched, and soft all over.
-    const [w, h] =
-      this.exact && px === devicePixelRatio
-        ? this.exact
-        : [canvas.clientWidth, canvas.clientHeight].map((n) => Math.max(2, Math.round(n * px)));
+    const near = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.max(2, Math.round(n * px)));
+    // Only ever a correction of a pixel: an emulated or zoomed screen may report something else entirely.
+    const [w, h] = this.exact?.every((n, i) => Math.abs(n - near[i]) <= 2) ? this.exact : near;
     if (canvas.width === w && canvas.height === h && !this.fresh) return;
     canvas.width = w;
     canvas.height = h;
@@ -444,8 +443,8 @@ export class Scene {
     if (this.rest === 0) this.worth = this.fresh ? 1 : 5;
     const resting = this.rest > 0;
     // At rest the picture gathers many frames, so even a smaller scene ends up with every pixel of detail.
-    // The word takes less work than the mark, and its thin serifs suffer more in a small scene.
-    const share = Math.min(1, this.scale * (this.which ? 1.2 : 1));
+    // The word takes less work than the mark, and its thin serifs suffer in a small scene, so it starts at full size.
+    const share = this.which ? 1 : this.scale;
     const k = resting ? Math.min(1, share * 1.25) : share * SIZES[this.size];
     const w = Math.round(W * k);
     const h = Math.round(H * k);
