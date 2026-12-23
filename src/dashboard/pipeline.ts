@@ -11,7 +11,7 @@
  * 4. Workspace routes: a suspended user → 403 `profile_suspended`; a malformed
  *    workspace or resource ID, no active membership, or an inactive workspace
  *    → 404 `not_found` (existence is never revealed); a role below the route's
- *    minimum → 403 `forbidden`.
+ *    minimum → 403 `forbidden`. If the membership cannot be read → 500.
  * 5. Per-user rate limit for the route's bucket → 429 `rate_limited` with
  *    `Retry-After`; if the counter store fails → 503 `rate_limit_unavailable`.
  * 6. Strict validation of the query and JSON body → 400 `invalid_request`

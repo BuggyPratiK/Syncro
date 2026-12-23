@@ -95,7 +95,8 @@ export interface BootstrapResult {
 export interface TenancyOps {
   /**
    * Reads the user's profile, the membership and the workspace consistently.
-   * Suspended user → refusal `profile_suspended`; anything else not active → `null`.
+   * Suspended user → refusal `profile_suspended`; anything else not active → `null`;
+   * a failed read throws.
    */
   resolveWorkspaceContext(userId: string, workspaceId: string): Promise<WorkspaceContext | null>;
   /**

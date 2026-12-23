@@ -3,6 +3,7 @@
  */
 
 import { BatchGetCommand } from "@aws-sdk/lib-dynamodb";
+import { BatchReadIncompleteError } from "../../src/db/batch-get";
 import { ddb } from "../../src/db/client";
 import { requireRole, resolveWorkspaceContext } from "../../src/tenancy/context";
 import { ContractError, type Role, type WorkspaceContext } from "../../src/contracts";
@@ -69,16 +70,16 @@ describe("resolveWorkspaceContext", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("returns null when keys are still unprocessed after the retry", async () => {
+  it("throws when keys are still unprocessed after the retry, instead of reporting them missing", async () => {
     const pending = [{ PK: `WS#${WS}`, SK: "META" }];
     send.mockResolvedValueOnce(respond([MEMBER, PROFILE], pending)).mockResolvedValueOnce(respond([], pending));
-    await expect(resolveWorkspaceContext(UID, WS)).resolves.toBeNull();
+    await expect(resolveWorkspaceContext(UID, WS)).rejects.toThrow(BatchReadIncompleteError);
     expect(send).toHaveBeenCalledTimes(2);
   });
 
-  it("returns null when the read fails", async () => {
+  it("throws when the read fails", async () => {
     send.mockRejectedValueOnce(new Error("network down"));
-    await expect(resolveWorkspaceContext(UID, WS)).resolves.toBeNull();
+    await expect(resolveWorkspaceContext(UID, WS)).rejects.toThrow("network down");
   });
 
   it.each([

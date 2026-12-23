@@ -6,44 +6,23 @@
  * It reads the membership (`WS#<ws>/MEMBER#<uid>`), the workspace
  * (`WS#<ws>/META`) and the user's profile together with a strongly consistent
  * read, so a removal or suspension takes effect on the very next request.
- * Anything missing, inactive, malformed or unreadable resolves to `null` (fail
- * closed); callers answer "not found" so workspace existence is never revealed.
+ * Anything missing, inactive or malformed resolves to `null`; callers answer
+ * "not found" so workspace existence is never revealed.
  *
  * A suspended user is refused with `profile_suspended` instead, whichever
  * workspace they ask for: it tells them only about their own account.
+ *
+ * A failed read throws. Access is still refused, but as a server error: telling
+ * members that their workspace does not exist would be wrong and hide an outage.
  */
 
-import { BatchGetCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb } from "../db/client";
-import { tableName, tenantKeys } from "../db/table";
+import { consistentBatchGet } from "../db/batch-get";
+import { tenantKeys } from "../db/table";
 import { isValidId } from "../contracts/ids";
 import { ROLES, roleSatisfies, type Role } from "../contracts/roles";
 import { ContractError } from "../contracts/errors";
 import type { WorkspaceContext } from "../contracts/data-ops";
 import type { UserProfileItem, WorkspaceItem, WorkspaceMemberItem } from "../types/tenant.types";
-import { logger } from "../utils/logger";
-
-type Key = { PK: string; SK: string };
-
-/** Consistent batch read of the given keys; retries unprocessed keys once. */
-async function consistentBatchGet(keys: Key[]): Promise<Array<Record<string, unknown>> | null> {
-  const table = tableName();
-  let pending: Key[] = keys;
-  const found: Array<Record<string, unknown>> = [];
-
-  for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
-    const out = await ddb.send(
-      new BatchGetCommand({
-        RequestItems: { [table]: { Keys: pending, ConsistentRead: true } },
-      }),
-    );
-    found.push(...((out.Responses?.[table] ?? []) as Array<Record<string, unknown>>));
-    pending = (out.UnprocessedKeys?.[table]?.Keys ?? []) as Key[];
-  }
-
-  // Still unprocessed after one retry: treat as unreadable rather than guess.
-  return pending.length > 0 ? null : found;
-}
 
 export async function resolveWorkspaceContext(
   userId: string,
@@ -55,17 +34,7 @@ export async function resolveWorkspaceContext(
   const workspaceKey = tenantKeys.workspace(workspaceId);
   const profileKey = tenantKeys.userProfile(userId);
 
-  let items: Array<Record<string, unknown>> | null;
-  try {
-    items = await consistentBatchGet([memberKey, workspaceKey, profileKey]);
-  } catch (error) {
-    logger.error("Workspace context read failed", {
-      error: error instanceof Error ? error.name : "unknown",
-    });
-    return null;
-  }
-  if (!items) return null;
-
+  const items = await consistentBatchGet([memberKey, workspaceKey, profileKey]);
   const member = items.find((i) => i.SK === memberKey.SK) as WorkspaceMemberItem | undefined;
   const workspace = items.find((i) => i.SK === workspaceKey.SK) as WorkspaceItem | undefined;
   const profile = items.find((i) => i.SK === profileKey.SK) as UserProfileItem | undefined;
