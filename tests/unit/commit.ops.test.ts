@@ -42,6 +42,7 @@ describe("commit.ops", () => {
     expect(callArgs.input.Item.SK).toBe("COMMIT#deliv-10#a81f23c9b42e1f6c3d8290456ae182736f45b2c1");
     expect(callArgs.input.Item.short_sha).toBe("a81f23c");
     expect(callArgs.input.Item.author_name).toBe("Pratik");
+    expect(JSON.stringify(callArgs.input.Item)).not.toContain("pratik@example.com");
   });
 
   it("cuts what would not fit in one item, and keeps the real file count", async () => {

@@ -34,7 +34,8 @@ function storedFiles(paths: string[]): string[] {
 }
 
 /**
- * Persists an enriched commit record to DynamoDB.
+ * Persists an enriched commit record to DynamoDB. The author's email address is
+ * left out on purpose: nothing uses it, and it is personal data.
  */
 export async function saveCommit(
   githubRepoId: string,
@@ -50,7 +51,6 @@ export async function saveCommit(
     short_sha: shortSha(commit.id),
     message: clip(commit.message, MAX_STORED_MESSAGE_CHARS),
     author_name: commit.author.name,
-    author_email: commit.author.email,
     branch,
     additions: commit.additions,
     deletions: commit.deletions,

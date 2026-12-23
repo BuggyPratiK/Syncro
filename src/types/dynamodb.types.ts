@@ -41,7 +41,6 @@ export interface CommitItem {
   short_sha: string; // first 7 chars
   message: string;
   author_name: string;
-  author_email: string;
   branch: string;
   additions: number;
   deletions: number;

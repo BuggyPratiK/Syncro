@@ -339,6 +339,13 @@ describe("delivery children", () => {
     await expect(getDeliveryChildren(w.ctx, deliveryId)).rejects.toBeInstanceOf(DeliveryChildrenIncompleteError);
   });
 
+  it("never store an email address from the push", async () => {
+    const w = await world();
+    const { deliveryId } = await deliver(pushBody(w));
+    expect(await shas(w.ctx, deliveryId)).toEqual(["b"]);
+    expect(JSON.stringify(await scanAll())).not.toContain("p@example.com");
+  });
+
   it("expire together with their delivery", async () => {
     const w = await world();
     const { deliveryId } = await deliver(pushBody(w));
