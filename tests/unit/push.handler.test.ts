@@ -133,7 +133,7 @@ describe("handlePushEvent", () => {
     });
   });
 
-  it("executes the full pipeline: enrich, persist, notify, mark processed with the workspace stamp", async () => {
+  it("executes the full pipeline: enrich, notify, mark processed with the workspace stamp, then save commits", async () => {
     jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
     const mockSummary: PushEventSummary = {
       repoId: "12345",
@@ -162,10 +162,15 @@ describe("handlePushEvent", () => {
     await handlePushEvent(basePayload, "deliv-4", 100);
 
     expect(enrichmentService.enrichPushEvent).toHaveBeenCalledWith(basePayload, 100, "deliv-4", undefined);
-    expect(commitOps.saveCommit).toHaveBeenCalledTimes(1);
-    expect(commitOps.saveCommit).toHaveBeenCalledWith("12345", "deliv-4", "main", mockSummary.commits[0], WS);
+    expect(commitOps.saveCommits).toHaveBeenCalledTimes(1);
+    expect(commitOps.saveCommits).toHaveBeenCalledWith("12345", "deliv-4", "main", mockSummary.commits, WS, undefined);
     expect(notificationEngine.dispatchPushNotification).toHaveBeenCalledWith(mockSummary, target, undefined);
     expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-4", stamp);
+
+    const order = [notificationEngine.dispatchPushNotification, deliveryOps.markDeliveryProcessed, commitOps.saveCommits].map(
+      (fn) => (fn as jest.Mock).mock.invocationCallOrder[0],
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it("marks delivery failed (stamped) and rethrows on failure", async () => {
