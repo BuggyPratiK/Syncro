@@ -10,21 +10,12 @@
 
 import { NotificationPayload } from "../../types/notification.types";
 import { formatDiff, truncateMessage } from "../../utils/format";
+import { branchLabel, fitEmbed, joinLinks, pathLabel, type DiscordEmbed } from "./discord-embed";
 
 const MAX_COMMITS_SHOWN = 5;
 const MAX_FILES_SHOWN = 6;
 const DISCORD_COLOR_GREEN = 0x2ea043; // GitHub green - "branch updated"
 const DISCORD_COLOR_RED = 0xf85149;   // GitHub red - "force push"
-
-interface DiscordEmbed {
-  title: string;
-  description: string;
-  color: number;
-  fields: Array<{ name: string; value: string; inline?: boolean }>;
-  footer: { text: string };
-  timestamp: string;
-  url: string;
-}
 
 export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
   const isForcePush = false; // Extend NotificationPayload if needed
@@ -46,7 +37,7 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
   const remainingFiles = payload.changedFiles.length - shownFiles.length;
 
   const filesValue =
-    shownFiles.map((f) => `\`${f}\``).join("\n") +
+    shownFiles.map((f) => `\`${pathLabel(f)}\``).join("\n") +
     (remainingFiles > 0 ? `\n*...and ${remainingFiles} more*` : "") ||
     "*No files changed*";
 
@@ -59,8 +50,8 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
   // Pull command
   const pullCommand = `\`\`\`bash\ngit pull origin ${payload.branch}\n\`\`\``;
 
-  return {
-    title: `${payload.branch.toUpperCase()} updated - ${payload.repoFullName}`,
+  return fitEmbed({
+    title: `${branchLabel(payload.branch).toUpperCase()} updated - ${payload.repoFullName}`,
     description:
       `**${payload.commits.length} commit${payload.commits.length !== 1 ? "s" : ""}** pushed by **${payload.pusherName}** ` +
       `• ${formatDiff(payload.totalAdditions, payload.totalDeletions)} • ${payload.totalFilesChanged} file${payload.totalFilesChanged !== 1 ? "s" : ""} changed${statsNote}`,
@@ -83,12 +74,15 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
       },
       {
         name: "Links",
-        value: `[View Changes](${payload.compareUrl}) • [Repository](${payload.repoUrl})`,
+        value: joinLinks([
+          `[View Changes](${payload.compareUrl})`,
+          `[Repository](${payload.repoUrl})`,
+        ]),
         inline: false,
       },
     ],
     footer: { text: "Syncro • GitHub Notification Bot" },
     timestamp: payload.timestamp,
     url: payload.compareUrl,
-  };
+  });
 }

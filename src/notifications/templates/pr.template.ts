@@ -9,27 +9,24 @@
 
 import { NotificationPayload } from "../../types/notification.types";
 import { formatDiff, truncateMessage } from "../../utils/format";
+import {
+  branchLabel,
+  fitEmbed,
+  joinLinks,
+  type DiscordEmbed,
+  type DiscordEmbedField,
+} from "./discord-embed";
 
 const DISCORD_COLOR_GREEN = 0x2ea043;
 const DISCORD_COLOR_PURPLE = 0x8250df;
 const DISCORD_COLOR_RED = 0xf85149;
 const DISCORD_COLOR_GRAY = 0x6e7681;
 
-export interface DiscordEmbed {
-  title: string;
-  description: string;
-  color: number;
-  fields: Array<{ name: string; value: string; inline?: boolean }>;
-  footer: { text: string };
-  timestamp: string;
-  url: string;
-}
-
 export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   const pr = payload.pullRequest;
 
   if (!pr) {
-    return {
+    return fitEmbed({
       title: `Pull Request - ${payload.repoFullName}`,
       description: `Pull request activity in **${payload.repoFullName}**`,
       color: DISCORD_COLOR_GREEN,
@@ -37,7 +34,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
       footer: { text: "Syncro • GitHub Notification Bot" },
       timestamp: payload.timestamp,
       url: payload.repoUrl,
-    };
+    });
   }
 
   const isMerged = pr.merged === true;
@@ -48,7 +45,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
 
   if (isMerged) {
     color = DISCORD_COLOR_PURPLE;
-    actionTitle = `merged into ${pr.baseBranch}`;
+    actionTitle = `merged into ${branchLabel(pr.baseBranch)}`;
   } else if (pr.action === "closed") {
     color = DISCORD_COLOR_RED;
     actionTitle = "closed without merging";
@@ -60,7 +57,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
     actionTitle = "opened as draft";
   }
 
-  const fields: Array<{ name: string; value: string; inline?: boolean }> = [
+  const fields: DiscordEmbedField[] = [
     {
       name: "Branches",
       value: `\`${pr.headBranch}\` ➔ \`${pr.baseBranch}\``,
@@ -84,7 +81,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   // Contributor action guidance
   if (isMerged) {
     fields.push({
-      name: `Sync your local branch with ${pr.baseBranch}`,
+      name: `Sync your local branch with ${branchLabel(pr.baseBranch)}`,
       value: `\`\`\`bash\ngit pull origin ${pr.baseBranch}\n\`\`\``,
       inline: false,
     });
@@ -98,11 +95,11 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
 
   fields.push({
     name: "Links",
-    value: `[View Pull Request](${pr.url}) • [Repository](${payload.repoUrl})`,
+    value: joinLinks([`[View Pull Request](${pr.url})`, `[Repository](${payload.repoUrl})`]),
     inline: false,
   });
 
-  return {
+  return fitEmbed({
     title: `PR #${pr.number} ${actionTitle} - ${payload.repoFullName}`,
     description: `**${pr.title}**\nOpened by **${pr.authorName}**`,
     color,
@@ -110,5 +107,5 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
     footer: { text: "Syncro • GitHub Notification Bot" },
     timestamp: payload.timestamp,
     url: pr.url,
-  };
+  });
 }

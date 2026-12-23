@@ -1,8 +1,21 @@
-﻿import { shortSha, truncateMessage, branchFromRef, formatDiff } from "../../src/utils/format";
+﻿import { clip, shortSha, truncateMessage, branchFromRef, formatDiff } from "../../src/utils/format";
 
 describe("shortSha", () => {
   it("returns first 7 characters", () => {
     expect(shortSha("a81f23c9b42e1f6c3d82")).toBe("a81f23c");
+  });
+});
+
+describe("clip", () => {
+  it("keeps text that fits and marks text that was cut", () => {
+    expect(clip("abcdef", 6)).toBe("abcdef");
+    expect(clip("abcdefg", 6)).toBe("abc...");
+  });
+  it("never leaves half an emoji behind", () => {
+    expect(clip("ab\u{1F680}cdef", 6)).toBe("ab...");
+  });
+  it("respects very small limits", () => {
+    expect(clip("abcdef", 2)).toBe("..");
   });
 });
 
