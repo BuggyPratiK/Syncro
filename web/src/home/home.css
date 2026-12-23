@@ -459,6 +459,92 @@ body {
     animation: route-on 460ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
+/* Each icon does what its thing does, once, when the words beside it are pointed at. The envelope stays open meanwhile. */
+.home :is(.ftr .nav-a, .notes b, .steps h3, .dial-hint, .link) > svg {
+  overflow: visible;
+}
+.home .icon-flap {
+  transform-origin: 128px 56px;
+  transition: transform 260ms var(--out);
+}
+.home :is(.dial-hint, .link) > svg {
+  transition: transform 240ms var(--out);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-tail {
+    transform-origin: 104px 208px;
+    animation: tail 760ms ease-in-out;
+  }
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-arm {
+    stroke-dasharray: 1;
+    animation: arm 420ms var(--out) backwards;
+  }
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-arm:last-child {
+    animation-delay: 90ms;
+  }
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-flap {
+    transform: scaleY(-0.62);
+  }
+  .home .steps li:hover h3 .icon-tail {
+    transform-origin: 104px 208px;
+    animation: tail 760ms ease-in-out;
+  }
+  .home .steps li:hover h3 .icon-eyes {
+    transform-origin: 128px 140px;
+    animation: blink 620ms linear;
+  }
+  .home .steps li:hover h3 .icon-split {
+    animation: split 520ms var(--out);
+  }
+  .home .notes p:hover .icon-shackle {
+    animation: shackle 460ms var(--out);
+  }
+  .home .link:hover > svg {
+    transform: translateX(3px);
+  }
+  .home .dial[data-live]:hover .dial-hint > svg {
+    transform: scaleX(1.25);
+  }
+}
+@keyframes tail {
+  20% {
+    transform: rotate(16deg);
+  }
+  45% {
+    transform: rotate(-9deg);
+  }
+  70% {
+    transform: rotate(11deg);
+  }
+}
+@keyframes arm {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes blink {
+  0%,
+  26%,
+  52%,
+  78% {
+    transform: none;
+  }
+  13%,
+  65% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes split {
+  40% {
+    transform: translateX(26px);
+  }
+}
+/* It lifts and falls shut. */
+@keyframes shackle {
+  45% {
+    transform: translateY(-26px);
+  }
+}
 /* The logo sends a push through itself: the route draws, then the node lands. */
 .home .mark-route {
   stroke-dasharray: 1;
