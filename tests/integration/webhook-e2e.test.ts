@@ -261,10 +261,7 @@ describe("Webhook Pipeline E2E Integration Tests", () => {
         url,
         payload: JSON.parse(options.body),
       });
-      return {
-        ok: true,
-        status: 204,
-      } as any;
+      return Response.json({ id: "1300000000000000001" });
     });
   });
 
@@ -312,10 +309,11 @@ describe("Webhook Pipeline E2E Integration Tests", () => {
       );
       expect(notifRecords.length).toBe(1);
       expect(notifRecords[0].status).toBe("sent");
+      expect(notifRecords[0].message_id).toBe("1300000000000000001");
 
       // 5. Discord Webhook: Received rich embed with pull command at configured repo URL
       expect(discordCalls.length).toBe(1);
-      expect(discordCalls[0].url).toBe("https://discord.com/api/webhooks/987654321098765432/e2e-channel-token");
+      expect(discordCalls[0].url).toBe("https://discord.com/api/webhooks/987654321098765432/e2e-channel-token?wait=true");
       const discordEmbed = discordCalls[0].payload.embeds[0];
       expect(discordEmbed.title).toContain("MAIN updated - BuggyPratiK/project-x");
       expect(discordEmbed.fields.some((f: any) => f.value.includes("git pull origin main"))).toBe(true);
@@ -379,7 +377,7 @@ describe("Webhook Pipeline E2E Integration Tests", () => {
 
       // Discord received formatted PR embed
       expect(discordCalls.length).toBe(1);
-      expect(discordCalls[0].url).toBe("https://discord.com/api/webhooks/987654321098765432/e2e-channel-token");
+      expect(discordCalls[0].url).toBe("https://discord.com/api/webhooks/987654321098765432/e2e-channel-token?wait=true");
       const embed = discordCalls[0].payload.embeds[0];
       expect(embed.title).toContain("PR #42 opened - acme/syncro");
       expect(embed.description).toContain("feat: add user authentication");
@@ -405,7 +403,7 @@ describe("Webhook Pipeline E2E Integration Tests", () => {
 
       expect(response.statusCode).toBe(200);
       expect(discordCalls.length).toBe(1);
-      expect(discordCalls[0].url).toBe("https://discord.com/api/webhooks/987654321098765432/e2e-channel-token");
+      expect(discordCalls[0].url).toBe("https://discord.com/api/webhooks/987654321098765432/e2e-channel-token?wait=true");
       const embed = discordCalls[0].payload.embeds[0];
       expect(embed.title).toContain("PR #42 merged into main - acme/syncro");
       expect(embed.color).toBe(0x8250df);

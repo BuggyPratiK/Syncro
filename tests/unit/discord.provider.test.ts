@@ -59,6 +59,33 @@ describe("DiscordProvider", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("asks Discord to confirm the message and returns its ID", async () => {
+    const id = "1300000000000000001";
+    global.fetch = jest.fn().mockResolvedValueOnce(Response.json({ id, content: "" }));
+
+    const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
+
+    expect(global.fetch).toHaveBeenCalledWith(`${TARGET_URL}?wait=true`, expect.anything());
+    expect(result).toMatchObject({ success: true, messageId: id });
+  });
+
+  it.each([
+    ["is not JSON", () => new Response("<html>")],
+    ["has no usable ID", () => Response.json({ id: "not-an-id" })],
+    [
+      "breaks off",
+      () => new Response(new ReadableStream({ start: (c) => c.error(new Error("connection lost")) })),
+    ],
+  ])("does not send again when the reply to a saved message %s", async (_case, reply) => {
+    global.fetch = jest.fn().mockImplementation(async () => reply());
+
+    const result = await new DiscordProvider({ initialDelayMs: 1 }).send(mockPayload, TARGET_URL);
+
+    expect(result.success).toBe(true);
+    expect(result.messageId).toBeUndefined();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("handles rate limiting (429) by waiting and retrying once", async () => {
     const setTimeoutSpy = jest
       .spyOn(global, "setTimeout")
@@ -306,7 +333,7 @@ describe("DiscordProvider", () => {
     const result = await provider.send(mockPayload, customRepoWebhook);
 
     expect(result.success).toBe(true);
-    expect(capturedUrl).toBe(customRepoWebhook);
+    expect(capturedUrl).toBe(`${customRepoWebhook}?wait=true`);
     expect(capturedOptions.redirect).toBe("error");
     // GitHub text can contain "@everyone" or a user mention; none may ping.
     expect(JSON.parse(capturedOptions.body).allowed_mentions).toEqual({ parse: [] });

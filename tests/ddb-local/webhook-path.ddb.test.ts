@@ -32,6 +32,8 @@ useTestTable();
 const SECRET = "ddb-webhook-secret";
 const context = { awsRequestId: "ddb-req", getRemainingTimeInMillis: () => 15_000 } as unknown as Context;
 const sends: string[] = [];
+// Discord's ID of the saved message.
+const MESSAGE_ID = "1300000000000000001";
 let readerMode: "ok" | "secret_unavailable" = "ok";
 
 /** A workspace with a claimed installation, a destination and one registered repo. */
@@ -138,7 +140,7 @@ beforeAll(async () => {
   });
   global.fetch = jest.fn(async (url: unknown) => {
     sends.push(String(url));
-    return new Response(null, { status: 204 });
+    return Response.json({ id: MESSAGE_ID });
   }) as unknown as typeof fetch;
 });
 
@@ -153,7 +155,7 @@ describe("workspace delivery path", () => {
     const { status, deliveryId } = await deliver(pushBody(w));
 
     expect(status).toBe(200);
-    expect(sends).toEqual([VALID_WEBHOOK.replace(/\?.*$/, "")]);
+    expect(sends).toEqual([VALID_WEBHOOK.replace(/\?.*$/, "") + "?wait=true"]);
 
     const d = await delivery(deliveryId);
     expect(d).toMatchObject({

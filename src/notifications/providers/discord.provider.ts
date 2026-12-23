@@ -28,6 +28,20 @@ import { buildPrEmbed } from "../templates/pr.template";
 
 const DISCORD_RATE_LIMIT_STATUS = 429;
 
+/**
+ * ID of the message Discord saved, or undefined if the reply has none. A 2xx
+ * status already means the message is saved, so an unreadable reply must not
+ * fail the send: a retry would post the same message twice.
+ */
+async function savedMessageId(response: Response): Promise<string | undefined> {
+  try {
+    const { id } = (await response.json()) as { id?: unknown };
+    return typeof id === "string" && /^\d{15,22}$/.test(id) ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface DiscordRetryConfig {
   maxRetries?: number;
   maxRetryDelayMs?: number;
@@ -81,7 +95,8 @@ export class DiscordProvider implements NotificationProvider {
       };
     }
 
-    const validWebhookUrl = validation.cleanedUrl;
+    // Without `wait`, Discord also answers with success when it fails to save the message.
+    const validWebhookUrl = `${validation.cleanedUrl}?wait=true`;
 
     const embed =
       payload.type === "pull_request"
@@ -119,15 +134,18 @@ export class DiscordProvider implements NotificationProvider {
           signal: AbortSignal.timeout(timeoutMs),
         });
 
-        if (response.ok || response.status === 204) {
+        if (response.ok) {
+          const messageId = await savedMessageId(response);
           logger.info("Discord notification sent", {
             channel: this.channel,
             repo: payload.repoFullName,
             attempt,
+            messageId,
           });
           return {
             success: true,
             channel: this.channel,
+            messageId,
             retried: attempt > 0,
             retryCount: attempt,
             statusCode: response.status,
