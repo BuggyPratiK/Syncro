@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DiscordLogoIcon, GithubLogoIcon, SplitIcon } from "../components/icons";
 import { Tick } from "./parts";
 
 const REPOS = ["web", "api", "docs"] as const;
@@ -21,7 +22,10 @@ export function Setup() {
     <ol className="steps">
       <li>
         <div className="step-copy">
-          <h3>Connect GitHub</h3>
+          <h3>
+            <GithubLogoIcon />
+            Connect GitHub
+          </h3>
           <p>Install the Syncro app on the repositories you choose. It can’t see the others.</p>
         </div>
         <fieldset className="ui ui-pick">
@@ -46,7 +50,10 @@ export function Setup() {
       </li>
       <li>
         <div className="step-copy">
-          <h3>Add a Discord channel</h3>
+          <h3>
+            <DiscordLogoIcon />
+            Add a Discord channel
+          </h3>
           <p>Paste the channel’s webhook URL. It is stored encrypted and never shown again.</p>
         </div>
         <div className="ui ui-hook" role="group" aria-label="Example: a saved Discord channel">
@@ -64,7 +71,10 @@ export function Setup() {
       </li>
       <li>
         <div className="step-copy">
-          <h3>Pick what goes where</h3>
+          <h3>
+            <SplitIcon />
+            Pick what goes where
+          </h3>
           <p>Point each repository at a channel. Watch every branch, or just one.</p>
         </div>
         <div className="ui ui-map" role="group" aria-label="Example: repositories matched to channels">

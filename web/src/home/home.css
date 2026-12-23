@@ -722,12 +722,12 @@ body {
 .home .arc[data-ink] {
   color: #090806;
 }
-.home .arc svg {
+.home .arc > svg {
   display: block;
   width: 100%;
   overflow: visible;
 }
-.home .arc path {
+.home .arc > svg path {
   fill: none;
   stroke: currentColor;
 }
@@ -761,6 +761,23 @@ body {
 }
 .home .dial-hint {
   transition: opacity 300ms linear;
+}
+/* Icons beside words sit on the middle of the lower-case letters. */
+.home :is(.dial-hint, .link, .notes b, .ftr .nav-a, .steps h3) > svg {
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+.home :is(.dial-hint, .notes b, .ftr .nav-a:not([aria-label])) > svg {
+  margin-right: 7px;
+}
+.home .link > svg {
+  margin-left: 5px;
+}
+.home .steps h3 > svg {
+  width: 0.78em;
+  height: 0.78em;
+  margin-right: 0.26em;
+  vertical-align: -0.08em;
 }
 .home .dial[data-used] .dial-hint {
   opacity: 0;
@@ -1580,6 +1597,9 @@ body {
   background: transparent;
   color: var(--tone);
   box-shadow: inset 0 0 0 1px currentColor;
+}
+.home .btn > svg {
+  flex: none;
 }
 .home button.btn {
   border: 0;
