@@ -100,6 +100,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
   const leads = Array.from(root.querySelectorAll<HTMLElement>(".hero .btn, .morning .btn"));
   const stops = [".morning", ".once", ".promise", ".close"].map(q);
   const scene = new Scene(cv, [() => lake("mark"), () => lake("word")], {
+    needs: ["uMark"],
     onFirstFrame: () => {
       root.removeAttribute("data-still");
       root.setAttribute("data-ready", "");
@@ -162,8 +163,9 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     capEnd: [] as number[],
   };
   if (scene.ok) {
-    const plan = markField();
-    scene.addMap("uMark", plan.size, plan.size, plan.data, 4);
+    void markField().then(({ size, data }) => {
+      if (!gone) scene.addMap("uMark", size, size, data, 4);
+    });
   }
   let gone = false;
   let intro = () => undefined as void;
@@ -248,7 +250,9 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     // Reduced motion keeps the camera still, but the hours still pass: that is colour, not movement.
     const inNight = st.raw >= NIGHT[0] && st.raw <= NIGHT[1];
     const time = spline(inNight ? st.raw : tau, TIME)[0];
-    const sky = skyAt(time);
+    const real = skyAt(time);
+    // The plain sky that stands in has no glow around the sun, so nothing may be chosen for one.
+    const sky = scene.ok ? real : { ...real, warm: [0, 0, 0] as Vec3 };
 
     const told = spline(tau, LIGHT)[0];
     // The opening belongs to the hero: whoever jumps ahead of it does not take it along.

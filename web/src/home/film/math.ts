@@ -107,6 +107,19 @@ export function followScroll(onFrame: (y: number, moving: boolean) => void): {
   };
 }
 
+/**
+ * For long sums: awaited now and then, it hands the page back to the browser
+ * whenever a slice of the work has taken a few milliseconds, so taps get through.
+ */
+export function pacer(slice = 5): () => Promise<void> {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < slice) return;
+    await new Promise((r) => setTimeout(r));
+    since = performance.now();
+  };
+}
+
 /** Document offset of an element, ignoring transforms. */
 export function docTop(el: HTMLElement): number {
   let y = 0;

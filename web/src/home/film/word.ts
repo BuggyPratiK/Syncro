@@ -3,6 +3,7 @@
  * the edge of a letter. The scene turns it into standing letters with it, so
  * the word is set in the page's own typeface and stays sharp at any size.
  */
+import { pacer } from "./math";
 import type { Vec3 } from "./scene";
 
 /** Width of the word in world units. */
@@ -45,17 +46,6 @@ function line(grid: Float64Array, from: number, step: number, n: number, f: Floa
     const r = v[k];
     grid[from + i * step] = f[r] + (i - r) * (i - r);
   }
-}
-
-/** Hands the page back to the browser whenever a slice of work has taken this long, so nothing on screen waits for the word. */
-const SLICE = 5;
-function pacer() {
-  let since = performance.now();
-  return async () => {
-    if (performance.now() - since < SLICE) return;
-    await new Promise((r) => setTimeout(r));
-    since = performance.now();
-  };
 }
 
 async function distances(grid: Float64Array, w: number, h: number, breathe: () => Promise<void>) {
@@ -127,12 +117,18 @@ export async function buildWord(text: string, family: string, weight: number): P
   // Two light passes of smoothing take the pixel steps out of the outline, which the sides of the letters would show as ridges.
   const soft = new Float32Array(data.length);
   for (let pass = 0; pass < 2; pass++) {
-    for (let i = 0; i < data.length; i++) soft[i] = (data[Math.max(0, i - 1)] + 2 * data[i] + data[Math.min(data.length - 1, i + 1)]) / 4;
-    await breathe();
-    for (let i = 0; i < data.length; i++) {
-      data[i] = (soft[i - w < 0 ? i : i - w] + 2 * soft[i] + soft[i + w >= data.length ? i : i + w]) / 4;
+    for (let y = 0; y < h; y++) {
+      for (let i = y * w; i < (y + 1) * w; i++) {
+        soft[i] = (data[Math.max(0, i - 1)] + 2 * data[i] + data[Math.min(data.length - 1, i + 1)]) / 4;
+      }
+      if (y % 32 === 0) await breathe();
     }
-    await breathe();
+    for (let y = 0; y < h; y++) {
+      for (let i = y * w; i < (y + 1) * w; i++) {
+        data[i] = (soft[i - w < 0 ? i : i - w] + 2 * soft[i] + soft[i + w >= data.length ? i : i + w]) / 4;
+      }
+      if (y % 32 === 0) await breathe();
+    }
   }
   let sum = 0;
   let n = 0;

@@ -50,7 +50,7 @@ function Mini({ push }: { push: Push }) {
  */
 export function Slip({ push }: { push: Push }) {
   return (
-    <div className="slip" aria-hidden="true">
+    <div className="slip" aria-hidden="true" data-later="">
       {/* Rough edges for the ink. */}
       <svg width="0" height="0" className="slip-ink">
         <filter id="ink" x="-10%" y="-20%" width="120%" height="140%">

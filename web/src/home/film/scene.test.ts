@@ -19,12 +19,12 @@ function fakeGl({ builds = true, floats = true } = {}) {
   return { gl, calls };
 }
 
-function open(gl: unknown) {
+function open(gl: unknown, needs: string[] = []) {
   const canvas = document.createElement("canvas");
   canvas.getContext = (() => gl) as never;
   // Elements have no size in this test environment.
   Object.defineProperties(canvas, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
-  const said = { onFirstFrame: vi.fn(), onGone: vi.fn() };
+  const said = { needs, onFirstFrame: vi.fn(), onGone: vi.fn() };
   const scene = new Scene(canvas, [() => "mark", () => "word"], said);
   scene.set(CAMERA, {});
   return { canvas, scene, ...said };
@@ -48,6 +48,15 @@ describe("scene", () => {
     expect(scene.ok).toBe(true);
     expect(onFirstFrame).toHaveBeenCalledTimes(1);
     expect(onGone).not.toHaveBeenCalled();
+  });
+
+  it("waits for the shapes it cannot do without", () => {
+    const { scene, onFirstFrame } = open(fakeGl().gl, ["uMark"]);
+    vi.advanceTimersByTime(100);
+    expect(onFirstFrame).not.toHaveBeenCalled();
+    scene.addMap("uMark", 2, 2, new Float32Array(4));
+    vi.advanceTimersByTime(100);
+    expect(onFirstFrame).toHaveBeenCalledTimes(1);
   });
 
   it.each([

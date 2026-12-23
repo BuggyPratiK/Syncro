@@ -65,6 +65,18 @@ describe("the visitor's push", () => {
 });
 
 describe("the film", () => {
+  it("starts only once the whole page is laid out, because it measures all of it", async () => {
+    let waiting = -1;
+    startFilm.mockImplementation((root: HTMLElement) => {
+      waiting = root.querySelectorAll("[data-later]").length;
+      return film;
+    });
+    const { container } = render(<HomePage />);
+    expect(container.querySelectorAll("[data-later]").length).toBeGreaterThan(0);
+    await waitFor(() => expect(startFilm).toHaveBeenCalled());
+    expect(waiting).toBe(0);
+  });
+
   it("is stopped with the page", async () => {
     const { unmount } = await open();
     unmount();

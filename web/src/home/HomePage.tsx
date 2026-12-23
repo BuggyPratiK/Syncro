@@ -14,6 +14,7 @@ import { PATHS } from "../paths";
 import { Composer } from "./Composer";
 import { Dial } from "./Dial";
 import type { Film } from "./film/film";
+import { layOutRest } from "./lay-out";
 import { Log } from "./Log";
 import { Morning } from "./Morning";
 import { Brand, Btn } from "./parts";
@@ -46,8 +47,10 @@ function useFilm() {
 
   useEffect(() => {
     let gone = false;
-    import("./film/film").then(
-      ({ startFilm }) => {
+    const page = root.current;
+    if (!page) return;
+    Promise.all([import("./film/film"), layOutRest(page)]).then(
+      ([{ startFilm }]) => {
         if (!gone && root.current) film.current = startFilm(root.current, field.current !== null);
       },
       // The file could not be loaded, for example because the connection dropped.
@@ -142,16 +145,16 @@ export function HomePage() {
           </div>
         </section>
 
-        <section className="morning" aria-labelledby="morning-h">
+        <section className="morning" data-later="" aria-labelledby="morning-h">
           <Morning push={push} />
         </section>
 
-        <section id="once" className="once" aria-labelledby="once-h">
+        <section id="once" className="once" data-later="" aria-labelledby="once-h">
           <h2 id="once-h">You set it up once.</h2>
           <Setup />
         </section>
 
-        <section id="promise" className="promise" aria-labelledby="promise-h">
+        <section id="promise" className="promise" data-later="" aria-labelledby="promise-h">
           <div className="why">
             <h2 id="promise-h">Why not Discord’s own GitHub webhook?</h2>
             <p>

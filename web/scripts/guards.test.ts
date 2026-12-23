@@ -171,6 +171,13 @@ describe("search and sharing", () => {
     expect(() => addressTags(host)).toThrow("not a host name");
   });
 
+  it("has every font the landing page names", () => {
+    const css = readFileSync(join(web, "src", "home", "home.css"), "utf8");
+    const named = [...`${page}${css}`.matchAll(/\/fonts\/([\w-]+\.woff2)/g)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(3);
+    for (const file of named) expect(readFileSync(join(web, "public", "fonts", file)).length).toBeGreaterThan(0);
+  });
+
   it("has the picture and icons the pages name", () => {
     const share = readFileSync(join(web, "public", "share.jpg"));
     // Width and height as the JPEG file itself records them.

@@ -3,7 +3,7 @@
  * divided by 100 and centred. x runs right, z runs towards the viewer, y is up.
  */
 import type { Vec3 } from "./scene";
-import { clamp } from "./math";
+import { clamp, pacer } from "./math";
 
 /** The logo's line, from the outlined node (a push arrives) to the filled one (it is posted). */
 const ROUTE = [
@@ -54,7 +54,7 @@ const FIELD = 512;
  * filled node. Read from a picture, the shape costs one look-up per step. Spelled
  * out in the shader it took browsers seconds to build.
  */
-export function markField(): { size: number; data: Float32Array } {
+export async function markField(): Promise<{ size: number; data: Float32Array }> {
   const box = (x: number, y: number, cx: number, cy: number, hx: number, hy: number) => {
     const qx = Math.abs(x - cx) - hx;
     const qy = Math.abs(y - cy) - hy;
@@ -62,7 +62,9 @@ export function markField(): { size: number; data: Float32Array } {
     return inside < 0 ? inside : qx <= 0 ? qy : qy <= 0 ? qx : Math.sqrt(qx * qx + qy * qy);
   };
   const data = new Float32Array(FIELD * FIELD * 4);
+  const breathe = pacer();
   for (let j = 0, k = 0; j < FIELD; j++) {
+    if (j % 16 === 0) await breathe();
     const y = ((j + 0.5) / FIELD - 0.5) * 2 * REACH;
     for (let i = 0; i < FIELD; i++, k += 4) {
       const x = ((i + 0.5) / FIELD - 0.5) * 2 * REACH;

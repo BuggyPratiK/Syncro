@@ -177,7 +177,8 @@ export class Scene {
   constructor(
     private canvas: HTMLCanvasElement,
     private frags: (() => string)[],
-    private opts: { onFirstFrame: () => void; onGone: () => void },
+    /** needs: the pictures of distances (see addMap) without which there is nothing to draw yet. */
+    private opts: { needs: string[]; onFirstFrame: () => void; onGone: () => void },
   ) {
     this.ro = new ResizeObserver(() => this.resize());
     this.io = new IntersectionObserver(([e]) => {
@@ -397,6 +398,7 @@ export class Scene {
     this.raf = 0;
     const scene = this.scenes[this.which];
     if (!scene || !this.visible || document.hidden) return;
+    if (!this.opts.needs.every((name) => this.maps.some((m) => m.name === name))) return;
     this.pace(now);
     if (!this.ok) return;
     const { gl, canvas, cam } = this;
