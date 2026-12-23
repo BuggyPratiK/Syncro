@@ -237,6 +237,19 @@ vec2 ripple(vec2 p){
   g += vec2(.55, .835) * cos(dot(p, vec2(.55, .835)) * 4.7 - uTime * 1.05 + 4.1) * .045;
   return g + vec2(.93, .37) * cos(dot(p, vec2(.93, .37)) * 3.7 + uTime * .7 + 2.2) * .13;
 }
+// Where the crests catch the light, 0 to 1. deep: how much of the lake, front to back, one pixel covers here.
+// The crests come in sizes, each twice as fine as the last, and every place shows the two that are a few pixels
+// thick there. Finer ones crawl like static as soon as anything moves. All of them drift one way.
+float crests(vec2 p, float size){
+  float f = exp2(size);
+  return vnoise(vec2(p.x * 3.0 * sqrt(f) + uTime * .05, (p.y + uTime * .045) * f) + size * 17.3);
+}
+float glint(vec2 p, float deep){
+  float size = min(log2(.095 / deep), 2.3), whole = floor(size), k = smoothstep(0., 1., size - whole);
+  // Blending two patterns evens them out; the last factor gives the contrast back.
+  float n = mix(crests(p, whole), crests(p, whole + 1.), k) - .5;
+  return smoothstep(-.17, .23, n / sqrt(1. - 2. * k * (1. - k)));
+}
 void main(){
   vec3 rd = ray(), ro = uRo;
   float px = 1.2 / (uRes.y * uFoc);
@@ -274,7 +287,7 @@ void main(){
 #endif
     } else {
       rc = air(r);
-      float chop = .35 + .65 * smoothstep(.35, .75, vnoise(p.xz * vec2(1.6, 5.) + uTime * vec2(.1, .2)) * .6 + vnoise(p.xz * vec2(4., 13.) - uTime * .12) * .4);
+      float chop = .35 + .65 * glint(p.xz, tg * tg / (ro.y * uFoc * 900.));
       if (uMoonOn > 0.) rc += glade(r, uMoon, vec3(.62, .64, .62) * uMoonOn, .035, chop);
       if (uSunUp > 0.) rc += glade(r, uSun, uKeyC * uSunUp * .8, .04, mix(chop, 1., .3));
     }
