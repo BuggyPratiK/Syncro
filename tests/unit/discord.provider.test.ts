@@ -159,18 +159,24 @@ describe("DiscordProvider", () => {
   });
 
   it.each([
-    ["a deleted webhook", 404, '{"message": "Unknown Webhook", "code": 10015}', true],
-    ["an invalid token", 401, '{"message": "Invalid Webhook Token", "code": 50027}', true],
-    ["a 404 that is not from Discord", 404, "<html>Not Found</html>", undefined],
-    ["a rejected message", 400, '{"message": "Invalid Form Body", "code": 50035}', undefined],
-  ])("reports the target as gone only for %s", async (_label, status, body, targetGone) => {
+    ["a deleted webhook", 404, '{"message": "Unknown Webhook", "code": 10015}', { gone: true }],
+    ["an invalid token", 401, '{"message": "Invalid Webhook Token", "code": 50027}', { gone: true }],
+    ["a rejected message", 400, '{"message": "Invalid Form Body", "code": 50035}', {}],
+    ["a malformed message", 400, '{"message": "400: Bad Request", "code": 0}', {}],
+    ["another refusal with a reason", 403, '{"message": "Missing Access", "code": 50001}', {}],
+    // Without a reason from Discord, nothing is known about the webhook or the message.
+    ["a general 404", 404, '{"message": "404: Not Found", "code": 0}', { temporary: true }],
+    ["a general 401", 401, '{"message": "401: Unauthorized", "code": 0}', { temporary: true }],
+    ["a 404 that is not from Discord", 404, "<html>Not Found</html>", { temporary: true }],
+    ["a block by a proxy", 403, "error code: 1020", { temporary: true }],
+  ] as Array<[string, number, string, { gone?: true; temporary?: true }]>)("tells what %s means", async (_label, status, body, expected) => {
     global.fetch = jest.fn().mockResolvedValue(new Response(body, { status }));
 
     const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
 
     expect(result.success).toBe(false);
-    expect(result.targetGone).toBe(targetGone);
-    expect(result.temporary).toBeUndefined();
+    expect(result.targetGone).toBe(expected.gone);
+    expect(result.temporary).toBe(expected.temporary);
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 

@@ -42,18 +42,23 @@ async function savedMessageId(response: Response): Promise<string | undefined> {
   }
 }
 
+/** Discord's error codes for "Unknown webhook" and "Invalid webhook token provided". */
+const WEBHOOK_GONE_CODES: ReadonlySet<number> = new Set([10015, 50027]);
+
 /**
- * True when Discord says the webhook was deleted or its token is not valid.
- * Requires Discord's own error format: a bare 404 from something in between
- * says nothing about the webhook.
+ * The specific reason Discord gives for refusing a request, if it gives one.
+ * Code 0 is a general error, and a reply in another format comes from something
+ * in between, such as a proxy. Neither says anything about the webhook or the
+ * message: during an outage, every webhook may be answered like that.
+ *
+ * Codes: https://docs.discord.com/developers/topics/opcodes-and-status-codes#json
  */
-function isWebhookGone(status: number, body: string): boolean {
-  if (status !== 404 && status !== 401) return false;
+function refusalCode(body: string): number | undefined {
   try {
     const { code } = JSON.parse(body) as { code?: unknown };
-    return typeof code === "number";
+    return typeof code === "number" && code > 0 ? code : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -174,18 +179,24 @@ export class DiscordProvider implements NotificationProvider {
         const sanitizedErrorText = maskWebhookUrl(errorText);
         lastError = `Discord API error ${response.status}: ${sanitizedErrorText}`;
 
-        // 1. Permanent client errors (4xx other than 429) must NOT be retried
+        // 1. Client errors (4xx other than 429) must NOT be retried right away. They are
+        // permanent when Discord gives a reason, or calls the message itself malformed (400).
         if (response.status >= 400 && response.status < 500 && response.status !== DISCORD_RATE_LIMIT_STATUS) {
-          logger.warn("Discord permanent error — skipping retries", {
+          const code = refusalCode(errorText);
+          const permanent = code !== undefined || response.status === 400;
+          logger.warn("Discord refused the message — skipping retries", {
             channel: this.channel,
             status: response.status,
+            code,
+            permanent,
             repo: payload.repoFullName,
           });
           return {
             success: false,
             channel: this.channel,
             error: lastError,
-            ...(isWebhookGone(response.status, errorText) ? { targetGone: true } : {}),
+            ...(code !== undefined && WEBHOOK_GONE_CODES.has(code) ? { targetGone: true } : {}),
+            ...(permanent ? {} : { temporary: true }),
             retried: attempt > 0,
             retryCount: attempt,
             statusCode: response.status,
@@ -325,7 +336,7 @@ export class DiscordProvider implements NotificationProvider {
       success: false,
       channel: this.channel,
       error: lastError,
-      // Only rate limits, server errors, network errors and lack of time end up here.
+      // Rate limits, server errors, network errors and lack of time end up here.
       temporary: true,
       retried: true,
       retryCount: this.config.maxRetries,
