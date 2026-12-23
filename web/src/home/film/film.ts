@@ -142,6 +142,9 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     take: 1,
     clock: 0,
     pulse: -1,
+    // How fast the water runs, 0 to 1. It gathers way and runs out slowly, and never stops dead with the mouse.
+    flow: 0,
+    water: 0,
     snap: 1,
     // Pointer in the window, -1 to 1, and the lantern it carries over the stone: x, z, strength.
     tx: 0,
@@ -446,7 +449,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
         uPtr: st.ptr,
         uH: 1.05,
         uProg: prog,
-        uTime: st.clock / 1000 + tau * 6 + st.drift,
+        uTime: st.water / 1000 + tau * 6 + st.drift,
         uHeadXZ: [xz[0], xz[2]],
       },
       cut,
@@ -677,6 +680,10 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     st.aim[2] = over * lampOn;
     st.ptr = [ease(st.ptr[0], st.aim[0], dt, 90), ease(st.ptr[1], st.aim[1], dt, 90), ease(st.ptr[2], st.aim[2], dt, 160)];
 
+    const moved = Math.abs(st.mx - st.tx) + Math.abs(st.my - st.ty) > 0.003;
+    st.flow = ease(st.flow, open || moved ? 1 : 0, dt, open || moved ? 350 : 500);
+    st.water += dt * st.flow;
+
     // While the page travels the scroll paints every frame already.
     if (!document.hidden && !follow.running()) paint();
     const busy =
@@ -684,7 +691,8 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       st.pulse > -1 ||
       (st.moving ? st.snap > 0 : st.snap < 1) ||
       st.demo !== Number(st.demoOn) ||
-      Math.abs(st.mx - st.tx) + Math.abs(st.my - st.ty) > 0.003 ||
+      moved ||
+      st.flow > 0.02 ||
       Math.abs(st.ptr[2] - st.aim[2]) > 0.004 ||
       (st.aim[2] > 0 && Math.hypot(st.ptr[0] - st.aim[0], st.ptr[1] - st.aim[1]) > 0.004);
     if (busy) raf = requestAnimationFrame(tick);
