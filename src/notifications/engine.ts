@@ -63,6 +63,9 @@ function buildPayload(summary: PushEventSummary): NotificationPayload {
   };
 }
 
+/** The name GitHub itself shows for deleted accounts. */
+const DELETED_ACCOUNT_NAME = "ghost";
+
 /**
  * Builds the generic NotificationPayload from a GitHub PR payload.
  */
@@ -71,13 +74,14 @@ export function buildPrPayload(
 ): NotificationPayload {
   const pr = payload.pull_request;
   const isMerged = pr.merged === true;
+  const authorName = pr.user?.login ?? DELETED_ACCOUNT_NAME;
 
   return {
     type: "pull_request",
     repoFullName: payload.repository.full_name,
     repoUrl: payload.repository.html_url,
     branch: pr.base.ref,
-    pusherName: pr.user.login,
+    pusherName: authorName,
     commits: [],
     totalAdditions: pr.additions ?? 0,
     totalDeletions: pr.deletions ?? 0,
@@ -91,8 +95,8 @@ export function buildPrPayload(
       title: pr.title,
       body: pr.body,
       url: pr.html_url,
-      authorName: pr.user.login,
-      authorAvatarUrl: pr.user.avatar_url,
+      authorName,
+      authorAvatarUrl: pr.user?.avatar_url,
       baseBranch: pr.base.ref,
       headBranch: pr.head.ref,
       merged: isMerged,

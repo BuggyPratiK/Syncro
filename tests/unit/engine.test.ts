@@ -240,6 +240,19 @@ describe("notification engine", () => {
       sender: { login: "pratik", id: 1 },
     };
 
+    it("still notifies when the author has deleted their GitHub account", async () => {
+      mockSend.mockResolvedValueOnce({ success: true, channel: "discord" });
+      const payload = { ...mockPrPayload, pull_request: { ...mockPrPayload.pull_request, user: null } };
+
+      await dispatchPullRequestNotification(payload, target, "deliv-pr-ghost");
+
+      expect(mockSend.mock.lastCall?.[0]).toMatchObject({
+        pusherName: "ghost",
+        pullRequest: { number: 88, authorName: "ghost" },
+      });
+      expect(notifOps.markNotificationSent).toHaveBeenCalled();
+    });
+
     it("dispatches PR notification to the repository's destination", async () => {
       mockSend.mockResolvedValueOnce({ success: true, channel: "discord", messageId: "pr-msg-123" });
 

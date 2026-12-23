@@ -108,7 +108,8 @@ export interface GitHubPullRequest {
   merge_commit_sha: string | null;
   merged: boolean;
   draft?: boolean;
-  user: GitHubUser;
+  /** Null when the author has deleted their GitHub account. */
+  user: GitHubUser | null;
   head: GitHubPullRequestBranch;
   base: GitHubPullRequestBranch;
   additions: number;
