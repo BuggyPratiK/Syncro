@@ -32,10 +32,10 @@ export interface DeliveryItem {
   summary?: DeliverySummaryAttribute;
 }
 
-/** Commit record item — PK=REPO#<id>, SK=COMMIT#<sha> */
+/** Commit record item — PK=REPO#<id>, SK=COMMIT#<delivery_id>#<sha> */
 export interface CommitItem {
   PK: string; // REPO#<github_repo_id>
-  SK: string; // COMMIT#<sha>
+  SK: string; // COMMIT#<delivery_id>#<sha>
   delivery_id: string;
   sha: string;
   short_sha: string; // first 7 chars
@@ -49,6 +49,7 @@ export interface CommitItem {
   changed_files: string[];
   github_url: string;
   committed_at: string; // ISO 8601 UTC
+  ttl: number; // Unix epoch — auto-deleted with its delivery
   workspace_id?: string; // Owning workspace, set when the record is created
 }
 
@@ -67,5 +68,6 @@ export interface NotificationItem {
   failed_at?: string; // ISO 8601 UTC — when delivery failed
   error_message?: string;
   updated_at?: string; // ISO 8601 UTC — last update or retry
+  ttl: number; // Unix epoch — auto-deleted with its delivery
   workspace_id?: string; // Owning workspace, set when the record is created
 }

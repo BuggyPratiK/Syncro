@@ -175,6 +175,13 @@ export const RELAY = {
   enrichmentCap: 5,
 } as const;
 
+/**
+ * How long a delivery and everything stored about it is kept. Commits and
+ * notifications can only be reached through their delivery, and hold customer
+ * data, so they must not outlive it.
+ */
+export const HISTORY_RETENTION_DAYS = 30;
+
 // ─── Secrets ─────────────────────────────────────────────────────────────────
 
 export const SECRETS = {

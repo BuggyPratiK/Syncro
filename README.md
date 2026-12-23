@@ -91,8 +91,8 @@ flowchart TD
 | **Repository** | `REPO#<github_repo_id>` | `CONFIG` | `workspace_id`, `installation_id`, `discord_destination_id`, `watched_branch`, `is_active`, `GSI1PK=WS#<ws>#REPO` |
 | **Discord Destination** | `WS#<workspace_id>` | `DEST#<destination_id>` | `display_name`, `status`, `secret_ref {name, version}` *(SSM reference; the URL is never stored in DynamoDB)*, `webhook_id` |
 | **Delivery** | `DELIVERY#<delivery_id>` | `DELIVERY#<delivery_id>` | `status` (`processing` \| `processed` \| `failed` \| `ignored`), `lease_expires_at`, `ttl` (30 days); once processed: `workspace_id`, `summary`, `GSI1PK=WS#<ws>#DELIVERY` |
-| **Commit Record** | `REPO#<github_repo_id>` | `COMMIT#<sha>` | `delivery_id`, `workspace_id`, `short_sha`, `message`, `additions`, `deletions` |
-| **Notification Log** | `REPO#<github_repo_id>` | `NOTIF#<delivery_id>#<channel>[#<dest_id>]` | `workspace_id`, `status` (`sent` \| `failed`), `retry_count`, `error_message` (masked) |
+| **Commit Record** | `REPO#<github_repo_id>` | `COMMIT#<delivery_id>#<sha>` | `workspace_id`, `short_sha`, `message`, `additions`, `deletions`, `ttl` (30 days) |
+| **Notification Log** | `REPO#<github_repo_id>` | `NOTIF#<delivery_id>#<channel>[#<dest_id>]` | `workspace_id`, `status` (`sent` \| `failed`), `retry_count`, `error_message` (masked), `ttl` (30 days) |
 
 ---
 

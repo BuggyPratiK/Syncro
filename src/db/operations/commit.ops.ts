@@ -7,9 +7,9 @@ import { ddb } from "../client";
 import { tableName, keys } from "../table";
 import { CommitItem } from "../../types/dynamodb.types";
 import { EnrichedCommit } from "../../types/github.types";
-import { RELAY } from "../../contracts/constants";
+import { HISTORY_RETENTION_DAYS, RELAY } from "../../contracts/constants";
 import { attemptTimeoutMs, type Deadline } from "../../utils/deadline";
-import { clip, shortSha } from "../../utils/format";
+import { clip, shortSha, ttlInDays } from "../../utils/format";
 import { logger } from "../../utils/logger";
 
 // DynamoDB refuses items over 400 KB. A commit can touch thousands of files and
@@ -44,7 +44,7 @@ export async function saveCommit(
   workspaceId?: string,
 ): Promise<void> {
   const item: CommitItem = {
-    ...keys.commit(githubRepoId, commit.id),
+    ...keys.commit(githubRepoId, deliveryId, commit.id),
     delivery_id: deliveryId,
     sha: commit.id,
     short_sha: shortSha(commit.id),
@@ -58,6 +58,7 @@ export async function saveCommit(
     changed_files: storedFiles(commit.allChangedFiles),
     github_url: commit.url,
     committed_at: commit.timestamp,
+    ttl: ttlInDays(HISTORY_RETENTION_DAYS),
     ...(workspaceId ? { workspace_id: workspaceId } : {}),
   };
 

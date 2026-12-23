@@ -23,10 +23,10 @@ export const keys = {
     SK: `DELIVERY#${deliveryId}`,
   }),
 
-  /** Commit record item */
-  commit: (githubRepoId: string | number, sha: string) => ({
+  /** Commit record item, kept per delivery: the same commit can arrive in several */
+  commit: (githubRepoId: string | number, deliveryId: string, sha: string) => ({
     PK: `REPO#${githubRepoId}`,
-    SK: `COMMIT#${sha}`,
+    SK: `COMMIT#${deliveryId}#${sha}`,
   }),
 
   /** Notification log item with deterministic notification ID */

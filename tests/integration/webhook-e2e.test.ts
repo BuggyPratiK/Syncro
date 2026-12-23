@@ -296,7 +296,7 @@ describe("Webhook Pipeline E2E Integration Tests", () => {
 
       // 3. DynamoDB: Commits persisted with enrichment stats
       const commitRecord = dbStore.get(
-        storeKey("REPO#987654321", "COMMIT#a81f23c9b42e1f6c3d8290456ae182736f45b2c1"),
+        storeKey("REPO#987654321", "COMMIT#deliv-push-e2e-001#a81f23c9b42e1f6c3d8290456ae182736f45b2c1"),
       );
       expect(commitRecord).toBeDefined();
       expect(commitRecord.short_sha).toBe("a81f23c");

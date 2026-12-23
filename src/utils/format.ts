@@ -57,8 +57,8 @@ export function formatTimestamp(isoString: string): string {
 }
 
 /**
- * Generates a 30-day TTL Unix timestamp for DynamoDB item expiry.
+ * DynamoDB expiry time (Unix seconds) for an item that should live `days` days.
  */
-export function ttlInDays(days = 30): number {
+export function ttlInDays(days: number): number {
   return Math.floor(Date.now() / 1000) + days * 24 * 60 * 60;
 }

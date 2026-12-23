@@ -19,13 +19,13 @@ import {
   DeliveryChildrenIncompleteError,
   getDeliveryChildren,
   listDeliveries,
-  setCommitScanLimitsForTests,
+  setCommitReadLimitsForTests,
 } from "../../src/db/operations/history.ops";
 import { markDeliveryFailed, markDeliveryProcessed } from "../../src/db/operations/delivery.ops";
 import { DestinationSecretError } from "../../src/secrets/destination-secrets";
-import type { WorkspaceContext } from "../../src/contracts";
+import { HISTORY_RETENTION_DAYS, type WorkspaceContext } from "../../src/contracts";
 import { VALID_WEBHOOK, fakeWriter, ghId, newOwner, openSignups, verifiedInstallation, verifiedListing } from "./fixtures";
-import { tableName, useTestTable } from "./harness";
+import { scanAll, tableName, useTestTable } from "./harness";
 
 useTestTable();
 
@@ -303,37 +303,52 @@ describe("workspace delivery path", () => {
   });
 });
 
-describe("delivery children: bounded commit scan", () => {
-  afterEach(() => setCommitScanLimitsForTests(undefined));
+describe("delivery children", () => {
+  afterEach(() => setCommitReadLimitsForTests(undefined));
 
-  async function seedOtherCommits(repoId: string, ws: string, n: number) {
-    for (let i = 0; i < n; i++) {
-      await ddb.send(
-        new PutCommand({
-          TableName: tableName(),
-          Item: { PK: `REPO#${repoId}`, SK: `COMMIT#other${String(i).padStart(36, "0")}`, delivery_id: "other-delivery", workspace_id: ws, sha: `other${i}` },
-        }),
-      );
-    }
-  }
+  const commit = (sha: string) => {
+    const [template] = JSON.parse(pushBody({ repoId: "1", installationId: "1" })).commits;
+    return { ...template, id: sha.repeat(40) };
+  };
+  const shas = async (ctx: WorkspaceContext, deliveryId: string) =>
+    (await getDeliveryChildren(ctx, deliveryId))?.commits.map((c) => c.sha[0]);
 
-  it("returns the complete list when the scan finishes within its bound", async () => {
+  it("keeps a commit in every delivery that contained it", async () => {
     const w = await world();
-    const { deliveryId } = await deliver(pushBody(w));
-    await seedOtherCommits(w.repoId, w.ctx.workspaceId, 4); // 5 commits in the partition
-    setCommitScanLimitsForTests({ pageSize: 2, maxPages: 3 }); // room for 6
+    const first = await deliver(pushBody(w, { commits: [commit("a"), commit("b")] }));
+    const second = await deliver(pushBody(w, { commits: [commit("b"), commit("c")] }));
 
-    const children = await getDeliveryChildren(w.ctx, deliveryId);
-    expect(children?.commits.map((c) => c.sha)).toEqual(["b".repeat(40)]);
+    expect(await shas(w.ctx, first.deliveryId)).toEqual(["a", "b"]);
+    expect(await shas(w.ctx, second.deliveryId)).toEqual(["b", "c"]);
+  });
+
+  it("reads one delivery's commits however many others the repository has", async () => {
+    const w = await world();
+    const { deliveryId } = await deliver(pushBody(w, { commits: [commit("b")] }));
+    await deliver(pushBody(w, { commits: ["c", "d", "e", "f"].map(commit) }));
+    setCommitReadLimitsForTests({ pageSize: 2, maxPages: 1 });
+
+    expect(await shas(w.ctx, deliveryId)).toEqual(["b"]);
   });
 
   it("fails closed instead of returning a partial list when commits remain after the last allowed page", async () => {
     const w = await world();
-    const { deliveryId } = await deliver(pushBody(w));
-    await seedOtherCommits(w.repoId, w.ctx.workspaceId, 4); // 5 commits in the partition
-    setCommitScanLimitsForTests({ pageSize: 2, maxPages: 2 }); // room for only 4
+    const { deliveryId } = await deliver(pushBody(w, { commits: ["a", "b", "c"].map(commit) }));
+    setCommitReadLimitsForTests({ pageSize: 1, maxPages: 2 });
 
     await expect(getDeliveryChildren(w.ctx, deliveryId)).rejects.toBeInstanceOf(DeliveryChildrenIncompleteError);
+  });
+
+  it("expire together with their delivery", async () => {
+    const w = await world();
+    const { deliveryId } = await deliver(pushBody(w));
+
+    const expected = Math.floor(Date.now() / 1000) + HISTORY_RETENTION_DAYS * 24 * 60 * 60;
+    const children = (await scanAll()).filter((i) => i.delivery_id === deliveryId);
+    expect(children.map((i) => String(i.SK).split("#")[0]).sort()).toEqual(["COMMIT", "NOTIF"]);
+    for (const item of [await delivery(deliveryId), ...children]) {
+      expect(Math.abs(Number(item?.ttl) - expected)).toBeLessThan(60);
+    }
   });
 });
 

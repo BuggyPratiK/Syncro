@@ -8,6 +8,7 @@ import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { ddb } from "../client";
 import { oldItem } from "../dynamo-errors";
 import { tableName, keys } from "../table";
+import { HISTORY_RETENTION_DAYS } from "../../contracts/constants";
 import { DeliveryItem } from "../../types/dynamodb.types";
 import { ttlInDays } from "../../utils/format";
 import { sanitizeErrorForStorage } from "../../utils/redact";
@@ -75,7 +76,7 @@ export async function claimDelivery(
   const nowIso = now.toISOString();
   const nowEpochMs = now.getTime();
   const leaseExpiresAt = nowEpochMs + leaseDurationMs;
-  const ttl = ttlInDays(30);
+  const ttl = ttlInDays(HISTORY_RETENTION_DAYS);
   const claimId = randomUUID();
 
   try {

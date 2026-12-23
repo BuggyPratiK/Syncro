@@ -6,7 +6,9 @@ import { PutCommand, UpdateCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { ddb } from "../client";
 import { tableName, keys, buildNotificationId } from "../table";
+import { HISTORY_RETENTION_DAYS } from "../../contracts/constants";
 import { NotificationItem } from "../../types/dynamodb.types";
+import { ttlInDays } from "../../utils/format";
 import { sanitizeErrorForStorage } from "../../utils/redact";
 
 export interface NotificationRecordHandle {
@@ -48,6 +50,7 @@ export async function createNotificationRecord(
     status: "pending",
     created_at: now,
     retry_count: 0,
+    ttl: ttlInDays(HISTORY_RETENTION_DAYS),
   };
 
   try {

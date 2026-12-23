@@ -39,7 +39,7 @@ describe("commit.ops", () => {
     expect(ddb.send).toHaveBeenCalledTimes(1);
     const callArgs = (ddb.send as jest.Mock).mock.calls[0][0];
     expect(callArgs.input.Item.PK).toBe("REPO#12345");
-    expect(callArgs.input.Item.SK).toBe("COMMIT#a81f23c9b42e1f6c3d8290456ae182736f45b2c1");
+    expect(callArgs.input.Item.SK).toBe("COMMIT#deliv-10#a81f23c9b42e1f6c3d8290456ae182736f45b2c1");
     expect(callArgs.input.Item.short_sha).toBe("a81f23c");
     expect(callArgs.input.Item.author_name).toBe("Pratik");
   });
