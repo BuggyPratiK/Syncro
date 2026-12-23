@@ -338,7 +338,7 @@ describe("dashboard HTTP API", () => {
     expect(all[0].Properties.DefaultRouteSettings).toEqual({ ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40 });
   });
 
-  it("throttles each expensive route at 2 requests per second with a burst of 5", () => {
+  it("throttles each expensive route at 10 requests per second with a burst of 20", () => {
     const settings = stages()[0].Properties.RouteSettings;
     expect(Object.keys(settings).sort()).toEqual([...THROTTLED].sort());
     for (const key of THROTTLED) {
