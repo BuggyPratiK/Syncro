@@ -9,17 +9,18 @@
  *
  * SSM and DynamoDB cannot share a transaction, so creation runs in steps:
  * 1. one transaction reserves capacity and writes the item as `pending_secret`:
- *    item absent; workspace active with fewer than `activeDestinations`;
- *    service-wide parameter count below the ceiling;
+ *    item absent; workspace active, with fewer than `activeDestinations` active
+ *    and `totalDestinations` saved; service-wide parameter count below the ceiling;
  * 2. the URL is written to SSM (never overwriting an existing parameter);
  * 3. the item becomes `active` with the parameter version.
- * If step 2 fails, step 1 is undone (item deleted, both counters restored). If
- * step 3 fails, the item and the workspace slot are released but the global
- * count is kept, because the parameter now exists and still uses quota.
+ * If step 2 fails, step 1 is undone (item deleted, all counters restored). If
+ * step 3 fails, the item and the active slot are released but the saved and
+ * service-wide counts are kept, because the parameter now exists and still uses
+ * quota.
  * A `pending_secret` destination never receives notifications.
  *
  * Deactivation keeps the parameter (deleting parameters is not supported yet),
- * so it frees a workspace slot but not service-wide capacity.
+ * so it frees an active slot but neither a saved one nor service-wide capacity.
  *
  * PROVISIONAL: these operations and their types may still change once the
  * IAM permission tests for the writer and reader roles are in place.
@@ -42,7 +43,7 @@ import type {
   WorkspaceContext,
 } from "../../contracts/data-ops";
 import type { Page } from "../../contracts/dto";
-import type { TenantDestinationItem } from "../../types/tenant.types";
+import type { TenantDestinationItem, WorkspaceItem } from "../../types/tenant.types";
 import { deriveDestinationParamName } from "../../secrets/param-names";
 import { validateDiscordWebhookUrl } from "../../utils/url-validator";
 import { requireRole } from "../../tenancy/context";
@@ -96,23 +97,39 @@ async function readDestination(ctx: WorkspaceContext, destinationId: string): Pr
   return item && item.workspace_id === ctx.workspaceId ? item : undefined;
 }
 
-const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1): TxItem => ({
-  Update: {
-    TableName: tableName(),
-    Key: tenantKeys.workspace(ctx.workspaceId),
-    UpdateExpression: "ADD active_destination_count :delta",
-    ConditionExpression:
-      delta === 1
-        ? "#status = :active AND (attribute_not_exists(active_destination_count) OR active_destination_count < :max)"
-        : "active_destination_count > :zero",
-    ...(delta === 1 ? { ExpressionAttributeNames: { "#status": "status" } } : {}),
-    ExpressionAttributeValues:
-      delta === 1
-        ? { ":delta": 1, ":active": "active", ":max": WORKSPACE_LIMITS.activeDestinations }
+/**
+ * Takes or frees an active slot. `stored` also takes or frees a saved one, for
+ * changes that add or undo a stored URL.
+ */
+const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1, { stored }: { stored: boolean }): TxItem => {
+  const taking = delta === 1;
+  const conditions = taking
+    ? ["#status = :active", "(attribute_not_exists(active_destination_count) OR active_destination_count < :max)"]
+    : ["active_destination_count > :zero"];
+  if (stored) {
+    conditions.push(
+      taking ? "(attribute_not_exists(destination_count) OR destination_count < :maxTotal)" : "destination_count > :zero",
+    );
+  }
+  return {
+    Update: {
+      TableName: tableName(),
+      Key: tenantKeys.workspace(ctx.workspaceId),
+      UpdateExpression: `ADD active_destination_count :delta${stored ? ", destination_count :delta" : ""}`,
+      ConditionExpression: conditions.join(" AND "),
+      ...(taking ? { ExpressionAttributeNames: { "#status": "status" } } : {}),
+      ExpressionAttributeValues: taking
+        ? {
+            ":delta": 1,
+            ":active": "active",
+            ":max": WORKSPACE_LIMITS.activeDestinations,
+            ...(stored ? { ":maxTotal": WORKSPACE_LIMITS.totalDestinations } : {}),
+          }
         : { ":delta": -1, ":zero": 0 },
-    ReturnValuesOnConditionCheckFailure: "ALL_OLD",
-  },
-});
+      ReturnValuesOnConditionCheckFailure: "ALL_OLD",
+    },
+  };
+};
 
 const globalCounter = (delta: 1 | -1): TxItem => ({
   Update: {
@@ -125,8 +142,11 @@ const globalCounter = (delta: 1 | -1): TxItem => ({
   },
 });
 
-/** Undo step 1 (or release after a failed step 3). Never throws; logs on failure. */
-async function release(ctx: WorkspaceContext, destinationId: string, alsoGlobal: boolean): Promise<void> {
+/**
+ * Undo step 1 (or release after a failed step 3, when the URL is already
+ * `stored` and keeps using capacity). Never throws; logs on failure.
+ */
+async function release(ctx: WorkspaceContext, destinationId: string, { stored }: { stored: boolean }): Promise<void> {
   const items: TxItem[] = [
     {
       Delete: {
@@ -137,9 +157,9 @@ async function release(ctx: WorkspaceContext, destinationId: string, alsoGlobal:
         ExpressionAttributeValues: { ":pending": "pending_secret" },
       },
     },
-    destinationSlot(ctx, -1),
+    destinationSlot(ctx, -1, { stored: !stored }),
   ];
-  if (alsoGlobal) items.push(globalCounter(-1));
+  if (!stored) items.push(globalCounter(-1));
   try {
     await ddb.send(new TransactWriteCommand({ TransactItems: items }));
   } catch {
@@ -181,7 +201,7 @@ export async function createDestination(
       new TransactWriteCommand({
         TransactItems: [
           { Put: { TableName: tableName(), Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
-          destinationSlot(ctx, 1),
+          destinationSlot(ctx, 1, { stored: true }),
           globalCounter(1),
         ],
       }),
@@ -189,7 +209,11 @@ export async function createDestination(
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[1]?.code === "ConditionalCheckFailed") {
-      throw new ContractError(reasons[1].item?.status === "active" ? "destination_limit_reached" : "not_found");
+      const workspace = reasons[1].item as Partial<WorkspaceItem> | undefined;
+      if (workspace?.status !== "active") throw new ContractError("not_found");
+      // Reported first: deactivating a destination would not help here.
+      const full = (workspace.destination_count ?? 0) >= WORKSPACE_LIMITS.totalDestinations;
+      throw new ContractError(full ? "destination_total_reached" : "destination_limit_reached");
     }
     if (reasons[2]?.code === "ConditionalCheckFailed") {
       logger.error("Service-wide destination capacity reached");
@@ -203,7 +227,7 @@ export async function createDestination(
   try {
     ({ version } = await writer.put(name, url, { overwrite: false }));
   } catch (error) {
-    await release(ctx, destinationId, true);
+    await release(ctx, destinationId, { stored: false });
     throw error instanceof ContractError ? error : new ContractError("secret_unavailable");
   }
 
@@ -220,7 +244,7 @@ export async function createDestination(
       }),
     );
   } catch {
-    await release(ctx, destinationId, false);
+    await release(ctx, destinationId, { stored: true });
     throw new ContractError("secret_unavailable");
   }
 
@@ -269,8 +293,8 @@ export async function updateDestination(
       },
     },
   ];
-  if (activating) items.push(destinationSlot(ctx, 1));
-  if (deactivating) items.push(destinationSlot(ctx, -1));
+  if (activating) items.push(destinationSlot(ctx, 1, { stored: false }));
+  if (deactivating) items.push(destinationSlot(ctx, -1, { stored: false }));
 
   try {
     await ddb.send(new TransactWriteCommand({ TransactItems: items }));

@@ -6,7 +6,7 @@
  */
 
 import { GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { ddb } from "../../src/db/client";
+import { ddb, getDdbDocClient } from "../../src/db/client";
 import {
   createDestination,
   getDestination,
@@ -32,6 +32,12 @@ async function code(p: Promise<unknown>): Promise<string> {
 async function workspaceCount(ctx: WorkspaceContext): Promise<number | undefined> {
   const out = await ddb.send(new GetCommand({ TableName: tableName(), Key: { PK: `WS#${ctx.workspaceId}`, SK: "META" }, ConsistentRead: true }));
   return out.Item?.active_destination_count as number | undefined;
+}
+
+/** Webhook URLs the workspace has stored, active or not. */
+async function storedCount(ctx: WorkspaceContext): Promise<number | undefined> {
+  const out = await ddb.send(new GetCommand({ TableName: tableName(), Key: { PK: `WS#${ctx.workspaceId}`, SK: "META" }, ConsistentRead: true }));
+  return out.Item?.destination_count as number | undefined;
 }
 
 async function globalCount(): Promise<number | undefined> {
@@ -80,7 +86,7 @@ describe("createDestination", () => {
   });
 
   it.each(["secret_store_busy", "secret_unavailable"] as const)(
-    "SSM failure (%s) is compensated: no item left and both counters restored",
+    "SSM failure (%s) is compensated: no item left and all counters restored",
     async (failure) => {
       const ctx = await newOwner();
       await createDestination(ctx, { displayName: "Kept", webhookUrl: VALID_WEBHOOK }, fakeWriter());
@@ -91,9 +97,48 @@ describe("createDestination", () => {
       expect(items).toHaveLength(1);
       expect(items[0]).toMatchObject({ display_name: "Kept", status: "active" });
       expect(await workspaceCount(ctx)).toBe(1);
+      expect(await storedCount(ctx)).toBe(1);
       expect(await globalCount()).toBe(1);
     },
   );
+
+  it("keeps counting a stored URL when the destination could not be activated", async () => {
+    const ctx = await newOwner();
+    const client = getDdbDocClient();
+    const send = client.send.bind(client) as (command: unknown) => Promise<unknown>;
+    const spy = jest.spyOn(client, "send").mockImplementation(((command: unknown) =>
+      command instanceof UpdateCommand ? Promise.reject(new Error("activation failed")) : send(command)) as never);
+    try {
+      expect(await code(createDestination(ctx, { displayName: "X", webhookUrl: VALID_WEBHOOK }, fakeWriter()))).toBe("secret_unavailable");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await destItems(ctx)).toHaveLength(0);
+    expect(await workspaceCount(ctx)).toBe(0);
+    expect(await storedCount(ctx)).toBe(1);
+    expect(await globalCount()).toBe(1);
+  });
+
+  it(`allows ${WORKSPACE_LIMITS.totalDestinations} saved destinations, so repeated create and deactivate cannot use up shared capacity`, async () => {
+    const ctx = await newOwner();
+    const created = [];
+    for (let i = 0; i < WORKSPACE_LIMITS.totalDestinations; i++) {
+      const dest = await createDestination(ctx, { displayName: `D${i}`, webhookUrl: VALID_WEBHOOK }, fakeWriter());
+      await updateDestination(ctx, dest.destinationId, { isActive: false });
+      created.push(dest);
+    }
+    const writer = fakeWriter();
+    expect(await code(createDestination(ctx, { displayName: "Over", webhookUrl: VALID_WEBHOOK }, writer))).toBe("destination_total_reached");
+    expect(writer.calls).toHaveLength(0); // refused before SSM
+    expect(await workspaceCount(ctx)).toBe(0);
+    expect(await storedCount(ctx)).toBe(WORKSPACE_LIMITS.totalDestinations);
+    expect(await globalCount()).toBe(WORKSPACE_LIMITS.totalDestinations);
+
+    // A full workspace can still reuse what it has.
+    await expect(updateDestination(ctx, created[0].destinationId, { isActive: true })).resolves.toMatchObject({ status: "active" });
+    await expect(replaceDestinationWebhook(ctx, created[0].destinationId, VALID_WEBHOOK, fakeWriter())).resolves.toMatchObject({ status: "active" });
+    expect(await storedCount(ctx)).toBe(WORKSPACE_LIMITS.totalDestinations);
+  }, 60_000);
 
   it(`allows ${WORKSPACE_LIMITS.activeDestinations} active destinations per workspace, including deactivate and reactivate`, async () => {
     const ctx = await newOwner();

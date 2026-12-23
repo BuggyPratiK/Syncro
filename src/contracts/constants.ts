@@ -16,6 +16,12 @@ export const WORKSPACE_LIMITS = {
   activeRepos: 25,
   /** Maximum active Discord destinations per workspace (`active_destination_count < 10`). */
   activeDestinations: 10,
+  /**
+   * Maximum saved Discord destinations per workspace, active or not. Each keeps
+   * a stored URL that uses service-wide capacity, so without this limit one
+   * workspace could create and deactivate destinations until nobody can add any.
+   */
+  totalDestinations: 20,
   /** Maximum claimed GitHub App installations per workspace. There is no unclaim yet. */
   installations: 3,
 } as const;

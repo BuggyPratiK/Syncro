@@ -314,7 +314,8 @@ export interface DestinationOps {
    * destination never receives notifications.
    *
    * Refusals: `invalid_webhook_url`, `destination_limit_reached`,
-   * `destination_capacity_reached`, `secret_store_busy`, `secret_unavailable`.
+   * `destination_total_reached`, `destination_capacity_reached`,
+   * `secret_store_busy`, `secret_unavailable`.
    */
   createDestination(
     ctx: WorkspaceContext,

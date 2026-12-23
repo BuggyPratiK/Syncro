@@ -53,7 +53,7 @@ describe("contract constants (guard against accidental changes)", () => {
     expect(SIGNUP.defaultDailyCap).toBe(100);
     expect(SSM_DESTINATION_PARAMS).toEqual({ ceiling: 1000, warnAt: 800 }); // service-wide destination capacity
     expect(SECRETS.destinationUrlCacheTtlSeconds).toBe(300); // destination URL cache lifetime
-    expect(WORKSPACE_LIMITS).toEqual({ activeRepos: 25, activeDestinations: 10, installations: 3 });
+    expect(WORKSPACE_LIMITS).toEqual({ activeRepos: 25, activeDestinations: 10, totalDestinations: 20, installations: 3 });
     expect(GITHUB_ONBOARDING.stateTtlSeconds).toBe(600);
     expect(GITHUB_ONBOARDING.listingTtlSeconds).toBe(900);
     expect(REQUEST_LIMITS.maxBodyBytes).toBe(16_384);
