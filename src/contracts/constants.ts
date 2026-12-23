@@ -22,7 +22,7 @@ export const WORKSPACE_LIMITS = {
    * workspace could create and deactivate destinations until nobody can add any.
    */
   totalDestinations: 20,
-  /** Maximum claimed GitHub App installations per workspace. There is no unclaim yet. */
+  /** Maximum claimed GitHub App installations per workspace. Removing the App on GitHub frees a place. */
   installations: 3,
 } as const;
 

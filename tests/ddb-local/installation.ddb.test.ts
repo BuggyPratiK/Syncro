@@ -6,7 +6,12 @@
 
 import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../../src/db/client";
-import { claimInstallation, getInstallation, listInstallations } from "../../src/db/operations/installation.ops";
+import {
+  claimInstallation,
+  getInstallation,
+  listInstallations,
+  markInstallationDeleted,
+} from "../../src/db/operations/installation.ops";
 import { ContractError, type WorkspaceContext } from "../../src/contracts";
 import { asRole, ghId, newOwner, openSignups, verifiedInstallation } from "./fixtures";
 import { tableName, useTestTable } from "./harness";
@@ -114,15 +119,7 @@ describe("claimInstallation", () => {
     const [a, b] = [await newOwner(), await newOwner()];
     const iid = ghId();
     await claimInstallation(a, verifiedInstallation({ installationId: iid, githubUserId: ghId() }));
-    await ddb.send(
-      new UpdateCommand({
-        TableName: tableName(),
-        Key: { PK: `INSTALLATION#${iid}`, SK: "META" },
-        UpdateExpression: "SET #s = :d",
-        ExpressionAttributeNames: { "#s": "status" },
-        ExpressionAttributeValues: { ":d": "deleted" },
-      }),
-    );
+    await markInstallationDeleted(iid);
     const result = await claimInstallation(b, verifiedInstallation({ installationId: iid, githubUserId: ghId() }));
     expect(result.installation.workspaceId).toBe(b.workspaceId);
   });
@@ -160,6 +157,43 @@ describe("claimInstallation", () => {
       }),
     );
     expect(await code(claimInstallation(ctx, verifiedInstallation({ installationId: ghId(), githubUserId: ghId() })))).toBe("not_found");
+  });
+});
+
+describe("markInstallationDeleted", () => {
+  it("marks the installation and frees its place in the workspace's limit", async () => {
+    const ctx = await newOwner();
+    const gid = ghId();
+    const ids = [ghId(), ghId(), ghId()];
+    for (const iid of ids) await claimInstallation(ctx, verifiedInstallation({ installationId: iid, githubUserId: gid }));
+
+    expect(await markInstallationDeleted(ids[0])).toBe(ctx.workspaceId);
+
+    expect(await getInstallation(ctx, ids[0])).toMatchObject({ status: "deleted" });
+    expect(await getInstallation(ctx, ids[1])).toMatchObject({ status: "active" });
+    expect((await meta(ctx)).installation_count).toBe(2);
+    const next = await claimInstallation(ctx, verifiedInstallation({ installationId: ghId(), githubUserId: gid }));
+    expect(next.created).toBe(true);
+    expect((await meta(ctx)).installation_count).toBe(3);
+  });
+
+  it("counts a removal once, however often it is reported", async () => {
+    const ctx = await newOwner();
+    const iid = ghId();
+    await claimInstallation(ctx, verifiedInstallation({ installationId: iid, githubUserId: ghId() }));
+
+    const results = await Promise.all(Array.from({ length: 5 }, () => markInstallationDeleted(iid)));
+
+    expect(results.filter((r) => r !== null)).toEqual([ctx.workspaceId]);
+    expect(await markInstallationDeleted(iid)).toBeNull();
+    expect((await meta(ctx)).installation_count).toBe(0);
+  });
+
+  it("ignores an installation that nobody claimed", async () => {
+    const iid = ghId();
+    expect(await markInstallationDeleted(iid)).toBeNull();
+    const out = await ddb.send(new GetCommand({ TableName: tableName(), Key: { PK: `INSTALLATION#${iid}`, SK: "META" } }));
+    expect(out.Item).toBeUndefined();
   });
 });
 

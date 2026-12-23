@@ -11,7 +11,7 @@ import { handler } from "../../src/handler";
 import { ddb } from "../../src/db/client";
 import { setParameterReaderForTests } from "../../src/config/secrets";
 import { setDestinationSecretReaderForTests } from "../../src/notifications/engine";
-import { claimInstallation } from "../../src/db/operations/installation.ops";
+import { claimInstallation, getInstallation } from "../../src/db/operations/installation.ops";
 import { saveVerifiedListing } from "../../src/db/operations/listing.ops";
 import { registerRepo, updateRepo } from "../../src/db/operations/tenant-repository.ops";
 import { createDestination } from "../../src/db/operations/tenant-destination.ops";
@@ -94,7 +94,7 @@ function pushBody(w: { repoId: string; installationId: string | number }, extra:
 }
 
 let deliveryCounter = 0;
-async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryCounter}`) {
+async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryCounter}`, eventType = "push") {
   const event = {
     httpMethod: "POST",
     path: "/webhooks/github",
@@ -102,7 +102,7 @@ async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryC
     isBase64Encoded: false,
     headers: {
       "x-hub-signature-256": `sha256=${createHmac("sha256", SECRET).update(body).digest("hex")}`,
-      "x-github-event": "push",
+      "x-github-event": eventType,
       "x-github-delivery": deliveryId,
     },
   } as unknown as APIGatewayProxyEvent;
@@ -338,6 +338,34 @@ describe("workspace delivery path", () => {
     expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
     await deliver(body, deliveryId);
     expect(sends).toHaveLength(0);
+  });
+});
+
+describe("installation events", () => {
+  const installationEvent = (w: World, action: string) =>
+    deliver(JSON.stringify({ action, installation: { id: Number(w.installationId) } }), undefined, "installation");
+
+  it("removing the GitHub App ends the installation: later pushes are ignored", async () => {
+    const w = await world();
+
+    const { status, deliveryId } = await installationEvent(w, "deleted");
+
+    expect(status).toBe(200);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
+    expect(await getInstallation(w.ctx, w.installationId)).toMatchObject({ status: "deleted" });
+    const push = await deliver(pushBody(w));
+    expect(await delivery(push.deliveryId)).toMatchObject({ status: "ignored", error_message: "installation_not_active" });
+    expect(sends).toHaveLength(0);
+  });
+
+  it.each(["created", "suspend", "unsuspend", "new_permissions_accepted"])("%s changes nothing", async (action) => {
+    const w = await world();
+
+    const { status, deliveryId } = await installationEvent(w, action);
+
+    expect(status).toBe(200);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "ignored", error_message: "event_not_supported" });
+    expect(await getInstallation(w.ctx, w.installationId)).toMatchObject({ status: "active" });
   });
 });
 

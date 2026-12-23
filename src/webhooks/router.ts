@@ -5,13 +5,13 @@
  */
 
 import { APIGatewayProxyEvent } from "aws-lambda";
-import { handlePushEvent, handlePullRequestEvent } from "./handlers";
-import { GitHubPushPayload, GitHubPullRequestPayload } from "../types/github.types";
+import { handlePushEvent, handlePullRequestEvent, handleInstallationEvent } from "./handlers";
+import { GitHubInstallationPayload, GitHubPushPayload, GitHubPullRequestPayload } from "../types/github.types";
 import { logger } from "../utils/logger";
 import type { Deadline } from "../utils/deadline";
 
-export type SupportedEvent = "push" | "pull_request";
-const SUPPORTED_EVENTS: SupportedEvent[] = ["push", "pull_request"];
+export type SupportedEvent = "push" | "pull_request" | "installation";
+const SUPPORTED_EVENTS: SupportedEvent[] = ["push", "pull_request", "installation"];
 
 export interface RouterResult {
   handled: boolean;
@@ -60,6 +60,10 @@ export async function routeWebhookEvent(
         installationId,
         deadline,
       );
+      return { handled: true, eventType };
+
+    case "installation":
+      await handleInstallationEvent(parsedPayload as GitHubInstallationPayload, deliveryId);
       return { handled: true, eventType };
 
     default:

@@ -25,6 +25,10 @@
  *    sees [2] fail, re-reads, and returns the idempotent result.
  * The ownership proof itself (`VerifiedInstallation`) comes from the GitHub
  * verification functions and must be at most 15 minutes old.
+ *
+ * When the GitHub App is removed, the installation is marked `deleted` and stops
+ * counting towards the workspace's limit. GitHub never reuses an installation
+ * ID: installing the App again creates a new installation.
  */
 
 import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
@@ -48,6 +52,7 @@ import type {
 import type { Page } from "../../contracts/dto";
 import type { InstallationItem, WorkspaceItem } from "../../types/tenant.types";
 import { requireRole } from "../../tenancy/context";
+import { sendTransaction } from "../transaction";
 import { backoffMs, cancellationReasons, isTransient, sleep } from "../dynamo-errors";
 
 const MAX_ATTEMPTS = 3;
@@ -218,6 +223,51 @@ export async function claimInstallation(
     }
   }
   throw new ContractError("internal_error");
+}
+
+/**
+ * Records that the GitHub App was removed from an account. Safe to repeat.
+ * Returns the owning workspace, or `null` when there was nothing to change (the
+ * installation was never claimed, or is already marked).
+ */
+export async function markInstallationDeleted(installationId: string): Promise<string | null> {
+  const current = await readInstallation(assertId("githubId", installationId));
+  if (!current || current.status !== "active") return null;
+  const workspaceId = current.workspace_id;
+
+  try {
+    await sendTransaction([
+      {
+        Update: {
+          TableName: tableName(),
+          Key: tenantKeys.installation(installationId),
+          UpdateExpression: "SET #status = :deleted, updated_at = :now",
+          ConditionExpression: "#status = :active AND workspace_id = :ws",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: {
+            ":deleted": "deleted",
+            ":active": "active",
+            ":ws": workspaceId,
+            ":now": new Date().toISOString(),
+          },
+        },
+      },
+      {
+        Update: {
+          TableName: tableName(),
+          Key: tenantKeys.workspace(workspaceId),
+          UpdateExpression: "ADD installation_count :minusOne",
+          ConditionExpression: "installation_count >= :one",
+          ExpressionAttributeValues: { ":minusOne": -1, ":one": 1 },
+        },
+      },
+    ]);
+  } catch (error) {
+    // Only another request handling the same removal can have changed it since the read.
+    if (cancellationReasons(error)[0]?.code === "ConditionalCheckFailed") return null;
+    throw error;
+  }
+  return workspaceId;
 }
 
 export async function getInstallation(ctx: WorkspaceContext, installationId: string): Promise<InstallationRecord | null> {

@@ -118,6 +118,12 @@ export interface GitHubPullRequest {
   commits: number;
 }
 
+/** `installation` event: the GitHub App was installed, removed, suspended or changed. */
+export interface GitHubInstallationPayload {
+  action: string;
+  installation: { id: number };
+}
+
 export interface GitHubPullRequestPayload {
   action: "opened" | "closed" | "reopened" | "synchronize" | "edited" | string;
   number: number;
