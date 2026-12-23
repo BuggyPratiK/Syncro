@@ -1,6 +1,10 @@
 const mockSend = jest.fn();
 
 jest.mock("../../src/db/operations/notification.ops");
+jest.mock("../../src/db/operations/tenant-destination.ops", () => ({
+  ...jest.requireActual("../../src/db/operations/tenant-destination.ops"),
+  deactivateDeletedWebhook: jest.fn(),
+}));
 jest.mock("../../src/notifications/providers/discord.provider", () => {
   return {
     DiscordProvider: jest.fn().mockImplementation(() => ({
@@ -18,6 +22,7 @@ import {
 } from "../../src/notifications/engine";
 import { PushEventSummary, GitHubPullRequestPayload } from "../../src/types/github.types";
 import type { TenantDestinationItem, TenantRepoConfigItem } from "../../src/types/tenant.types";
+import * as destinationOps from "../../src/db/operations/tenant-destination.ops";
 import * as notifOps from "../../src/db/operations/notification.ops";
 import { DestinationSecretError } from "../../src/secrets/destination-secrets";
 import { deriveDestinationParamName } from "../../src/secrets/param-names";
@@ -189,6 +194,25 @@ describe("notification engine", () => {
       new TemporaryDispatchError("Discord did not accept the message (temporary problem, status 503)"),
     );
     expect(notifOps.markNotificationFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["deactivates", async () => true],
+    ["only logs when it cannot deactivate", async () => Promise.reject(new Error("database unavailable"))],
+  ])("%s a destination whose webhook is gone; the failure stays final", async (_label, outcome) => {
+    mockSend.mockResolvedValueOnce({ success: false, channel: "discord", targetGone: true, statusCode: 404, error: "gone" });
+    jest.mocked(destinationOps.deactivateDeletedWebhook).mockImplementationOnce(outcome);
+
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBeUndefined();
+
+    expect(destinationOps.deactivateDeletedWebhook).toHaveBeenCalledWith(destination);
+    expect(notifOps.markNotificationFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the destination active after any other permanent failure", async () => {
+    mockSend.mockResolvedValueOnce({ success: false, channel: "discord", statusCode: 400, error: "bad" });
+    await dispatchPushNotification(mockSummary, target);
+    expect(destinationOps.deactivateDeletedWebhook).not.toHaveBeenCalled();
   });
 
   it("does not report a sent message as failed when its record cannot be updated", async () => {

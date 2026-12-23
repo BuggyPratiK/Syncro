@@ -105,6 +105,8 @@ export interface RepoDto {
 // ─── Destinations ────────────────────────────────────────────────────────────
 
 export type DestinationStatus = "pending_secret" | "active" | "inactive";
+/** `webhook_deleted`: Discord reported that the webhook no longer exists. */
+export type DestinationInactiveReason = "webhook_deleted";
 
 export interface DestinationDto {
   destinationId: string;
@@ -112,6 +114,8 @@ export interface DestinationDto {
   displayName: string;
   /** `pending_secret` is never a delivery target. */
   status: DestinationStatus;
+  /** Only on an inactive destination that Syncro turned off by itself. */
+  inactiveReason?: DestinationInactiveReason;
   /** Built from the non-secret `webhook_id`, e.g. `discord.com/api/webhooks/1234…/••••`. */
   webhookUrlMasked: string;
   createdAt: string;

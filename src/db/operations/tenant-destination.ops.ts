@@ -23,6 +23,7 @@
  *
  * Deactivation keeps the parameter (deleting parameters is not supported yet),
  * so it frees an active slot but neither a saved one nor service-wide capacity.
+ * The webhook sender also deactivates a destination whose webhook was deleted.
  *
  * PROVISIONAL: these operations and their types may still change once the
  * IAM permission tests for the writer and reader roles are in place.
@@ -70,6 +71,7 @@ function toRecord(item: TenantDestinationItem): DestinationRecord {
     provider: "discord",
     displayName: item.display_name,
     status: item.status,
+    ...(item.inactive_reason ? { inactiveReason: item.inactive_reason } : {}),
     webhookId: item.webhook_id,
     createdAt: item.created_at,
     updatedAt: item.updated_at,
@@ -107,7 +109,7 @@ async function readDestination(ctx: WorkspaceContext, destinationId: string): Pr
  * Takes or frees an active slot. `saved` also takes or frees a saved one, for
  * changes that add or delete a destination.
  */
-const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1, { saved }: { saved: boolean }): TxItem => {
+const destinationSlot = (ctx: Pick<WorkspaceContext, "workspaceId">, delta: 1 | -1, { saved }: { saved: boolean }): TxItem => {
   const taking = delta === 1;
   const conditions = taking
     ? ["#status = :active", "(attribute_not_exists(active_destination_count) OR active_destination_count < :max)"]
@@ -324,7 +326,7 @@ export async function updateDestination(
       Update: {
         TableName: tableName(),
         Key: tenantKeys.destination(ctx.workspaceId, destinationId),
-        UpdateExpression: `SET ${sets.join(", ")}`,
+        UpdateExpression: `SET ${sets.join(", ")}${activating ? " REMOVE inactive_reason" : ""}`,
         ConditionExpression: "#status = :was",
         ExpressionAttributeNames: { "#status": "status" },
         ExpressionAttributeValues: values,
@@ -345,6 +347,39 @@ export async function updateDestination(
     throw error;
   }
   return toRecord((await readDestination(ctx, destinationId))!);
+}
+
+/**
+ * Deactivates a destination because Discord reported its webhook as deleted.
+ * `item` is the record the message was sent with. Returns `false`, changing
+ * nothing, if the URL was replaced or the destination deactivated since.
+ */
+export async function deactivateDeletedWebhook(item: TenantDestinationItem): Promise<boolean> {
+  try {
+    await sendTransaction([
+      {
+        Update: {
+          TableName: tableName(),
+          Key: tenantKeys.destination(item.workspace_id, item.destination_id),
+          UpdateExpression: "SET #status = :inactive, inactive_reason = :reason, updated_at = :now",
+          ConditionExpression: "#status = :active AND secret_ref.#version = :version",
+          ExpressionAttributeNames: { "#status": "status", "#version": "version" },
+          ExpressionAttributeValues: {
+            ":inactive": "inactive",
+            ":active": "active",
+            ":reason": "webhook_deleted",
+            ":version": item.secret_ref?.version ?? 0,
+            ":now": new Date().toISOString(),
+          },
+        },
+      },
+      destinationSlot({ workspaceId: item.workspace_id }, -1, { saved: false }),
+    ]);
+    return true;
+  } catch (error) {
+    if (cancellationReasons(error)[0]?.code === "ConditionalCheckFailed") return false;
+    throw error;
+  }
 }
 
 export async function replaceDestinationWebhook(

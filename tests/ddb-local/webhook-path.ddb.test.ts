@@ -14,7 +14,7 @@ import { setDestinationSecretReaderForTests } from "../../src/notifications/engi
 import { claimInstallation, getInstallation } from "../../src/db/operations/installation.ops";
 import { saveVerifiedListing } from "../../src/db/operations/listing.ops";
 import { registerRepo, updateRepo } from "../../src/db/operations/tenant-repository.ops";
-import { createDestination } from "../../src/db/operations/tenant-destination.ops";
+import { createDestination, getDestination, replaceDestinationWebhook, updateDestination } from "../../src/db/operations/tenant-destination.ops";
 import {
   DeliveryChildrenIncompleteError,
   getDeliveryChildren,
@@ -338,6 +338,53 @@ describe("workspace delivery path", () => {
     expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
     await deliver(body, deliveryId);
     expect(sends).toHaveLength(0);
+  });
+});
+
+describe("a webhook deleted in Discord", () => {
+  const gone = () => Response.json({ message: "Unknown Webhook", code: 10015 }, { status: 404 });
+  const activeDestinations = async (w: World) =>
+    (await scanAll()).find((i) => i.PK === `WS#${w.ctx.workspaceId}` && i.SK === "META")?.active_destination_count;
+
+  it("is called once: the destination is turned off with a reason and frees its slot", async () => {
+    const w = await world();
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValueOnce(gone());
+
+    for (let i = 0; i < 3; i++) expect((await deliver(pushBody(w))).status).toBe(200);
+
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("https://discord.com/"))).toHaveLength(1);
+    expect(await getDestination(w.ctx, w.destinationId)).toMatchObject({ status: "inactive", inactiveReason: "webhook_deleted" });
+    expect(await activeDestinations(w)).toBe(0);
+  });
+
+  it("works again after reactivating and replacing the URL, and the reason is gone", async () => {
+    const w = await world();
+    (global.fetch as jest.Mock).mockResolvedValueOnce(gone());
+    await deliver(pushBody(w));
+
+    const reactivated = await updateDestination(w.ctx, w.destinationId, { isActive: true });
+    expect(reactivated).toMatchObject({ status: "active" });
+    expect(reactivated).not.toHaveProperty("inactiveReason");
+    expect(await activeDestinations(w)).toBe(1);
+
+    await deliver(pushBody(w));
+    expect(sends).toHaveLength(1);
+  });
+
+  it("does not turn off a destination whose URL was replaced while the message was on its way", async () => {
+    const w = await world();
+    (global.fetch as jest.Mock).mockImplementationOnce(async () => {
+      const writer = { put: async () => ({ version: 2 }) };
+      await replaceDestinationWebhook(w.ctx, w.destinationId, VALID_WEBHOOK, writer);
+      return gone();
+    });
+
+    await deliver(pushBody(w));
+
+    expect(await getDestination(w.ctx, w.destinationId)).toMatchObject({ status: "active" });
+    expect(await activeDestinations(w)).toBe(1);
   });
 });
 

@@ -42,6 +42,21 @@ async function savedMessageId(response: Response): Promise<string | undefined> {
   }
 }
 
+/**
+ * True when Discord says the webhook was deleted or its token is not valid.
+ * Requires Discord's own error format: a bare 404 from something in between
+ * says nothing about the webhook.
+ */
+function isWebhookGone(status: number, body: string): boolean {
+  if (status !== 404 && status !== 401) return false;
+  try {
+    const { code } = JSON.parse(body) as { code?: unknown };
+    return typeof code === "number";
+  } catch {
+    return false;
+  }
+}
+
 export interface DiscordRetryConfig {
   maxRetries?: number;
   maxRetryDelayMs?: number;
@@ -170,6 +185,7 @@ export class DiscordProvider implements NotificationProvider {
             success: false,
             channel: this.channel,
             error: lastError,
+            ...(isWebhookGone(response.status, errorText) ? { targetGone: true } : {}),
             retried: attempt > 0,
             retryCount: attempt,
             statusCode: response.status,

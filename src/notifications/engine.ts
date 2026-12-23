@@ -14,7 +14,10 @@
  * A failure that may pass by itself (Discord or SSM busy or unreachable) is
  * thrown as `TemporaryDispatchError`, so that the delivery is recorded as
  * failed and can be processed again. A permanent failure is only recorded:
- * processing the same delivery again would fail the same way.
+ * processing the same delivery again would fail the same way. If the webhook
+ * was deleted in Discord, the destination is also deactivated: Discord restricts
+ * senders that keep calling deleted webhooks, and all workspaces share our
+ * addresses.
  */
 
 import { PushEventSummary, GitHubPullRequestPayload } from "../types/github.types";
@@ -25,7 +28,7 @@ import {
   markNotificationSent,
   markNotificationFailed,
 } from "../db/operations/notification.ops";
-import { isDeliverableDestination } from "../db/operations/tenant-destination.ops";
+import { deactivateDeletedWebhook, isDeliverableDestination } from "../db/operations/tenant-destination.ops";
 import { getBaseEnv } from "../config/env";
 import { deriveDestinationParamName } from "../secrets/param-names";
 import {
@@ -33,6 +36,7 @@ import {
   createDestinationSecretReader,
 } from "../secrets/destination-secrets";
 import type { DestinationSecretReader } from "../contracts/data-ops";
+import type { TenantDestinationItem } from "../types/tenant.types";
 import type { WebhookTarget } from "../webhooks/resolve-target";
 import { logger } from "../utils/logger";
 import type { Deadline } from "../utils/deadline";
@@ -131,6 +135,21 @@ export function setDestinationSecretReaderForTests(testReader: DestinationSecret
   secretReader = testReader;
 }
 
+/** Never throws: if it fails, the next message to the same webhook tries again. */
+async function deactivate(destination: TenantDestinationItem): Promise<void> {
+  const context = { workspaceId: destination.workspace_id, destinationId: destination.destination_id };
+  try {
+    if (await deactivateDeletedWebhook(destination)) {
+      logger.warn("Destination deactivated: its webhook was deleted in Discord", context);
+    }
+  } catch (error) {
+    logger.error("Destination with a deleted webhook could not be deactivated", {
+      ...context,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /**
  * Sends `payload` to the repository's destination, if it has a deliverable one.
  *
@@ -209,6 +228,7 @@ async function dispatchToTarget(
       retryCount: result.retryCount,
       temporary: result.temporary === true,
     });
+    if (result.targetGone) await deactivate(destination);
     if (result.temporary) {
       // Shown to workspace members, so without the raw reply, which can be an HTML error page.
       const status = result.statusCode ? `, status ${result.statusCode}` : "";

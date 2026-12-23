@@ -158,6 +158,22 @@ describe("DiscordProvider", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["a deleted webhook", 404, '{"message": "Unknown Webhook", "code": 10015}', true],
+    ["an invalid token", 401, '{"message": "Invalid Webhook Token", "code": 50027}', true],
+    ["a 404 that is not from Discord", 404, "<html>Not Found</html>", undefined],
+    ["a rejected message", 400, '{"message": "Invalid Form Body", "code": 50035}', undefined],
+  ])("reports the target as gone only for %s", async (_label, status, body, targetGone) => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(body, { status }));
+
+    const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
+
+    expect(result.success).toBe(false);
+    expect(result.targetGone).toBe(targetGone);
+    expect(result.temporary).toBeUndefined();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("handles transient 5xx errors by retrying with backoff", async () => {
     const setTimeoutSpy = jest
       .spyOn(global, "setTimeout")

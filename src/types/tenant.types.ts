@@ -179,6 +179,8 @@ export interface TenantDestinationItem {
   display_name: string;
   /** `pending_secret`: the URL is not stored yet; such a destination never receives notifications. */
   status: "pending_secret" | "active" | "inactive";
+  /** Set when Syncro turned the destination off by itself; removed on reactivation. */
+  inactive_reason?: "webhook_deleted";
   /** Absent while `pending_secret`. */
   secret_ref?: SecretRefAttribute;
   /** Non-secret Discord webhook ID, used to show a masked URL. */

@@ -9,7 +9,7 @@
  *   "not found", so one tenant can never learn about another tenant's data.
  */
 
-import type { DeliveryDto, InstallationAccountType, InstallationStatus, MeDto, Page } from "./dto";
+import type { DeliveryDto, DestinationInactiveReason, InstallationAccountType, InstallationStatus, MeDto, Page } from "./dto";
 import type { RateLimitBucket } from "./constants";
 import type { GitHubStateRejectReason } from "./errors";
 import type { Role } from "./roles";
@@ -285,6 +285,7 @@ export interface DestinationRecord {
   provider: "discord";
   displayName: string;
   status: "pending_secret" | "active" | "inactive";
+  inactiveReason?: DestinationInactiveReason;
   webhookId: string;
   createdAt: string;
   updatedAt: string;
