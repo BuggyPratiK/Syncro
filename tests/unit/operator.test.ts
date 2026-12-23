@@ -25,8 +25,20 @@ describe("operator parseArgs", () => {
     });
   });
 
+  it("takes a GitHub ID for each kind of claim", () => {
+    for (const kind of ["github-account", "installation", "repository"]) {
+      expect(parseArgs(["release", `--${kind}`, "123"], {})).toMatchObject({ command: "release", target: { kind, id: "123" } });
+    }
+  });
+
   it.each([
     [[]],
+    [["constructor", "--user", UID]],
+    [["release", "--workspace", WS]],
+    [["release", "--repository", "octo/repo"]],
+    [["release", "--installation", "1", "--repository", "2"]],
+    [["suspend", "--repository", "123"]],
+    [["suspend", "--constructor", "123"]],
     [["remove", "--user", UID]],
     [["suspend"]],
     [["suspend", "--apply"]],

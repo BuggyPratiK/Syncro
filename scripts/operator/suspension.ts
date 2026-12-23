@@ -7,7 +7,7 @@
  * next request, because each request reads the status again.
  */
 
-import { GetCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { tenantKeys } from "../../src/db/table";
 import type {
   UserMembershipItem,
@@ -16,6 +16,7 @@ import type {
   WorkspaceMemberItem,
 } from "../../src/types/tenant.types";
 import { OperatorError, type OperatorContext, type Plan } from "./plan";
+import { get, queryPartition, type Key } from "./read";
 
 export interface SuspensionTarget {
   kind: "user" | "workspace";
@@ -23,36 +24,11 @@ export interface SuspensionTarget {
 }
 
 type Status = "active" | "suspended";
-type Key = { PK: string; SK: string };
-
-async function get<T>({ doc, table }: OperatorContext, key: Key): Promise<T | undefined> {
-  const out = await doc.send(new GetCommand({ TableName: table, Key: key, ConsistentRead: true }));
-  return out.Item as T | undefined;
-}
-
-async function query<T>({ doc, table }: OperatorContext, pk: string, skPrefix: string): Promise<T[]> {
-  const items: T[] = [];
-  let next: Record<string, unknown> | undefined;
-  do {
-    const page = await doc.send(
-      new QueryCommand({
-        TableName: table,
-        KeyConditionExpression: "PK = :pk AND begins_with(SK, :sk)",
-        ExpressionAttributeValues: { ":pk": pk, ":sk": skPrefix },
-        ConsistentRead: true,
-        ExclusiveStartKey: next,
-      }),
-    );
-    items.push(...((page.Items ?? []) as T[]));
-    next = page.LastEvaluatedKey;
-  } while (next);
-  return items;
-}
 
 /** The other side of the target: a user's workspaces, or a workspace's members, each with its status. */
 async function related(ctx: OperatorContext, target: SuspensionTarget, key: Key): Promise<string[]> {
   if (target.kind === "user") {
-    const memberships = await query<UserMembershipItem>(ctx, key.PK, "MEMBERSHIP#");
+    const memberships = await queryPartition<UserMembershipItem>(ctx, key.PK, "MEMBERSHIP#");
     return Promise.all(
       memberships.map(async ({ workspace_id: id }) => {
         const workspace = await get<WorkspaceItem>(ctx, tenantKeys.workspace(id));
@@ -60,7 +36,7 @@ async function related(ctx: OperatorContext, target: SuspensionTarget, key: Key)
       }),
     );
   }
-  const members = await query<WorkspaceMemberItem>(ctx, key.PK, "MEMBER#");
+  const members = await queryPartition<WorkspaceMemberItem>(ctx, key.PK, "MEMBER#");
   return Promise.all(
     members.map(async ({ user_id: id, role }) => {
       const profile = await get<UserProfileItem>(ctx, tenantKeys.userProfile(id));

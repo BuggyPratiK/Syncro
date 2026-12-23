@@ -4,6 +4,7 @@
  *   npm run operator -- suspend --workspace ws_<uuid>            (dry run)
  *   npm run operator -- suspend --workspace ws_<uuid> --apply    (asks, then writes)
  *   npm run operator -- unsuspend --user logto:abcdef123456 --apply
+ *   npm run operator -- release --installation 12345678 --apply
  *
  * Without --apply it only shows what would change. With it, the AWS account,
  * region and table are shown first and the target's ID has to be typed again.
@@ -16,17 +17,51 @@ import { createInterface } from "readline/promises";
 import { DescribeTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { OperatorError, type OperatorContext, type Plan } from "./plan";
-import { planSuspension, type SuspensionTarget } from "./suspension";
-import { isValidId } from "../../src/contracts/ids";
+import { planAccountRelease, planInstallationRelease, planRepositoryRelease } from "./release";
+import { planSuspension } from "./suspension";
+import { isValidId, type IdKind } from "../../src/contracts/ids";
 
-const COMMANDS = ["suspend", "unsuspend"] as const;
-type Command = (typeof COMMANDS)[number];
+/** What a command can act on. Each is also the name of its option. */
+const TARGETS = {
+  workspace: { id: "workspaceId", example: "ws_<uuid>" },
+  user: { id: "userId", example: "logto:abcdef123456" },
+  "github-account": { id: "githubId", example: "12345678" },
+  installation: { id: "githubId", example: "12345678" },
+  repository: { id: "githubId", example: "12345678" },
+} as const satisfies Record<string, { id: IdKind; example: string }>;
+type TargetKind = keyof typeof TARGETS;
 
-const USAGE = `Usage: npm run operator -- <${COMMANDS.join("|")}> <--workspace ID | --user ID> [--apply] [--table NAME] [--region NAME]`;
+type Planner = (ctx: OperatorContext, id: string) => Promise<Plan>;
+
+const COMMANDS: Record<string, Partial<Record<TargetKind, Planner>>> = {
+  suspend: {
+    workspace: (ctx, id) => planSuspension(ctx, { kind: "workspace", id }, "suspended"),
+    user: (ctx, id) => planSuspension(ctx, { kind: "user", id }, "suspended"),
+  },
+  unsuspend: {
+    workspace: (ctx, id) => planSuspension(ctx, { kind: "workspace", id }, "active"),
+    user: (ctx, id) => planSuspension(ctx, { kind: "user", id }, "active"),
+  },
+  release: {
+    "github-account": planAccountRelease,
+    installation: planInstallationRelease,
+    repository: planRepositoryRelease,
+  },
+};
+
+const USAGE = [
+  "Usage: npm run operator -- <command> <target> [--apply] [--table NAME] [--region NAME]",
+  ...Object.entries(COMMANDS).map(
+    ([command, planners]) =>
+      `  ${command} ${Object.keys(planners)
+        .map((kind) => `--${kind} ID`)
+        .join(" | ")}`,
+  ),
+].join("\n");
 
 export interface OperatorArgs {
-  command: Command;
-  target: SuspensionTarget;
+  command: string;
+  target: { kind: TargetKind; id: string };
   apply: boolean;
   table: string;
   region: string;
@@ -34,9 +69,9 @@ export interface OperatorArgs {
 
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): OperatorArgs {
   const [command, ...rest] = argv;
-  if (!(COMMANDS as readonly string[]).includes(command)) throw new OperatorError(USAGE);
+  if (!Object.hasOwn(COMMANDS, command ?? "")) throw new OperatorError(USAGE);
 
-  const targets: SuspensionTarget[] = [];
+  const targets: OperatorArgs["target"][] = [];
   let apply = false;
   let table = env.DYNAMODB_TABLE_NAME ?? "syncro";
   let region = env.AWS_REGION ?? "ap-southeast-2";
@@ -49,18 +84,6 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
       return v;
     };
     switch (flag) {
-      case "--workspace": {
-        const id = value();
-        if (!isValidId("workspaceId", id)) throw new OperatorError("--workspace needs an ID like ws_<uuid>");
-        targets.push({ kind: "workspace", id });
-        break;
-      }
-      case "--user": {
-        const id = value();
-        if (!isValidId("userId", id)) throw new OperatorError("--user needs an ID like logto:abcdef123456");
-        targets.push({ kind: "user", id });
-        break;
-      }
       case "--apply":
         apply = true;
         break;
@@ -70,16 +93,19 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
       case "--region":
         region = value();
         break;
-      default:
-        throw new OperatorError(`Unknown option: ${flag}\n${USAGE}`);
+      default: {
+        const kind = flag.slice(2) as TargetKind;
+        if (!flag.startsWith("--") || !Object.hasOwn(COMMANDS[command], kind)) {
+          throw new OperatorError(`Unknown option for ${command}: ${flag}\n${USAGE}`);
+        }
+        const id = value();
+        if (!isValidId(TARGETS[kind].id, id)) throw new OperatorError(`${flag} needs an ID like ${TARGETS[kind].example}`);
+        targets.push({ kind, id });
+      }
     }
   }
   if (targets.length !== 1) throw new OperatorError(`Name exactly one target\n${USAGE}`);
-  return { command: command as Command, target: targets[0], apply, table, region };
-}
-
-function planFor(ctx: OperatorContext, args: OperatorArgs): Promise<Plan> {
-  return planSuspension(ctx, args.target, args.command === "suspend" ? "suspended" : "active");
+  return { command, target: targets[0], apply, table, region };
 }
 
 export interface OperatorIo {
@@ -96,7 +122,10 @@ export async function run(client: DynamoDBClient, args: OperatorArgs, io: Operat
   if (!region || !account) throw new OperatorError("AWS did not say which account this table belongs to");
   io.print(`AWS account ${account}, region ${region}, table ${args.table}`);
 
-  const plan = await planFor({ doc: DynamoDBDocumentClient.from(client), table: args.table }, args);
+  const plan = await COMMANDS[args.command][args.target.kind]!(
+    { doc: DynamoDBDocumentClient.from(client), table: args.table },
+    args.target.id,
+  );
   plan.lines.forEach(io.print);
   if (!plan.apply) return false;
   if (!args.apply) {

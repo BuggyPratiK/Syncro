@@ -234,7 +234,25 @@ npm run operator -- unsuspend --workspace <workspace-id> --apply
 | New accounts | `npm run signup:mode -- --mode paused --yes` |
 | All incoming webhooks | Set both limits in [Request floods](#request-floods) to `0`, and back to `2` and `20` afterwards |
 
-The IDs are in the log groups `/syncro/webhook-handler` (`workspaceId` beside the repository name) and `/syncro/dashboard-api` (`userId` and `workspaceId` of every change). A suspension takes effect on the next request. Events that arrive for a suspended workspace are ignored and are not sent later.
+The workspace and user IDs are in the log groups `/syncro/webhook-handler` (`workspaceId` beside the repository name) and `/syncro/dashboard-api` (`userId` and `workspaceId` of every change). A suspension takes effect on the next request. Events that arrive for a suspended workspace are ignored and are not sent later.
+
+#### Releasing GitHub claims
+
+A GitHub account, an installation and a repository each belong to one workspace, and customers cannot undo that themselves. The same tool releases them, for example when someone signed up again with another login or connected the wrong account:
+
+```bash
+gh api users/<login> --jq .id                                  # the GitHub account's ID
+npm run operator -- release --github-account <id>              # shows everything it holds, with IDs
+npm run operator -- release --github-account <id> --apply
+```
+
+| Released | Included |
+|---|---|
+| `--github-account` | All its installations and their repositories |
+| `--installation` | Its repositories |
+| `--repository` | Only that repository |
+
+The current workspace stops getting notifications for what is released; its Discord destinations stay. The next workspace still has to prove ownership on GitHub. If a release is interrupted, run it again.
 
 The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
 ```text
