@@ -254,6 +254,26 @@ npm run operator -- release --github-account <id> --apply
 
 The current workspace stops getting notifications for what is released; its Discord destinations stay. The next workspace still has to prove ownership on GitHub. If a release is interrupted, run it again.
 
+#### Deleting a customer's data
+
+Deletes a workspace, its history, its stored Discord URLs, its GitHub claims and its owner's account in Syncro. This cannot be undone, so the workspace has to be suspended first:
+
+```bash
+npm run operator -- suspend --user <user-id>                    # shows this person's workspaces
+npm run operator -- suspend --workspace <workspace-id> --apply
+npm run operator -- delete --workspace <workspace-id>           # shows what would be deleted
+npm run operator -- delete --workspace <workspace-id> --apply
+```
+
+If it is interrupted, run it again; do not unsuspend a partly deleted workspace. An account that is itself suspended is kept, so an abusive user cannot sign up again.
+
+What the tool cannot delete:
+
+- **Sign-in account:** delete the user in the Logto console. Their Syncro user ID is `logto:` followed by the Logto user ID.
+- **Pre-launch access:** `npm run signup:mode -- --allow-remove <user-id> --yes`, if they were on the list.
+- **Logs:** they expire after 30 days.
+- **Discord messages:** they belong to the customer's own server.
+
 The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
 ```text
 Outputs:

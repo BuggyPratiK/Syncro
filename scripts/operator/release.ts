@@ -14,12 +14,12 @@
  * same command again finishes the job.
  */
 
-import { sendTransaction, type TxItem } from "../../src/db/transaction";
-import { cancellationReasons } from "../../src/db/dynamo-errors";
+import type { TxItem } from "../../src/db/transaction";
 import { tenantGsiKeys, tenantKeys } from "../../src/db/table";
 import type { GitHubUserLinkItem, InstallationItem, TenantRepoConfigItem } from "../../src/types/tenant.types";
 import { OperatorError, type OperatorContext, type Plan } from "./plan";
 import { get, queryIndex } from "./read";
+import { write } from "./write";
 
 /** DynamoDB allows 100 items per transaction; one is the workspace's counter. */
 const REPOS_PER_TRANSACTION = 99;
@@ -28,16 +28,7 @@ type ClaimedRepo = Pick<TenantRepoConfigItem, "github_repo_id" | "github_full_na
 
 const REPO_ATTRIBUTES = ["github_repo_id", "github_full_name", "workspace_id", "installation_id", "is_active"];
 
-async function write(ctx: OperatorContext, items: TxItem[]): Promise<void> {
-  try {
-    await sendTransaction(items, ctx.doc);
-  } catch (error) {
-    if (!cancellationReasons(error).some((r) => r.code === "ConditionalCheckFailed")) throw error;
-    throw new OperatorError("Stopped: the workspace changed meanwhile. Run it again to see and release what is left.");
-  }
-}
-
-const listRepos = (ctx: OperatorContext, workspaceId: string) => queryIndex<ClaimedRepo>(ctx, tenantGsiKeys.repos(workspaceId));
+export const listRepos = (ctx: OperatorContext, workspaceId: string) => queryIndex<ClaimedRepo>(ctx, tenantGsiKeys.repos(workspaceId));
 const listInstallations = (ctx: OperatorContext, workspaceId: string) =>
   queryIndex<InstallationItem>(ctx, tenantGsiKeys.installations(workspaceId));
 

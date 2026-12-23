@@ -21,7 +21,7 @@
  * dies between steps, the item stays pending; the workspace's next create
  * releases it.
  *
- * Deactivation keeps the parameter (deleting parameters is not supported yet),
+ * Deactivation keeps the parameter (only the operator tool deletes parameters),
  * so it frees an active slot but neither a saved one nor service-wide capacity.
  * The webhook sender also deactivates a destination whose webhook was deleted.
  *

@@ -5,6 +5,7 @@
  *   npm run operator -- suspend --workspace ws_<uuid> --apply    (asks, then writes)
  *   npm run operator -- unsuspend --user logto:abcdef123456 --apply
  *   npm run operator -- release --installation 12345678 --apply
+ *   npm run operator -- delete --workspace ws_<uuid> --apply
  *
  * Without --apply it only shows what would change. With it, the AWS account,
  * region and table are shown first and the target's ID has to be typed again.
@@ -16,6 +17,8 @@
 import { createInterface } from "readline/promises";
 import { DescribeTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { SSMClient } from "@aws-sdk/client-ssm";
+import { planDeletion } from "./delete";
 import { OperatorError, type OperatorContext, type Plan } from "./plan";
 import { planAccountRelease, planInstallationRelease, planRepositoryRelease } from "./release";
 import { planSuspension } from "./suspension";
@@ -47,6 +50,7 @@ const COMMANDS: Record<string, Partial<Record<TargetKind, Planner>>> = {
     installation: planInstallationRelease,
     repository: planRepositoryRelease,
   },
+  delete: { workspace: planDeletion },
 };
 
 const USAGE = [
@@ -65,6 +69,12 @@ export interface OperatorArgs {
   apply: boolean;
   table: string;
   region: string;
+  paramPrefix: string;
+}
+
+export interface OperatorClients {
+  dynamo: DynamoDBClient;
+  ssm: OperatorContext["ssm"];
 }
 
 export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env): OperatorArgs {
@@ -105,7 +115,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
     }
   }
   if (targets.length !== 1) throw new OperatorError(`Name exactly one target\n${USAGE}`);
-  return { command, target: targets[0], apply, table, region };
+  return { command, target: targets[0], apply, table, region, paramPrefix: env.SSM_PARAM_PREFIX ?? "/syncro/prod" };
 }
 
 export interface OperatorIo {
@@ -115,15 +125,15 @@ export interface OperatorIo {
 }
 
 /** Shows the plan and, with `--apply`, carries it out once confirmed. Returns whether anything was written. */
-export async function run(client: DynamoDBClient, args: OperatorArgs, io: OperatorIo): Promise<boolean> {
+export async function run({ dynamo, ssm }: OperatorClients, args: OperatorArgs, io: OperatorIo): Promise<boolean> {
   // The table's ARN names the account and region the credentials really reach.
-  const described = await client.send(new DescribeTableCommand({ TableName: args.table }));
+  const described = await dynamo.send(new DescribeTableCommand({ TableName: args.table }));
   const [, , , region, account] = (described.Table?.TableArn ?? "").split(":");
   if (!region || !account) throw new OperatorError("AWS did not say which account this table belongs to");
   io.print(`AWS account ${account}, region ${region}, table ${args.table}`);
 
   const plan = await COMMANDS[args.command][args.target.kind]!(
-    { doc: DynamoDBDocumentClient.from(client), table: args.table },
+    { doc: DynamoDBDocumentClient.from(dynamo), table: args.table, ssm, paramPrefix: args.paramPrefix },
     args.target.id,
   );
   plan.lines.forEach(io.print);
@@ -152,20 +162,24 @@ async function askInTerminal(question: string): Promise<string | undefined> {
 }
 
 async function main(): Promise<void> {
-  let client: DynamoDBClient | undefined;
+  let clients: { dynamo: DynamoDBClient; ssm: SSMClient } | undefined;
   try {
     const args = parseArgs(process.argv.slice(2));
-    client = new DynamoDBClient({
-      region: args.region,
-      ...(process.env.DYNAMODB_ENDPOINT ? { endpoint: process.env.DYNAMODB_ENDPOINT } : {}),
-    });
-    await run(client, args, { print: (line) => console.log(line), ask: askInTerminal });
+    clients = {
+      dynamo: new DynamoDBClient({
+        region: args.region,
+        ...(process.env.DYNAMODB_ENDPOINT ? { endpoint: process.env.DYNAMODB_ENDPOINT } : {}),
+      }),
+      ssm: new SSMClient({ region: args.region }),
+    };
+    await run(clients, args, { print: (line) => console.log(line), ask: askInTerminal });
   } catch (error) {
     // AWS messages can name the operator's own identity; the error name is enough.
     console.error(error instanceof OperatorError ? error.message : `Failed: ${(error as Error)?.name ?? "error"}`);
     process.exitCode = 1;
   } finally {
-    client?.destroy();
+    clients?.dynamo.destroy();
+    clients?.ssm.destroy();
   }
 }
 

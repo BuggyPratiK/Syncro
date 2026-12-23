@@ -16,6 +16,7 @@ describe("operator parseArgs", () => {
       apply: false,
       table: "syncro",
       region: "ap-southeast-2",
+      paramPrefix: "/syncro/prod",
     });
     expect(parseArgs(["unsuspend", "--user", UID, "--apply", "--table", "t"], {})).toMatchObject({
       command: "unsuspend",
@@ -35,6 +36,7 @@ describe("operator parseArgs", () => {
     [[]],
     [["constructor", "--user", UID]],
     [["release", "--workspace", WS]],
+    [["delete", "--user", UID]],
     [["release", "--repository", "octo/repo"]],
     [["release", "--installation", "1", "--repository", "2"]],
     [["suspend", "--repository", "123"]],

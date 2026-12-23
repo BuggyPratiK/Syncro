@@ -16,7 +16,7 @@ export async function get<T>({ doc, table }: OperatorContext, key: Key, attribut
   return out.Item as T | undefined;
 }
 
-async function queryAll<T>({ doc, table }: OperatorContext, input: Omit<QueryCommandInput, "TableName">): Promise<T[]> {
+export async function queryAll<T>({ doc, table }: OperatorContext, input: Omit<QueryCommandInput, "TableName">): Promise<T[]> {
   const items: T[] = [];
   let next: Record<string, unknown> | undefined;
   do {
