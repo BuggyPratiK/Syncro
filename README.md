@@ -212,6 +212,10 @@ GitHub does not resend a webhook that failed. The scheduled Lambda `syncro-recov
 
 If the job itself keeps failing, alarm `syncro-recovery-failing` notifies the `syncro-alerts` topic. GitHub keeps failed webhooks for 3 days, so they can also be redelivered from the GitHub App's **Advanced** settings page.
 
+#### Lost organization access
+
+Ownership of a GitHub organization is checked again every day (Lambda `syncro-admin-check`). If the person who connected it is no longer an active administrator there, the installation is paused and nothing more is sent. It resumes with the first check after they become an administrator again, or as soon as they connect the organization again. A failed check changes nothing; if the check and both retries fail, alarm `syncro-admin-check-failing` notifies the topic.
+
 The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
 ```text
 Outputs:

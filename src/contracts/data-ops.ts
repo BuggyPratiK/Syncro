@@ -9,7 +9,7 @@
  *   "not found", so one tenant can never learn about another tenant's data.
  */
 
-import type { DeliveryDto, InstallationAccountType, MeDto, Page } from "./dto";
+import type { DeliveryDto, InstallationAccountType, InstallationStatus, MeDto, Page } from "./dto";
 import type { RateLimitBucket } from "./constants";
 import type { GitHubStateRejectReason } from "./errors";
 import type { Role } from "./roles";
@@ -175,7 +175,7 @@ export interface InstallationRecord {
   accountLogin: string;
   accountType: InstallationAccountType;
   claimedByGithubUserId: string;
-  status: "active" | "deleted";
+  status: InstallationStatus;
   verifiedAt: string;
   createdAt: string;
 }

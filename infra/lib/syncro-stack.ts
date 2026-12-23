@@ -182,6 +182,7 @@ export class SyncroStack extends cdk.Stack {
 
     new WebhookRecovery(this, "Recovery", {
       alerts: floodGuard.alerts,
+      table,
       githubAppId: props.githubAppId,
       ssmParamPrefix: SSM_PARAM_PREFIX,
       privateKeyParam: SENDER_PARAMS.githubAppPrivateKey,

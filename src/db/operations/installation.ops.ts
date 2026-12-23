@@ -29,9 +29,14 @@
  * When the GitHub App is removed, the installation is marked `deleted` and stops
  * counting towards the workspace's limit. GitHub never reuses an installation
  * ID: installing the App again creates a new installation.
+ *
+ * An organization's installation is `paused` while the person who claimed it is
+ * no longer an administrator there (see src/recovery/check-admins.ts). It keeps
+ * its place in the limit. A new claim is fresh proof and resumes it.
  */
 
-import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { ddb } from "../client";
 import { tableName, tenantGsiKeys, tenantKeys } from "../table";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -84,7 +89,7 @@ export function assertFreshVerification(verifiedAt: string, nowMs: number): void
   }
 }
 
-async function readInstallation(installationId: string): Promise<InstallationItem | undefined> {
+export async function readInstallation(installationId: string): Promise<InstallationItem | undefined> {
   const out = await ddb.send(
     new GetCommand({ TableName: tableName(), Key: tenantKeys.installation(installationId), ConsistentRead: true }),
   );
@@ -134,6 +139,12 @@ export async function claimInstallation(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     // Step 0: already ours → idempotent, nothing written.
     const current = await readInstallation(installationId);
+    // Paused → this claim is fresh proof, so it resumes.
+    if (current?.status === "paused" && current.workspace_id === ctx.workspaceId) {
+      const paused = await existingClaim(ctx, current, githubUserId);
+      if (!(await changeInstallationStatus(current, "active", verified.verifiedAt))) continue;
+      return { ...paused, installation: { ...paused.installation, status: "active", verifiedAt: verified.verifiedAt } };
+    }
     if (ownedActive(current, ctx.workspaceId)) return existingClaim(ctx, current, githubUserId);
 
     const now = new Date(nowMs).toISOString();
@@ -226,13 +237,47 @@ export async function claimInstallation(
 }
 
 /**
+ * Pauses or resumes an installation, given the record the decision was based on.
+ * Returns `false`, changing nothing, if it was claimed, removed or changed since.
+ */
+export async function changeInstallationStatus(
+  seen: InstallationItem,
+  status: "active" | "paused",
+  verifiedAt: string = seen.verified_at,
+): Promise<boolean> {
+  try {
+    await ddb.send(
+      new UpdateCommand({
+        TableName: tableName(),
+        Key: tenantKeys.installation(seen.installation_id),
+        UpdateExpression: "SET #status = :status, verified_at = :verifiedAt, updated_at = :now",
+        ConditionExpression: "#status = :seenStatus AND workspace_id = :ws AND verified_at = :seenVerifiedAt",
+        ExpressionAttributeNames: { "#status": "status" },
+        ExpressionAttributeValues: {
+          ":status": status,
+          ":verifiedAt": verifiedAt,
+          ":now": new Date().toISOString(),
+          ":seenStatus": seen.status,
+          ":ws": seen.workspace_id,
+          ":seenVerifiedAt": seen.verified_at,
+        },
+      }),
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof ConditionalCheckFailedException) return false;
+    throw error;
+  }
+}
+
+/**
  * Records that the GitHub App was removed from an account. Safe to repeat.
  * Returns the owning workspace, or `null` when there was nothing to change (the
  * installation was never claimed, or is already marked).
  */
 export async function markInstallationDeleted(installationId: string): Promise<string | null> {
   const current = await readInstallation(assertId("githubId", installationId));
-  if (!current || current.status !== "active") return null;
+  if (!current || current.status === "deleted") return null;
   const workspaceId = current.workspace_id;
 
   try {
@@ -242,11 +287,10 @@ export async function markInstallationDeleted(installationId: string): Promise<s
           TableName: tableName(),
           Key: tenantKeys.installation(installationId),
           UpdateExpression: "SET #status = :deleted, updated_at = :now",
-          ConditionExpression: "#status = :active AND workspace_id = :ws",
+          ConditionExpression: "#status <> :deleted AND workspace_id = :ws",
           ExpressionAttributeNames: { "#status": "status" },
           ExpressionAttributeValues: {
             ":deleted": "deleted",
-            ":active": "active",
             ":ws": workspaceId,
             ":now": new Date().toISOString(),
           },

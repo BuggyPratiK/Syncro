@@ -13,6 +13,7 @@ import { App } from "@octokit/app";
 import { getWebhookEnv } from "../config/env";
 import { getSenderSecrets } from "../config/secrets";
 import { RELAY } from "../contracts/constants";
+import { createInstallationClient, type InstallationOctokit } from "../github/installation-client";
 import { EnrichedCommit, GitHubCommit } from "../types/github.types";
 import { attemptTimeoutMs, type Deadline } from "../utils/deadline";
 import { logger } from "../utils/logger";
@@ -55,30 +56,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-type InstallationOctokit = Awaited<ReturnType<App["getInstallationOctokit"]>>;
-
-/** `fetch` with the standard GitHub time limit for requests that set none. */
-const fetchWithTimeout: typeof fetch = (input, init) =>
-  fetch(input, {
-    ...init,
-    signal: init?.signal ?? AbortSignal.timeout(RELAY.githubRequestTimeoutMs),
-  });
-
-/**
- * The client for one installation. Octokit requests the access token inside the
- * first API call and does not pass that call's abort signal on, so the limit is
- * set on the client's own `fetch`. Cancelling the token request matters beyond
- * this delivery: Octokit shares a pending one across the container, so a stuck
- * request would also hold up later deliveries.
- */
-async function installationClient(installationId: number): Promise<InstallationOctokit> {
-  const app = await getApp();
-  const octokit = await app.getInstallationOctokit(installationId);
-  const { DEFAULTS } = octokit.request.endpoint;
-  DEFAULTS.request = { ...DEFAULTS.request, fetch: fetchWithTimeout };
-  return octokit;
-}
-
 /** Commit built only from the webhook payload (no line-level stats). */
 function fromWebhookData(commit: GitHubCommit): EnrichedCommit {
   const files = [...commit.added, ...commit.removed, ...commit.modified];
@@ -115,7 +92,10 @@ export async function enrichCommits(
   try {
     const timeoutMs = attemptTimeoutMs(deadline, RELAY.githubRequestTimeoutMs, ENRICHMENT_RESERVE_MS);
     if (timeoutMs === 0) throw new EnrichmentTimeoutError();
-    octokit = await withTimeout(installationClient(installationId), timeoutMs);
+    octokit = await withTimeout(
+      getApp().then((app) => createInstallationClient(app, installationId)),
+      timeoutMs,
+    );
   } catch (error) {
     logger.warn("GitHub enrichment unavailable - using webhook data only", {
       error: error instanceof Error ? error.message : String(error),

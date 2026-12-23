@@ -101,7 +101,7 @@ export interface InstallationItem {
   claimed_by: string;
   verified_via: "user_oauth";
   verified_at: string;
-  status: "active" | "deleted";
+  status: "active" | "paused" | "deleted";
   GSI1PK: string;
   created_at: string;
   updated_at: string;

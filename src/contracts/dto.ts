@@ -56,7 +56,8 @@ export interface GitHubRedirectUrlDto {
 }
 
 export type InstallationAccountType = "User" | "Organization";
-export type InstallationStatus = "active" | "deleted";
+/** `paused`: the person who connected the organization no longer administers it, so nothing is sent. */
+export type InstallationStatus = "active" | "paused" | "deleted";
 
 export interface InstallationDto {
   installationId: string;

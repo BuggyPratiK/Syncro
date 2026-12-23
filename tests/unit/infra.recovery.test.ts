@@ -29,7 +29,7 @@ describe("webhook recovery", () => {
   });
 
   it("can only read the GitHub App's private key", () => {
-    const policies = Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith("Recovery"));
+    const policies = Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith("RecoveryFunction"));
     expect(policies).toHaveLength(1);
     const statements = policies[0][1].Properties.PolicyDocument.Statement;
     expect(statements).toHaveLength(1);
@@ -63,6 +63,47 @@ describe("webhook recovery", () => {
       Period: 3600,
       Threshold: 3,
       AlarmActions: [{ Ref: topic }],
+    });
+  });
+});
+
+describe("daily check of organization administrators", () => {
+  const [[checkId, check]] = Object.entries(
+    template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: "syncro-admin-check" } }),
+  );
+
+  it("runs once a day, with two retries", () => {
+    template.hasResourceProperties("AWS::Events::Rule", {
+      ScheduleExpression: "cron(15 3 * * ? *)",
+      Targets: [{ Arn: { "Fn::GetAtt": [checkId, "Arn"] } }],
+    });
+    template.hasResourceProperties("AWS::Lambda::EventInvokeConfig", {
+      FunctionName: { Ref: checkId },
+      MaximumRetryAttempts: 2,
+    });
+  });
+
+  it("can only read the App's key and read or update single items of the table", () => {
+    const policies = Object.entries(template.findResources("AWS::IAM::Policy")).filter(([id]) => id.startsWith("RecoveryAdminCheck"));
+    expect(policies).toHaveLength(1);
+    const statements = policies[0][1].Properties.PolicyDocument.Statement as Array<{ Action: string | string[]; Resource: unknown }>;
+    expect(statements.map((s) => s.Action)).toEqual(["ssm:GetParameter", ["dynamodb:GetItem", "dynamodb:UpdateItem"]]);
+    expect(JSON.stringify(statements[0].Resource)).toContain(":parameter/syncro/prod/sender/github-app-private-key");
+  });
+
+  it("gets settings that satisfy its schema", () => {
+    const env = check.Properties.Environment.Variables;
+    // The table name is a CloudFormation reference here.
+    expect(() => parseRecoveryEnv({ ...env, DYNAMODB_TABLE_NAME: "syncro" })).not.toThrow();
+    expect(Object.keys(env)).toContain("DYNAMODB_TABLE_NAME");
+  });
+
+  it("notifies the operator when the check and both retries fail", () => {
+    template.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      AlarmName: "syncro-admin-check-failing",
+      MetricName: "Errors",
+      Dimensions: [{ Name: "FunctionName", Value: { Ref: checkId } }],
+      Threshold: 3,
     });
   });
 });

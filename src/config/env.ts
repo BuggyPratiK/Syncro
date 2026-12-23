@@ -69,7 +69,7 @@ export const webhookEnvSchema = baseEnvSchema
     }
   });
 
-/** Scheduled recovery Lambda. It acts as the GitHub App, so it needs the App's key and no other secret. */
+/** Scheduled Lambdas (src/recovery). They act as the GitHub App, so they need the App's key and no other secret. */
 export const recoveryEnvSchema = baseEnvSchema
   .extend({
     GITHUB_APP_ID: githubNumericId,
