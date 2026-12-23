@@ -308,6 +308,8 @@ describe("DiscordProvider", () => {
     expect(result.success).toBe(true);
     expect(capturedUrl).toBe(customRepoWebhook);
     expect(capturedOptions.redirect).toBe("error");
+    // GitHub text can contain "@everyone" or a user mention; none may ping.
+    expect(JSON.parse(capturedOptions.body).allowed_mentions).toEqual({ parse: [] });
   });
 
   it("rejects malicious or invalid webhook URLs with SSRF protection", async () => {

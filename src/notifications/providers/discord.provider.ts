@@ -113,7 +113,8 @@ export class DiscordProvider implements NotificationProvider {
         const response = await fetch(validWebhookUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ embeds: [embed] }),
+          // Text from GitHub must never ping anyone in the channel.
+          body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }),
           redirect: "error", // Prevent SSRF attacks via HTTP redirects
           signal: AbortSignal.timeout(timeoutMs),
         });

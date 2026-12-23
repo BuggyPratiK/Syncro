@@ -16,6 +16,7 @@ import {
   type DiscordEmbed,
   type DiscordEmbedField,
 } from "./discord-embed";
+import { inlineCode, link, plainText, pullCommand } from "./discord-markdown";
 
 const DISCORD_COLOR_GREEN = 0x2ea043;
 const DISCORD_COLOR_PURPLE = 0x8250df;
@@ -60,7 +61,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   const fields: DiscordEmbedField[] = [
     {
       name: "Branches",
-      value: `\`${pr.headBranch}\` ➔ \`${pr.baseBranch}\``,
+      value: `${inlineCode(pr.headBranch)} ➔ ${inlineCode(pr.baseBranch)}`,
       inline: true,
     },
     {
@@ -73,7 +74,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   if (pr.body) {
     fields.push({
       name: "Description",
-      value: truncateMessage(pr.body, 200),
+      value: plainText(truncateMessage(pr.body, 200)),
       inline: false,
     });
   }
@@ -82,26 +83,26 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   if (isMerged) {
     fields.push({
       name: `Sync your local branch with ${branchLabel(pr.baseBranch)}`,
-      value: `\`\`\`bash\ngit pull origin ${pr.baseBranch}\n\`\`\``,
+      value: pullCommand(pr.baseBranch),
       inline: false,
     });
   } else if (pr.action === "opened" || pr.action === "reopened") {
     fields.push({
       name: "Review Required",
-      value: `Review the proposed changes before merging into \`${pr.baseBranch}\`.`,
+      value: `Review the proposed changes before merging into ${inlineCode(pr.baseBranch)}.`,
       inline: false,
     });
   }
 
   fields.push({
     name: "Links",
-    value: joinLinks([`[View Pull Request](${pr.url})`, `[Repository](${payload.repoUrl})`]),
+    value: joinLinks([link("View Pull Request", pr.url), link("Repository", payload.repoUrl)]),
     inline: false,
   });
 
   return fitEmbed({
     title: `PR #${pr.number} ${actionTitle} - ${payload.repoFullName}`,
-    description: `**${pr.title}**\nOpened by **${pr.authorName}**`,
+    description: `**${plainText(pr.title)}**\nOpened by **${plainText(pr.authorName)}**`,
     color,
     fields,
     footer: { text: "Syncro • GitHub Notification Bot" },
