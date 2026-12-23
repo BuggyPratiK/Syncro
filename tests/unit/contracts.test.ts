@@ -198,6 +198,13 @@ describe("strict request schemas", () => {
   it("enforces string bounds", () => {
     expect(createDestinationBodySchema.safeParse({ displayName: "x".repeat(65), webhookUrl: "u" }).success).toBe(false);
     expect(createDestinationBodySchema.safeParse({ displayName: "   ", webhookUrl: "u" }).success).toBe(false);
+    for (const displayName of ["safe\u202Egnp", "two\nlines", "nul\u0000", "zero\u200Bwidth"]) {
+      expect(createDestinationBodySchema.safeParse({ displayName, webhookUrl: "u" }).success).toBe(false);
+      expect(updateDestinationBodySchema.safeParse({ displayName }).success).toBe(false);
+    }
+    for (const displayName of ["Équipe backend", "通知", "Team \u{1F468}\u200D\u{1F4BB}"]) {
+      expect(updateDestinationBodySchema.safeParse({ displayName }).success).toBe(true);
+    }
     expect(replaceWebhookBodySchema.safeParse({ webhookUrl: "u".repeat(257) }).success).toBe(false);
     expect(updateRepoBodySchema.safeParse({ watchedBranch: "b".repeat(256) }).success).toBe(false);
     expect(updateRepoBodySchema.safeParse({ watchedBranch: "" }).success).toBe(false);
