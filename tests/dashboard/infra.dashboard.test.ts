@@ -342,7 +342,7 @@ describe("dashboard HTTP API", () => {
     const settings = stages()[0].Properties.RouteSettings;
     expect(Object.keys(settings).sort()).toEqual([...THROTTLED].sort());
     for (const key of THROTTLED) {
-      expect(settings[key]).toEqual({ ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5 });
+      expect(settings[key]).toEqual({ ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 });
       expect(routeKeys).toContain(key);
     }
   });
