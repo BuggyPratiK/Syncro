@@ -34,12 +34,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
-  const watchers: (() => void)[] = [];
-  resized = () => watchers.forEach((w) => w());
+  const watchers: ((entries: unknown[]) => void)[] = [];
+  resized = () => watchers.forEach((w) => w([]));
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(changed: () => void) {
+      constructor(changed: (entries: unknown[]) => void) {
         watchers.push(changed);
       }
       observe() {}

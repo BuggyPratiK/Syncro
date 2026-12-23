@@ -188,6 +188,8 @@ export class Scene {
   private maps: Texture[] = [];
   private before?: { b: Basis; cam: Camera };
   private uniforms: Uniforms = {};
+  /** The canvas's size in the screen's own pixels, where the browser tells. */
+  private exact: [number, number] | null = null;
   private visible = true;
   private dead = false;
   private ro: ResizeObserver;
@@ -199,7 +201,11 @@ export class Scene {
     /** needs: the pictures of distances (see addMap) without which there is nothing to draw yet. */
     private opts: { needs: string[]; onFirstFrame: () => void; onGone: () => void },
   ) {
-    this.ro = new ResizeObserver(() => this.resize());
+    this.ro = new ResizeObserver(([e]) => {
+      const box = e?.devicePixelContentBoxSize?.[0];
+      this.exact = box ? [box.inlineSize, box.blockSize] : null;
+      this.resize();
+    });
     this.io = new IntersectionObserver(([e]) => {
       this.visible = e.isIntersecting;
       if (this.visible) this.wake();
@@ -214,7 +220,12 @@ export class Scene {
     this.gl = gl;
     canvas.addEventListener("webglcontextlost", this.lost);
     canvas.addEventListener("webglcontextrestored", this.setUp);
-    this.ro.observe(canvas);
+    try {
+      this.ro.observe(canvas, { box: "device-pixel-content-box" });
+    } catch {
+      // Safari does not know this box.
+      this.ro.observe(canvas);
+    }
     this.io.observe(canvas);
     this.setUp();
   }
@@ -320,8 +331,11 @@ export class Scene {
     // Never coarser than the page's own pixels, however large the window.
     const px = Math.max(1, Math.min(devicePixelRatio, 2.25, Math.sqrt(PICTURE / area)));
     this.scale = Math.min(1, Math.sqrt((canvas.clientWidth < 800 ? SCENE.narrow : SCENE.wide) / (area * px * px)));
-    const w = Math.max(2, Math.round(canvas.clientWidth * px));
-    const h = Math.max(2, Math.round(canvas.clientHeight * px));
+    // A picture one pixel off its place on screen would be stretched, and soft all over.
+    const [w, h] =
+      this.exact && px === devicePixelRatio
+        ? this.exact
+        : [canvas.clientWidth, canvas.clientHeight].map((n) => Math.max(2, Math.round(n * px)));
     if (canvas.width === w && canvas.height === h && !this.fresh) return;
     canvas.width = w;
     canvas.height = h;
@@ -430,7 +444,9 @@ export class Scene {
     if (this.rest === 0) this.worth = this.fresh ? 1 : 5;
     const resting = this.rest > 0;
     // At rest the picture gathers many frames, so even a smaller scene ends up with every pixel of detail.
-    const k = resting ? Math.min(1, this.scale * 1.25) : this.scale * SIZES[this.size];
+    // The word takes less work than the mark, and its thin serifs suffer more in a small scene.
+    const share = Math.min(1, this.scale * (this.which ? 1.2 : 1));
+    const k = resting ? Math.min(1, share * 1.25) : share * SIZES[this.size];
     const w = Math.round(W * k);
     const h = Math.round(H * k);
     // R2 low-discrepancy sequence: even coverage of the pixel at any sample count.
