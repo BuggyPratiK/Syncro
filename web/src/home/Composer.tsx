@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { SkipForwardIcon } from "../components/icons";
 import { SAMPLE, pushOf, type Push } from "./push";
 
 /** Where the visitor writes a commit. An empty field pushes the sample. */
@@ -41,6 +42,7 @@ export function Composer({
         {pushed.n > 0 && (
           <button type="button" className="link" onClick={onSkip}>
             skip to 09:00
+            <SkipForwardIcon size={14} />
           </button>
         )}
       </div>

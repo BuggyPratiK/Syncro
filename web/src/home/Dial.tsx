@@ -1,3 +1,4 @@
+import { ArrowsHorizontalIcon } from "../components/icons";
 import { ARC_HEIGHT, ARC_HORIZON, NINE, PUSHED } from "./times";
 
 function Digit({ of }: { of: number }) {
@@ -49,7 +50,10 @@ export function Dial() {
         </svg>
         <p>
           <span data-moment />
-          <span className="dial-hint">Drag the clock</span>
+          <span className="dial-hint">
+            <ArrowsHorizontalIcon />
+            Drag the clock
+          </span>
         </p>
       </div>
     </div>
