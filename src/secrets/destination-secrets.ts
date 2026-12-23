@@ -62,6 +62,9 @@ export function createDestinationSecretWriter(client: SsmSender = realClient()):
         if (!Number.isSafeInteger(out.Version) || (out.Version as number) < 1) throw new Error("No version returned");
         return { version: out.Version as number };
       } catch (error) {
+        // The name is new, so only an earlier attempt of this write, whose reply
+        // was lost, can have created it. A new parameter starts at version 1.
+        if (!overwrite && nameOf(error) === "ParameterAlreadyExists") return { version: 1 };
         const busy = nameOf(error) === "ThrottlingException";
         logger.warn("Destination secret write failed", { parameterName: name, reason: nameOf(error) || "error" });
         throw new ContractError(busy ? "secret_store_busy" : "secret_unavailable");

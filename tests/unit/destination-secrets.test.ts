@@ -66,7 +66,6 @@ describe("destination secret writer", () => {
   it.each([
     ["ThrottlingException", "secret_store_busy"],
     ["AccessDeniedException", "secret_unavailable"],
-    ["ParameterAlreadyExists", "secret_unavailable"],
     ["InternalServerError", "secret_unavailable"],
   ])("maps %s to %s without echoing the value", async (aws, code) => {
     const { client } = fakeClient(() => {
@@ -76,6 +75,23 @@ describe("destination secret writer", () => {
     expect(error).toBeInstanceOf(ContractError);
     expect((error as ContractError).code).toBe(code);
     expect(String((error as Error).message)).not.toContain("token");
+  });
+});
+
+describe("destination secret writer: a parameter that already exists", () => {
+  const exists = () =>
+    fakeClient(() => {
+      throw awsError("ParameterAlreadyExists");
+    }).client;
+
+  it("is this same write, repeated after a lost reply", async () => {
+    await expect(createDestinationSecretWriter(exists()).put(NAME, URL_VALUE, { overwrite: false })).resolves.toEqual({ version: 1 });
+  });
+
+  it("is still a failure when replacing a URL, where the version is unknown", async () => {
+    await expect(createDestinationSecretWriter(exists()).put(NAME, URL_VALUE, { overwrite: true })).rejects.toMatchObject({
+      code: "secret_unavailable",
+    });
   });
 });
 

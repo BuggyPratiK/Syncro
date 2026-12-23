@@ -46,7 +46,7 @@ export interface WorkspaceItem {
   installation_count?: number;
   active_repo_count?: number;
   active_destination_count?: number;
-  /** Webhook URLs this workspace has stored, for active and inactive destinations alike. */
+  /** Saved destinations, active or not: always the number of `DEST#` items. */
   destination_count?: number;
   created_at: string;
 }

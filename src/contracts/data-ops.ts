@@ -288,6 +288,9 @@ export interface DestinationRecord {
  * Write side (dashboard). Can only write parameters, never read them. The name
  * is always derived from the caller's workspace and the destination ID.
  * SSM throttling → `secret_store_busy`.
+ *
+ * Without `overwrite` the name must be newly generated: a parameter that already
+ * exists is then taken to be this same write, repeated after a lost reply.
  */
 export interface DestinationSecretWriter {
   put(name: string, value: string, opts: { overwrite: boolean }): Promise<{ version: number }>;

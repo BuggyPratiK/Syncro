@@ -40,6 +40,13 @@ export const SSM_DESTINATION_PARAMS = {
   warnAt: 800,
 } as const;
 
+/**
+ * A destination still waiting for its webhook URL after this long was abandoned
+ * by a request that died. Far longer than any request can run, so a create that
+ * is still in progress is never released.
+ */
+export const PENDING_DESTINATION_MAX_AGE_MS = 60 * 60 * 1000;
+
 // ─── Signup ──────────────────────────────────────────────────────────────────
 
 export const SIGNUP = {

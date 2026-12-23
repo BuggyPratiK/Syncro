@@ -14,10 +14,12 @@
  * 2. the URL is written to SSM (never overwriting an existing parameter);
  * 3. the item becomes `active` with the parameter version.
  * If step 2 fails, step 1 is undone (item deleted, all counters restored). If
- * step 3 fails, the item and the active slot are released but the saved and
- * service-wide counts are kept, because the parameter now exists and still uses
+ * step 3 fails, the item and the workspace's slots are released but the
+ * service-wide count is kept, because the parameter now exists and still uses
  * quota.
- * A `pending_secret` destination never receives notifications.
+ * A `pending_secret` destination never receives notifications. If the process
+ * dies between steps, the item stays pending; the workspace's next create
+ * releases it.
  *
  * Deactivation keeps the parameter (deleting parameters is not supported yet),
  * so it frees an active slot but neither a saved one nor service-wide capacity.
@@ -32,7 +34,12 @@ import { ddb } from "../client";
 import { DEST_SK_PREFIX, tableName, tenantKeys } from "../table";
 import { decodeCursor, encodeCursor } from "../cursor";
 import { getBaseEnv } from "../../config/env";
-import { REQUEST_LIMITS, SSM_DESTINATION_PARAMS, WORKSPACE_LIMITS } from "../../contracts/constants";
+import {
+  PENDING_DESTINATION_MAX_AGE_MS,
+  REQUEST_LIMITS,
+  SSM_DESTINATION_PARAMS,
+  WORKSPACE_LIMITS,
+} from "../../contracts/constants";
 import { ContractError } from "../../contracts/errors";
 import { isValidId } from "../../contracts/ids";
 import { fieldSchemas } from "../../contracts/schemas";
@@ -98,15 +105,15 @@ async function readDestination(ctx: WorkspaceContext, destinationId: string): Pr
 }
 
 /**
- * Takes or frees an active slot. `stored` also takes or frees a saved one, for
- * changes that add or undo a stored URL.
+ * Takes or frees an active slot. `saved` also takes or frees a saved one, for
+ * changes that add or delete a destination.
  */
-const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1, { stored }: { stored: boolean }): TxItem => {
+const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1, { saved }: { saved: boolean }): TxItem => {
   const taking = delta === 1;
   const conditions = taking
     ? ["#status = :active", "(attribute_not_exists(active_destination_count) OR active_destination_count < :max)"]
     : ["active_destination_count > :zero"];
-  if (stored) {
+  if (saved) {
     conditions.push(
       taking ? "(attribute_not_exists(destination_count) OR destination_count < :maxTotal)" : "destination_count > :zero",
     );
@@ -115,7 +122,7 @@ const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1, { stored }: { sto
     Update: {
       TableName: tableName(),
       Key: tenantKeys.workspace(ctx.workspaceId),
-      UpdateExpression: `ADD active_destination_count :delta${stored ? ", destination_count :delta" : ""}`,
+      UpdateExpression: `ADD active_destination_count :delta${saved ? ", destination_count :delta" : ""}`,
       ConditionExpression: conditions.join(" AND "),
       ...(taking ? { ExpressionAttributeNames: { "#status": "status" } } : {}),
       ExpressionAttributeValues: taking
@@ -123,7 +130,7 @@ const destinationSlot = (ctx: WorkspaceContext, delta: 1 | -1, { stored }: { sto
             ":delta": 1,
             ":active": "active",
             ":max": WORKSPACE_LIMITS.activeDestinations,
-            ...(stored ? { ":maxTotal": WORKSPACE_LIMITS.totalDestinations } : {}),
+            ...(saved ? { ":maxTotal": WORKSPACE_LIMITS.totalDestinations } : {}),
           }
         : { ":delta": -1, ":zero": 0 },
       ReturnValuesOnConditionCheckFailure: "ALL_OLD",
@@ -143,8 +150,9 @@ const globalCounter = (delta: 1 | -1): TxItem => ({
 });
 
 /**
- * Undo step 1 (or release after a failed step 3, when the URL is already
- * `stored` and keeps using capacity). Never throws; logs on failure.
+ * Deletes a destination that never became active and frees its slots. When its
+ * URL is or may be `stored`, the service-wide count is kept, because the
+ * parameter still uses capacity. Never throws; logs on failure.
  */
 async function release(ctx: WorkspaceContext, destinationId: string, { stored }: { stored: boolean }): Promise<void> {
   const items: TxItem[] = [
@@ -157,7 +165,7 @@ async function release(ctx: WorkspaceContext, destinationId: string, { stored }:
         ExpressionAttributeValues: { ":pending": "pending_secret" },
       },
     },
-    destinationSlot(ctx, -1, { stored: !stored }),
+    destinationSlot(ctx, -1, { saved: true }),
   ];
   if (!stored) items.push(globalCounter(-1));
   try {
@@ -166,6 +174,35 @@ async function release(ctx: WorkspaceContext, destinationId: string, { stored }:
     // The item stays `pending_secret`: never a delivery target. Counters may be
     // overstated by one until an operator corrects them.
     logger.error("Destination create compensation failed", { destinationId });
+  }
+}
+
+/** Releases destinations left `pending_secret` by a create that died part-way. Never throws. */
+async function releaseAbandoned(ctx: WorkspaceContext, nowMs: number): Promise<void> {
+  try {
+    const out = await ddb.send(
+      new QueryCommand({
+        TableName: tableName(),
+        KeyConditionExpression: "PK = :pk AND begins_with(SK, :dest)",
+        FilterExpression: "#status = :pending AND created_at < :cutoff",
+        ExpressionAttributeNames: { "#status": "status" },
+        ExpressionAttributeValues: {
+          ":pk": tenantKeys.workspace(ctx.workspaceId).PK,
+          ":dest": DEST_SK_PREFIX,
+          ":pending": "pending_secret",
+          ":cutoff": new Date(nowMs - PENDING_DESTINATION_MAX_AGE_MS).toISOString(),
+        },
+        ConsistentRead: true,
+      }),
+    );
+    for (const item of (out.Items ?? []) as TenantDestinationItem[]) {
+      logger.warn("Releasing an abandoned destination", { destinationId: item.destination_id });
+      // Unknown whether the URL was written, and this role cannot read it back.
+      await release(ctx, item.destination_id, { stored: true });
+    }
+  } catch {
+    // Clean-up must not stop the create that triggered it.
+    logger.error("Abandoned destination clean-up failed");
   }
 }
 
@@ -195,13 +232,15 @@ export async function createDestination(
     updated_at: now,
   };
 
+  await releaseAbandoned(ctx, nowMs);
+
   // Step 1: reserve.
   try {
     await ddb.send(
       new TransactWriteCommand({
         TransactItems: [
           { Put: { TableName: tableName(), Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
-          destinationSlot(ctx, 1, { stored: true }),
+          destinationSlot(ctx, 1, { saved: true }),
           globalCounter(1),
         ],
       }),
@@ -244,8 +283,12 @@ export async function createDestination(
       }),
     );
   } catch {
-    await release(ctx, destinationId, { stored: true });
-    throw new ContractError("secret_unavailable");
+    // The update may have been applied and only its reply lost.
+    const saved = await readDestination(ctx, destinationId).catch(() => undefined);
+    if (saved?.status !== "active") {
+      await release(ctx, destinationId, { stored: true });
+      throw new ContractError("secret_unavailable");
+    }
   }
 
   return toRecord({ ...item, status: "active", secret_ref: { name, version } });
@@ -293,8 +336,8 @@ export async function updateDestination(
       },
     },
   ];
-  if (activating) items.push(destinationSlot(ctx, 1, { stored: false }));
-  if (deactivating) items.push(destinationSlot(ctx, -1, { stored: false }));
+  if (activating) items.push(destinationSlot(ctx, 1, { saved: false }));
+  if (deactivating) items.push(destinationSlot(ctx, -1, { saved: false }));
 
   try {
     await ddb.send(new TransactWriteCommand({ TransactItems: items }));
