@@ -55,3 +55,15 @@ export function prefersReducedMotion(): boolean {
     ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
     : false;
 }
+
+/**
+ * One clockwise turn of an icon as press feedback. It runs once per accepted
+ * click, never as a spinner for a request; nothing under reduced motion.
+ */
+export function turnOnce(icon: SVGSVGElement | null) {
+  if (!icon || prefersReducedMotion() || typeof icon.animate !== "function") return;
+  icon.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
+    duration: duration.count,
+    easing: ease.out,
+  });
+}
