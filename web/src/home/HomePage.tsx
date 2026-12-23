@@ -190,7 +190,7 @@ export function HomePage() {
 
         <section className="close" aria-labelledby="close-h">
           <div className="close-in">
-            <h2 id="close-h">Tonight, sleep on it.</h2>
+            <h2 id="close-h">Set it up before bed.</h2>
             <p>Sign in with Google, install the GitHub app, and paste one webhook URL.</p>
             <Btn href={PATHS.signIn} size="lg">
               Start setup
