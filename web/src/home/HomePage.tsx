@@ -91,6 +91,12 @@ export function HomePage() {
       </a>
       <div className="backdrop" aria-hidden="true" />
       <canvas aria-hidden="true" />
+      <div className="stills" aria-hidden="true">
+        <div />
+        <div />
+        <div />
+        <div />
+      </div>
       <header className="hdr" data-lead="">
         <span className="hdr-bar" aria-hidden="true">
           <i />
@@ -170,7 +176,7 @@ export function HomePage() {
             ))}
           </p>
           <Log push={push} />
-          <Twice sha={push.sha} />
+          <Twice push={push} />
           <div className="notes">
             <p>
               <b>Private repositories.</b> Everyone in the channel can read the commit messages, branch names and pull request titles you

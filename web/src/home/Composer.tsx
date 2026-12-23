@@ -15,6 +15,8 @@ export function Composer({
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     onPush(pushOf(msg, pushed.n + 1), e.currentTarget.getBoundingClientRect());
+    // On a phone the keyboard would cover what happens next.
+    if (matchMedia("(pointer: coarse)").matches) e.currentTarget.querySelector("input")?.blur();
   };
   return (
     <div className="try">

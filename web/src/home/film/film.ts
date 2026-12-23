@@ -18,7 +18,7 @@ import { LENGTH, along, alongSoft, markField } from "./mark";
 import { clamp, docTop, followScroll, inOut, lerp, outQuint, play, prefersReduced, smooth, span, spline } from "./math";
 import { Scene, type Camera, type Vec3 } from "./scene";
 import { air, backdrop, behind, css, skyAt, sunHeight, wantsInk } from "./sky";
-import { CAM, FILM, LIGHT, MARK_UNTIL, NIGHT, OPEN, PACE, RISE, TALL, TIME, WORD_FROM } from "./timeline";
+import { CAM, FILM, FILM_SCREENS, LIGHT, MARK_UNTIL, NIGHT, OPEN, PACE, RISE, TALL, TIME, WORD_FROM } from "./timeline";
 import { WORD_W, buildWord, type Word } from "./word";
 
 export interface Film {
@@ -61,6 +61,12 @@ const ease = (a: number, b: number, dt: number, ms: number) => b + (a - b) * Mat
  */
 const show = (o: number) => Math.max(o, 0.002).toFixed(3);
 
+/** The same condition as in home.css. */
+const LOW = "(max-height: 499px) and (min-aspect-ratio: 13/10)";
+
+/** Room for the menu where the slip hangs right under it. */
+const MENU = 60;
+
 const TAKE = 3600;
 const PULSE_EVERY = 7500;
 const PULSE_RUN = 3600;
@@ -84,6 +90,8 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
   const header = q(".hdr");
   const bar = q(".hdr-bar");
   const behindAll = q(".backdrop");
+  const stills = Array.from(root.querySelectorAll<HTMLElement>(".stills > div"));
+  const barColour = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const clock = q(".clock");
   const dialEl = q(".dial");
   const arc = q(".arc");
@@ -161,6 +169,37 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     // Top and bottom of the page's own filled buttons.
     leads: [] as [number, number][],
     capEnd: [] as number[],
+    /** Right end of the last caption's text. */
+    capRight: 0,
+    // A phone's demo in the hero: how far the page has made room for it, and whether it should.
+    demo: 0,
+    demoOn: false,
+    // Where the page was when the visitor pushed.
+    pushY: 0,
+    barAt: 0,
+  };
+  /*
+   * Where things are down the page, measured when something changes size and not
+   * on every frame. `screen` is the height of one screen as the stylesheet means it
+   * (svh). The window's own height will not do: on a phone it changes whenever the
+   * address bar comes or goes, and the hours would jump with it.
+   */
+  const at = {
+    screen: innerHeight,
+    /** Upright phone, a phone on its side (too low for text above the lake, so it stands beside it), or anything wider. */
+    form: "wide" as "phone" | "low" | "wide",
+    film: 0,
+    /** The film's last position before it unpins. */
+    over: 0,
+    stops: [] as number[],
+    promise: 0,
+    notesEnd: 0,
+    /** Scroll positions between which the word comes out of the lake. */
+    rise: [0, 1] as [number, number],
+    /** The hero's camera distance and height on the picture that put the stone into that space. */
+    fit: null as { dist: number; sy: number } | null,
+    /** The same, lower and smaller, while a push is shown above the stone. */
+    fitDemo: null as { dist: number; sy: number } | null,
   };
   if (scene.ok) {
     void markField().then(({ size, data }) => {
@@ -180,6 +219,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       if (!w || gone) return;
       scene.addMap("uWord", w.w, w.h, w.data);
       st.word = w;
+      measure();
       paint();
     });
   });
@@ -201,32 +241,32 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
   void document.fonts.ready.then(measureArc);
 
   const tauAt = (y: number) => {
-    if (!film) return 0;
-    const vh = innerHeight;
-    const start = docTop(film);
-    const end = start + film.offsetHeight - vh;
-    if (y < start) return span(y, 0, start);
-    if (y < end) return spline((y - start) / vh, PACE)[0];
-    let prev = end;
+    if (y < at.film) return span(y, 0, at.film);
+    if (y < at.over) return spline((y - at.film) / at.screen, PACE)[0];
+    let prev = at.over;
     let tau = 1 + FILM;
-    for (const [i, s] of stops.entries()) {
-      if (!s) break;
-      const at = docTop(s) + (i === 3 ? vh * 0.4 : 0);
+    for (const [i, top] of at.stops.entries()) {
       if (i === 0) {
-        prev = Math.max(end, at);
+        prev = Math.max(at.over, top);
         if (y < prev) return tau;
         continue;
       }
-      if (y < at) return tau + span(y, prev, at);
-      prev = at;
+      if (y < top) return tau + span(y, prev, top);
+      prev = top;
       tau++;
     }
     return tau;
   };
+  /** The scroll position of a place between two of the stops after the film. */
+  const yOf = (tau: number) => {
+    const i = Math.min(2, Math.floor(tau - 9));
+    const from = i === 0 ? Math.max(at.over, at.stops[0]) : at.stops[i];
+    return lerp(from, at.stops[i + 1], tau - 9 - i);
+  };
 
   /** Page position at which the clock shows a time. The clock only ever runs forward down the page, so halving finds it. */
   const placeOf = (min: number) => {
-    let [a, b] = [0, PACE[PACE.length - 1][0]];
+    let [a, b] = [0, FILM_SCREENS];
     for (let i = 0; i < 26; i++) {
       const mid = (a + b) / 2;
       if (spline(spline(mid, PACE)[0], TIME)[0] < min) a = mid;
@@ -234,25 +274,103 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     }
     // Several places show 02:14; the night starts at the last of them.
     if (min <= PUSHED) {
-      [a, b] = [0, PACE[PACE.length - 1][0]];
+      [a, b] = [0, FILM_SCREENS];
       for (let i = 0; i < 26; i++) {
         const mid = (a + b) / 2;
         if (spline(mid, PACE)[0] < NIGHT[0]) a = mid;
         else b = mid;
       }
     }
-    return (film ? docTop(film) : 0) + b * innerHeight;
+    return at.film + b * at.screen;
+  };
+
+  /** The corners of the stone, for finding its place on screen. */
+  const corners = [-2.9, 2.9].flatMap((x) => [-2.9, 2.9].flatMap((z) => [0, 0.98].map((y): Vec3 => [x, y, z])));
+  /** The hero's camera, moved back and up or down until the stone stands between two heights of the page. */
+  const fitStone = (top: number, bottom: number) => {
+    const [, az, el, dist, foc, sx, sy] = TALL[0];
+    const cam: Camera = { at: [0, 0.2, 0], az, el, dist, foc, sx, sy };
+    for (let i = 0; i < 6; i++) {
+      const ys = corners.map((c) => scene.project(c, cam)[1]);
+      const [a, b] = [Math.min(...ys), Math.max(...ys)];
+      cam.dist = clamp((cam.dist * (b - a)) / Math.max(40, bottom - top), 17, 44);
+      cam.sy += ((a + b) / 2 - (top + bottom) / 2) / (cv.clientHeight / 2);
+    }
+    return { dist: cam.dist, sy: cam.sy };
+  };
+
+  /** Finds everything's place again. Run when the window, a font or a card has changed size. */
+  const measure = () => {
+    if (!film) return;
+    at.screen = film.querySelector<HTMLElement>(".film-in")?.offsetHeight || innerHeight;
+    at.form = matchMedia(LOW).matches ? "low" : innerWidth < 800 ? "phone" : "wide";
+    at.film = docTop(film);
+    at.over = at.film + film.offsetHeight - at.screen;
+    at.stops = stops.flatMap((s, i) => (s ? [docTop(s) + (i === 3 ? at.screen * 0.4 : 0)] : []));
+    at.promise = promise ? docTop(promise) : 0;
+    at.notesEnd = notes ? docTop(notes) + notes.offsetHeight : 0;
+    const foot = q(".hero-foot");
+    const button = q(".hero-foot > .btn");
+    at.fit = at.fitDemo = null;
+    if (at.form === "phone" && foot && button) {
+      at.fit = fitStone(st.h1End - 2, docTop(foot) + 2);
+      at.fitDemo = fitStone(st.h1End + st.slipH + 14, docTop(button) - 8);
+    }
+    if (at.stops.length === 4) {
+      // The word starts once the last lines are clear of the water it comes out of, and so never stands behind them.
+      const w = st.word;
+      const cam = wordCamera();
+      const water = scene.project([0, 0, 0.17], cam)[1];
+      const top = w ? scene.project([0, w.top + w.low, 0.17], cam)[1] : water - 120;
+      const from = Math.max(yOf(RISE[0]), at.notesEnd - water + 28);
+      at.rise = [from, Math.max(yOf(RISE[1]), from + (water - top) * 1.6)];
+    }
+  };
+  /** Width of the picture for a height of one. */
+  const across = () => innerWidth / Math.max(1, cv.clientHeight);
+  /** An upright tablet shows less to the sides than the shot was framed for: the camera steps back until it all fits. */
+  const narrower = () => (at.form === "wide" ? clamp(across() / 1.25, 0.5, 1) : 1);
+  /** How far back the camera stands for the word. It is as wide as the window lets it be. */
+  const wordDistance = (foc: number) => {
+    const aspect = across();
+    const share = { phone: 0.88, low: 0.44, wide: 0.8 }[at.form];
+    return (WORD_W / 2 / share / (at.form === "low" ? aspect : Math.min(aspect, 1.75))) * foc;
+  };
+  const keys = () => (at.form === "phone" ? TALL : CAM);
+  /**
+   * How far the picture is moved to the side, in half screen heights. A phone on its
+   * side has more of those across, and everything stands in the half without text.
+   */
+  const aside = (tau: number, sx: number, word: number) => {
+    if (at.form !== "low") return sx * narrower();
+    const aspect = across();
+    const told = smooth(span(tau, 0.4, 1)) * (1 - smooth(span(tau, 5.6, 6.4)));
+    return lerp(((sx + 0.55 * told) * aspect) / 1.6, 0.47 * aspect, word);
+  };
+  const wordCamera = (): Camera => {
+    const [az, el, , foc, sx, sy] = spline(12, keys());
+    return { at: [0, 1, 0], az, el, dist: wordDistance(foc), foc, sx: aside(12, sx, 1), sy };
   };
 
   const paint = (cut = false) => {
     const { tau, take } = st;
-    const v = spline(tau, innerWidth < 800 ? TALL : CAM);
+    const phone = at.form === "phone";
+    const low = at.form === "low";
+    const v = spline(tau, keys());
+    if (at.fit && at.fitDemo && tau < 0.6) {
+      // On a phone the hero's text decides where the stone can stand.
+      const k = 1 - smooth(span(tau, 0, 0.6));
+      v[2] = lerp(v[2], lerp(at.fit.dist, at.fitDemo.dist, smooth(st.demo)), k);
+      v[5] = lerp(v[5], lerp(at.fit.sy, at.fitDemo.sy, smooth(st.demo)), k);
+    }
     // Reduced motion keeps the camera still, but the hours still pass: that is colour, not movement.
     const inNight = st.raw >= NIGHT[0] && st.raw <= NIGHT[1];
     const time = spline(inNight ? st.raw : tau, TIME)[0];
-    const real = skyAt(time);
-    // The plain sky that stands in has no glow around the sun, so nothing may be chosen for one.
-    const sky = scene.ok ? real : { ...real, warm: [0, 0, 0] as Vec3 };
+    // Without the scene a few pictures stand in, each with the light of its own hour, and no glow around the sun.
+    const picture = scene.ok || tau < 0.55 ? -1 : tau < 6.1 ? 0 : tau < 7.5 ? 1 : st.y < at.over + at.screen * 0.12 ? 2 : tau > 11.7 ? 3 : -1;
+    const sky = scene.ok
+      ? skyAt(time)
+      : { ...skyAt(picture === 1 ? Math.min(time, 240) : picture === 2 ? NINE : time), warm: [0, 0, 0] as Vec3 };
 
     const told = spline(tau, LIGHT)[0];
     // The opening belongs to the hero: whoever jumps ahead of it does not take it along.
@@ -267,22 +385,22 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     const near = alongSoft(prog, 0.35, 1.1);
     const settle = (1 - outQuint(take)) * (1 - smooth(span(tau, 0.4, 1)));
     const lean = 1 - 0.65 * smooth(span(tau, 0.4, 1.2));
-    const [vw, vh] = [innerWidth, innerHeight];
-    // The word is as wide as the window lets it be, so the camera stands back on narrow screens.
+    const [vw, vh] = [innerWidth, at.screen];
+    const { over } = at;
     const w = st.word;
     const word = smooth(span(tau, WORD_FROM - 0.5, WORD_FROM));
-    const back = (WORD_W / 2 / (vw < 800 ? 0.88 : 0.8) / Math.min(vw / vh, 1.75)) * v[3];
+    const back = wordDistance(v[3]);
     const obj = tau < MARK_UNTIL ? 1 : tau > WORD_FROM && st.word ? 2 : 0;
     // As the film unpins, the mark leaves with the night. Once it is out of sight the view drifts back to the middle.
-    const over = film ? docTop(film) + film.offsetHeight - vh : 0;
-    const leave = smooth(span(st.y, over, over + vh * 0.75)) * (1 - smooth(span(tau, MARK_UNTIL, 10.4)));
+    // On a phone it stands over the clock, so it has to be gone before the clock comes up to it.
+    const leave = smooth(span(st.y, over, over + vh * (phone ? 0.3 : 0.75))) * (1 - smooth(span(tau, MARK_UNTIL, 10.4)));
     let cam: Camera = {
       at: [near[0] * f, lerp(lerp(0.2, 0.35, f), 1, word), near[2] * f],
       az: v[0] - 22 * settle + st.mx * 3.2 * lean,
       el: v[1] + 12 * settle - st.my * 1.8 * lean,
-      dist: lerp(v[2], back, word) + 7 * settle,
+      dist: lerp(v[2] / narrower(), back, word) + 7 * settle,
       foc: v[3],
-      sx: v[4] - 2.4 * leave,
+      sx: aside(tau, v[4], word) - 2.4 * leave,
       sy: v[5],
     };
     if (st.bridge < 1 && st.pose) {
@@ -318,7 +436,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
         uLamp: sky.lamp * (1 - dark),
         uHead: obj === 1 ? 1 - arrived : 0,
         uObj: Math.min(obj, 1),
-        uRise: w ? lerp(-w.top - 0.1, w.low - 0.05, outQuad(span(tau, RISE[0], RISE[1]))) : 0,
+        uRise: w ? lerp(-w.top - 0.1, w.low - 0.05, outQuad(span(st.y, at.rise[0], at.rise[1]))) : 0,
         uWordTop: w?.top ?? 0,
         uWordLow: w?.low ?? 0,
         uWordBox: w?.box ?? [1, 1, 0],
@@ -341,55 +459,69 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       behindAll.style.background = backdrop(sky, 0.5 - (Math.tan((cam.el * Math.PI) / 180) * cam.foc + cam.sy) / 2);
     }
 
+    if (!scene.ok) stills.forEach((el, i) => el.toggleAttribute("data-on", i === picture));
+
     // Type takes whichever of ink or paper reads better on what is behind it, each piece for itself.
     const ink = (el: HTMLElement | null, x: number, y: number) =>
       el?.toggleAttribute("data-ink", wantsInk(behind(sky, scene.view(x, y))));
     ink(header, vw * 0.7, 40);
     // Where the page's own text passes under the menu, the menu stands on a strip of the sky behind it.
-    const passing = (tau < 1 && st.y > st.h1Top - (header?.offsetHeight ?? 0)) || (st.y > over && tau < 11.84);
+    const passing = (tau < 1 && st.y > st.h1Top - (header?.offsetHeight ?? 0)) || (st.y > over && st.y < at.notesEnd);
     header?.toggleAttribute("data-bar", passing);
     if (bar && passing) {
       // Halfway between the sky's colour at the edge and in the middle.
       const [edge, mid] = [0, 0.5].map((x) => air(sky, scene.view(vw * x, 40)));
       bar.style.backgroundColor = css(edge.map((c, i) => (c + mid[i]) / 2) as Vec3);
     }
-    ink(sleep, vw * 0.22, vw < 800 ? 126 : vh * 0.22);
-    ink(clock, vw * 0.76, vh * (vw < 800 ? 0.8 : 0.735));
+    // The phone browser's own bar takes the colour of the sky it borders on. Asked for sparingly: each change repaints it.
+    if (barColour && performance.now() - st.barAt > 180) {
+      const top = css(air(sky, scene.view(vw * 0.5, 2)));
+      if (top !== barColour.content) {
+        barColour.content = top;
+        st.barAt = performance.now();
+      }
+    }
+    ink(sleep, vw * 0.22, phone ? 126 : vh * (low ? 0.3 : 0.22));
+    ink(clock, vw * 0.76, vh * (phone ? 0.8 : 0.735));
     ink(arc, vw * 0.76, vh * 0.92);
-    ink(close, vw * 0.5, vh * 0.26);
+    ink(close, vw * (low ? 0.25 : 0.5), vh * 0.26);
     notes?.toggleAttribute("data-dusk", tau > 11 && !wantsInk(behind(sky, scene.view(vw * 0.3, clamp(st.notesAt - st.y, 0, vh)))));
 
     if (slip && slipIn && pole && flap) {
       const flying = st.run < FLY;
-      const at = scene.project(along(flying ? 0 : prog, 0.56));
+      const spot = scene.project(along(flying ? 0 : prog, 0.56));
       const e = flying ? smooth(span(st.run, 0, FLY)) : 1;
       // The slip leans to whichever side has room, slides across its pole as the light crosses the screen, and never leaves it.
       const wide = st.slipW;
-      const left = clamp(at[0] - smooth(span(at[0] / vw, 0.55, 0.95)) * wide, 12, vw - wide - 12);
-      const side = (at[0] - left) / wide;
-      const mast = vw < 800 ? 10 : vh < 760 ? 14 : 64;
-      // On a phone the form scrolls through the slip's place, so the slip waits until it has passed.
-      const inHero = !st.sent ? 0 : vw < 800 ? 1 - smooth(span(tau, 0.05, 0.2)) : 1;
+      const left = clamp(spot[0] - smooth(span(spot[0] / vw, 0.55, 0.95)) * wide, low ? vw * 0.5 : 12, vw - wide - 12);
+      const side = (spot[0] - left) / wide;
+      const mast = phone ? 10 : vh < 760 ? 14 : 64;
+      // On a phone the page makes room for the slip only while the push is shown. Scrolling on puts it away.
+      const y = phone && tau < 0.9 ? scrollY : st.y;
+      const inHero = !st.sent ? 0 : phone ? (st.demoOn ? 1 : st.demo) * (1 - smooth(span(y - st.pushY, 40, 130))) : 1;
       const on = Math.max(inHero, smooth(span(tau, 0.9, 1.15))) * (1 - smooth(span(tau, 5.85, 6.1))) * (1 - st.away);
       // In a short window it stays under the headline and covers the stone instead.
       // On a phone the captions reach further down, so there it stays under them as well.
       const step = clamp(tau - 1, 0, caps.length - 1);
       const [cap, next] = [st.capEnd[Math.floor(step)] ?? 0, st.capEnd[Math.ceil(step)] ?? 0];
-      const under = tau < 0.5 ? st.h1End - st.y + 6 : vw < 800 ? lerp(cap, next, smooth(span(step % 1, 0.8, 1))) + 12 : 0;
+      const below = tau < 0.5 ? st.h1End - y + 6 : phone ? lerp(cap, next, smooth(span(step % 1, 0.8, 1))) + 18 : 0;
+      // Beside the text it only has to stay clear of the menu.
+      const under = low ? MENU : below;
       const roof = under > 0 ? under + st.slipH + mast : 0;
-      // Open: in the hero once the push has landed, and again in the film. A short phone has no room for it in the hero.
-      const roomy = vw >= 800 || vh >= 800;
+      // Open: in the hero once the push has landed, and again in the film.
       const inFilm = reduced ? Number(tau > OPEN[0]) : smooth(span(tau, OPEN[0], OPEN[1]));
-      const fold = Math.max(roomy ? st.open * (1 - smooth(span(tau, 0.04, 0.3))) : 0, inFilm);
+      const fold = Math.max(st.open * (1 - smooth(span(tau, 0.04, 0.3))), inFilm);
       // The flap falls towards the reader. On wide screens the slip rises as it opens, so the stone stays in view.
-      let rise = vw < 800 ? 0 : st.slipH * fold;
-      let px = lerp(st.from[0], at[0], e);
-      let py = Math.max(lerp(st.from[1], at[1], e) - Math.sin(e * Math.PI) * 60, roof * e);
+      let rise = phone || low ? 0 : st.slipH * fold;
+      let px = lerp(st.from[0], spot[0], e);
+      let py = Math.max(lerp(st.from[1], spot[1], e) - Math.sin(e * Math.PI) * 60, roof * e);
       let hold = mast * e;
-      if (vw >= 800 && inFilm > 0) {
-        // Posted: the message lets go of the stone and hangs clear of the caption.
-        px = lerp(px, vw * (vw < 1100 ? 0.61 : 0.575) + side * wide, inFilm);
-        py = lerp(py, vh * 0.2 + 2 * st.slipH, inFilm);
+      if (!phone && inFilm > 0) {
+        // Posted: the message lets go of the stone and hangs clear of the caption: beside it, or below where there is no room.
+        const edge = Math.min(vw * (vw < 1100 ? 0.61 : 0.575), vw - wide - (low ? 16 : 36));
+        const top = low ? MENU : Math.max(vh * 0.2, edge < st.capRight + 12 ? st.capEnd[4] + 28 : 0);
+        px = lerp(px, edge + side * wide, inFilm);
+        py = lerp(py, top + 2 * st.slipH, inFilm);
         hold *= 1 - inFilm;
         rise = st.slipH * inFilm;
       }
@@ -402,7 +534,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       slipIn.style.transform = `translate(${(-100 * side * e).toFixed(2)}%, calc(-100% - ${(hold + rise).toFixed(1)}px))`;
       pole.style.transform = `scaleY(${(hold / 64).toFixed(3)})`;
       const far = flying ? 0 : prog / LENGTH;
-      const count = [0.24, 0.46, 0.68, 0.985].filter((at) => far > at).length;
+      const count = [0.24, 0.46, 0.68, 0.985].filter((mark) => far > mark).length;
       if (count !== st.stamped) {
         stamps.forEach((el, i) => el.toggleAttribute("data-on", i < count));
         slip.toggleAttribute("data-filled", count > 2);
@@ -434,7 +566,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     });
     if (clock) {
       // Gone before the page carries it up under the menu.
-      const on = smooth(span(tau, 0.85, 1.15)) * (1 - smooth(span(st.y, over + vh * 0.06, over + vh * 0.42))) * smooth(st.bridge);
+      const on = smooth(span(tau, 0.85, 1.15)) * (1 - smooth(span(st.y, over + vh * 0.06, over + vh * (phone ? 0.34 : 0.42)))) * smooth(st.bridge);
       // Full size for the whole stretch it can be dragged in, so it never changes under a hand.
       const grow = smooth(span(tau, 5.8, NIGHT[0]));
       clock.style.opacity = show(on);
@@ -443,8 +575,8 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
         const min = clamp(time, PUSHED, NINE);
         arc.style.opacity = show(on * smooth(span(grow, 0.6, 1)));
         dialEl.toggleAttribute("data-live", grow > 0.9 && on > 0.6);
-        const at = `translate(${(((min - PUSHED) / (NINE - PUSHED)) * st.arcW).toFixed(2)}px, ${arcY(min).toFixed(2)}px)`;
-        discs.forEach((c) => (c.style.transform = at));
+        const spot = `translate(${(((min - PUSHED) / (NINE - PUSHED)) * st.arcW).toFixed(2)}px, ${arcY(min).toFixed(2)}px)`;
+        discs.forEach((c) => (c.style.transform = spot));
         const whole = Math.round(min);
         if (whole !== st.minute) {
           st.minute = whole;
@@ -460,8 +592,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       sleep.style.transform = `translate3d(0, ${((1 - o) * 16).toFixed(1)}px, 0)`;
     }
     if (promise && words.length) {
-      const top = docTop(promise);
-      const r = span(st.y, top - innerHeight * 0.45, top + innerHeight * 0.28) * (words.length + 6);
+      const r = span(st.y, at.promise - vh * 0.45, at.promise + vh * 0.28) * (words.length + 6);
       words.forEach((w, i) => {
         w.style.opacity = lerp(0.24, 1, span(r, i, i + 5)).toFixed(3);
       });
@@ -479,6 +610,23 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       else l.removeAttribute("aria-current");
     });
   };
+
+  const remeasure = () => {
+    st.slipW = slipIn?.offsetWidth ?? 0;
+    st.slipH = slipIn?.offsetHeight ?? 0;
+    const h1 = q("h1");
+    st.notesAt = notes ? docTop(notes) + notes.offsetHeight / 2 : 0;
+    st.h1Top = h1 ? docTop(h1) : 0;
+    st.h1End = h1 ? docTop(h1) + h1.offsetHeight : 0;
+    st.leads = leads.map((b) => [docTop(b), docTop(b) + b.offsetHeight]);
+    st.capEnd = caps.map((c) => c.offsetTop + c.offsetHeight);
+    const [cap, line] = [caps.at(-1), caps.at(-1)?.querySelector("p")];
+    st.capRight = cap && line ? cap.offsetLeft + line.offsetWidth : 0;
+    measure();
+    measureArc();
+  };
+  // Before the first frame, which would otherwise not know where it is on the page.
+  remeasure();
 
   const follow = followScroll((y, moving) => {
     // Around the film the header would cross large text, so it leaves on the way down and returns on the way up.
@@ -514,6 +662,8 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     st.snap = clamp(st.snap + (st.moving ? -dt / 120 : dt / 320));
     st.mx = ease(st.mx, st.tx, dt, 260);
     st.my = ease(st.my, st.ty, dt, 260);
+    st.demo = ease(st.demo, st.demoOn ? 1 : 0, dt, 150);
+    if (Math.abs(st.demo - Number(st.demoOn)) < 0.002) st.demo = Number(st.demoOn);
     const lampOn = skyAt(spline(tau, TIME)[0]).lamp;
     const wall = tau > WORD_FROM;
     const seen = st.px >= 0 && lampOn > 0.01;
@@ -527,11 +677,13 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     st.aim[2] = over * lampOn;
     st.ptr = [ease(st.ptr[0], st.aim[0], dt, 90), ease(st.ptr[1], st.aim[1], dt, 90), ease(st.ptr[2], st.aim[2], dt, 160)];
 
-    if (!document.hidden) paint();
+    // While the page travels the scroll paints every frame already.
+    if (!document.hidden && !follow.running()) paint();
     const busy =
       open ||
       st.pulse > -1 ||
       (st.moving ? st.snap > 0 : st.snap < 1) ||
+      st.demo !== Number(st.demoOn) ||
       Math.abs(st.mx - st.tx) + Math.abs(st.my - st.ty) > 0.003 ||
       Math.abs(st.ptr[2] - st.aim[2]) > 0.004 ||
       (st.aim[2] > 0 && Math.hypot(st.ptr[0] - st.aim[0], st.ptr[1] - st.aim[1]) > 0.004);
@@ -542,14 +694,31 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     if (!reduced) raf ||= requestAnimationFrame(tick);
   };
   let stopRun = () => undefined as void;
+  /** Makes room for the push on a phone, or gives the room back. */
+  const makeRoom = (on: boolean) => {
+    st.demoOn = on;
+    root.toggleAttribute("data-demo", on);
+    wake();
+  };
   const push = (field: DOMRect) => {
     stopRun();
+    // The ink of an earlier push goes with the old slip, and does not fade from the new one.
+    slip?.setAttribute("data-fresh", "");
+    requestAnimationFrame(() => requestAnimationFrame(() => slip?.removeAttribute("data-fresh")));
+    const phone = at.form === "phone";
+    if (phone) {
+      makeRoom(true);
+      st.pushY = scrollY;
+    }
+    // Where the form is further down than the stone, the page goes back up to show it.
+    if (at.form !== "wide" && scrollY > 4) scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
     st.sent = true;
     st.pulse = -1;
     st.from = [field.left, field.bottom];
     // Reduced motion: the slip is simply there, at the end of the line.
     if (reduced) {
       st.open = 1;
+      st.demo = Number(phone);
       paint();
       return;
     }
@@ -568,6 +737,10 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
         stopRun = play(1350, (t) => inOut(span(t, 0.3, 1)), (t) => {
           st.open = t;
           paint();
+        }, () => {
+          if (!phone) return;
+          // Long enough to read it. Then it folds back, and the hero's text returns.
+          stopRun = play(3900, (t) => 1 - inOut(span(t, 0.86, 1)), (t) => (st.open = t), () => makeRoom(false));
         });
       },
     );
@@ -641,7 +814,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
         st.held = true;
         follow.hold(true);
         const y0 = placeOf(PUSHED);
-        const y1 = docTop(film) + film.offsetHeight - innerHeight;
+        const y1 = at.over;
         const y2 = docTop(morning);
         scrollTo({ top: y0, behavior: "instant" });
         const sine = (t: number) => 0.5 - Math.cos(Math.PI * t) / 2;
@@ -685,15 +858,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
   }
 
   const ro = new ResizeObserver(() => {
-    st.slipW = slipIn?.offsetWidth ?? 0;
-    st.slipH = slipIn?.offsetHeight ?? 0;
-    const h1 = q("h1");
-    st.notesAt = notes ? docTop(notes) + notes.offsetHeight / 2 : 0;
-    st.h1Top = h1 ? docTop(h1) : 0;
-    st.h1End = h1 ? docTop(h1) + h1.offsetHeight : 0;
-    st.leads = leads.map((b) => [docTop(b), docTop(b) + b.offsetHeight]);
-    st.capEnd = caps.map((c) => c.offsetTop + c.offsetHeight);
-    measureArc();
+    remeasure();
     paint();
   });
   ro.observe(cv);

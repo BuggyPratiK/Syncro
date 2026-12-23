@@ -15,6 +15,7 @@ const startFilm = vi.hoisted(() => vi.fn());
 vi.mock("./film/film", () => ({ startFilm }));
 
 beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} });
   startFilm.mockReset().mockReturnValue(film);
   film.push.mockReset();
@@ -108,10 +109,23 @@ describe("the channel", () => {
     await user.unhover(question);
     expect(question).toHaveAttribute("aria-pressed", "true");
     expect(container.querySelector("#talk-0 [data-lit]")).toHaveTextContent("pushed by you");
-    expect(screen.getByText("You did. The message starts with the name.")).toBeInTheDocument();
+    const answer = "You did. The message starts with the name.";
+    expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain(answer);
+    // In words under the question as well, for a phone, where the lit line can be off screen.
+    expect(container.querySelector(".ask-a[data-on]")).toHaveTextContent(answer);
     await user.click(question);
     await user.unhover(question);
     expect(container.querySelector("[data-lit]")).toBeNull();
+  });
+});
+
+describe("on a phone", () => {
+  it("puts the keyboard away so the push can be seen", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const { user } = await open();
+    const field = screen.getByLabelText("Try it with a commit of your own");
+    await user.type(field, "fix{Enter}");
+    expect(field).not.toHaveFocus();
   });
 });
 
@@ -149,7 +163,36 @@ describe("the counter", () => {
     for (let i = 0; i < 100; i++) fireEvent.click(send);
     expect(arrived()).toBe("99");
     expect(send).toHaveAttribute("aria-disabled", "true");
-    expect(container.querySelector(".twice-n:last-of-type [data-digit]")).toHaveAttribute("data-digit", "1");
+    expect(container.querySelectorAll(".twice-n")[1].querySelector("[data-digit]")).toHaveAttribute("data-digit", "1");
+  });
+
+  it("stamps each copy and lays it on the pile, however fast they are sent", async () => {
+    const { container } = await open();
+    const send = screen.getByRole("button", { name: "Send the same push again" });
+    const moving = () => container.querySelectorAll(".copy:not(.copy-first)");
+    const pile = () => container.querySelectorAll(".pile i").length;
+    // React listens for the older name where, as in jsdom, there is no AnimationEvent.
+    const ended = (el: Element) => fireEvent(el, new Event("webkitAnimationEnd", { bubbles: true }));
+    fireEvent.click(send);
+    fireEvent.click(send);
+    expect(moving()).toHaveLength(2);
+    expect(moving()[0]).toHaveTextContent("Already claimed");
+    expect(pile()).toBe(0);
+    // The stamp's own animation ends first and must not count as the slip's.
+    ended(moving()[0].querySelector("b")!);
+    expect(moving()).toHaveLength(2);
+    ended(moving()[0]);
+    expect([moving().length, pile()]).toEqual([1, 1]);
+    ended(moving()[0]);
+    expect([moving().length, pile()]).toEqual([0, 2]);
+  });
+
+  it("puts copies straight on the pile under reduced motion", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const { container } = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Send the same push again" }));
+    expect(container.querySelector(".copy:not(.copy-first)")).toBeNull();
+    expect(container.querySelectorAll(".pile i")).toHaveLength(1);
   });
 });
 

@@ -513,7 +513,62 @@ body {
   font-size: 1.1875rem;
   line-height: 1.5;
 }
-/* The hero of the scene as a picture, for browsers that cannot draw it. It is only downloaded there. */
+/*
+ * The scene as pictures, for browsers that cannot draw it. They are only downloaded
+ * there. The hero's goes with the page; the others stay in place and follow one
+ * another as the hours do (film.ts sets which one shows).
+ */
+.home .stills {
+  display: none;
+}
+.home[data-still] .stills {
+  display: block;
+}
+.home .stills > div {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100lvh;
+  background: 50% 50% / cover no-repeat;
+  opacity: 0;
+  transition: opacity 420ms linear;
+}
+.home .stills > [data-on] {
+  opacity: 1;
+}
+.home[data-still] .stills > :nth-child(1) {
+  background-image: url("./still/push-wide.webp");
+}
+.home[data-still] .stills > :nth-child(2) {
+  background-image: url("./still/night-wide.webp");
+}
+.home[data-still] .stills > :nth-child(3) {
+  background-image: url("./still/morning-wide.webp");
+}
+.home[data-still] .stills > :nth-child(4) {
+  background-image: url("./still/word-wide.webp");
+}
+@media (max-width: 799px) and (max-aspect-ratio: 13/10) {
+  .home[data-still] .stills > :nth-child(1) {
+    background-image: url("./still/push-tall.webp");
+  }
+  .home[data-still] .stills > :nth-child(2) {
+    background-image: url("./still/night-tall.webp");
+  }
+  .home[data-still] .stills > :nth-child(3) {
+    background-image: url("./still/morning-tall.webp");
+  }
+  .home[data-still] .stills > :nth-child(4) {
+    background-image: url("./still/word-tall.webp");
+  }
+}
+/* A slip has no light to ride there, so it hangs free. */
+.home[data-still] .slip {
+  visibility: visible;
+}
+.home[data-still] .slip-pole {
+  visibility: hidden;
+}
 .home .hero {
   position: relative;
 }
@@ -531,7 +586,7 @@ body {
   display: block;
   background-image: url("./still/hero-wide.webp");
 }
-@media (max-width: 799px) {
+@media (max-width: 799px) and (max-aspect-ratio: 13/10) {
   .home[data-still] .hero-still {
     background-image: url("./still/hero-tall.webp");
     background-position: 50% 50%;
@@ -579,9 +634,9 @@ body {
 }
 /* Film */
 .home .film {
-  /* 5 screens of scroll and the screen itself; see PACE in film.ts. */
-  height: 600vh;
-  height: 600svh;
+  /* 5.6 screens of scroll and the screen itself; see FILM_SCREENS in film/timeline.ts. */
+  height: 660vh;
+  height: 660svh;
 }
 .home .film-in {
   position: sticky;
@@ -730,8 +785,8 @@ body {
  */
 .home .wheel {
   display: block;
-  height: 0.89em;
-  margin: 0.06em -0.12em 0.25em;
+  height: 0.86em;
+  margin: 0.06em -0.12em 0.28em;
   padding-inline: 0.12em;
   overflow: hidden;
 }
@@ -1149,7 +1204,8 @@ body {
   justify-content: space-between;
   gap: 4px 32px;
   margin-top: -76px;
-  padding: 16px var(--edge);
+  /* Clear of a phone's gesture bar. */
+  padding: 16px var(--edge) calc(16px + env(safe-area-inset-bottom));
   font-size: 0.9375rem;
 }
 .home .ftr nav {
@@ -1267,7 +1323,7 @@ body {
   will-change: transform, opacity;
 }
 /* Nothing to ride until the stone is there. */
-.home:not([data-ready]) .slip {
+.home:not([data-ready], [data-still]) .slip {
   visibility: hidden;
 }
 .home .slip-pole {
@@ -1421,7 +1477,8 @@ body {
   scale: 1.7;
   filter: url("#ink");
   mix-blend-mode: multiply;
-  transition: opacity 90ms linear;
+  /* Its size goes back only once it is gone. */
+  transition: opacity 90ms linear, scale 0s 90ms;
 }
 .home .slip li:nth-child(2) b {
   --turn: 4deg;
@@ -1439,6 +1496,10 @@ body {
   opacity: 1;
   scale: 1;
   transition: opacity 60ms linear, scale 130ms cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+.home .slip[data-fresh] :is(li b, li span, .slip-stat) {
+  transition: none;
 }
 
 /* The folded message, in Discord's colours. */
@@ -1562,13 +1623,14 @@ body {
   visibility: hidden;
   opacity: 0;
   transform: translateY(10px);
-  transition: opacity 120ms linear, transform 0s 120ms, visibility 0s 120ms;
+  transition: opacity 90ms linear, transform 0s 90ms, visibility 0s 90ms;
 }
 .home .talk[data-on] {
   visibility: visible;
   opacity: 1;
   transform: none;
-  transition: opacity 220ms linear 60ms, transform 360ms var(--out) 60ms;
+  /* Starts when the old messages have gone, so the two are never read through each other. */
+  transition: opacity 180ms linear 90ms, transform 360ms var(--out) 90ms;
 }
 .home .post-pair {
   display: grid;
@@ -1623,6 +1685,30 @@ body {
 }
 .home .asks button:is([aria-pressed="true"], :focus-visible)::after {
   transform: none;
+}
+.home .ask-a {
+  display: none;
+}
+@media (max-width: 799px) {
+  .home .ask-a {
+    display: grid;
+    grid-template-rows: 0fr;
+    color: var(--soft);
+    opacity: 0;
+    transition: grid-template-rows 280ms var(--out), opacity 160ms linear;
+  }
+  .home .ask-a > p {
+    overflow: hidden;
+  }
+  .home .ask-a > p::after {
+    content: "";
+    display: block;
+    height: 10px;
+  }
+  .home .ask-a[data-on] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
 }
 @media (hover: hover) {
   .home .asks button:hover::after {
@@ -1795,34 +1881,130 @@ body {
   height: 1em;
   font-style: normal;
 }
-.home .gate {
+/* The way from "arrived" to "posted": a line with a gate in it. The digits stand on the same line. */
+.home .stage {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-self: end;
-  height: 56px;
-  /* The digits stand on this line. */
+  height: 128px;
   margin: 0 clamp(20px, 4vw, 64px) clamp(1.35rem, 3.3vw, 3.1rem);
   border-bottom: 1px solid var(--ink);
 }
-.home .gate > i {
+.home .stage-in,
+.home .stage-out {
+  position: relative;
+}
+.home .copy {
+  /* Where a copy comes in: a little before the line it slides on, clear of the number. */
+  --start: -34%;
+  position: absolute;
+  right: 5px;
+  bottom: 0;
+  display: grid;
+  align-content: center;
+  width: min(208px, 94%);
+  height: 60px;
+  padding: 0 14px;
+  border-radius: 2px;
+  background: #f4f1ea;
+  color: #14202e;
+  box-shadow: 0 10px 20px -10px rgb(28 26 23 / 0.45);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  transform-origin: 50% 100%;
+}
+.home .copy > span {
+  color: #55606e;
+  font: 500 0.75rem/1.4 var(--mono);
+}
+.home .copy em {
+  overflow: hidden;
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home .copy b {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  padding: 3px 7px 4px;
+  border: 1.5px solid;
+  border-radius: 3px;
+  background: rgb(244 241 234 / 0.82);
+  color: #b8301a;
+  font: 700 0.9375rem/1.1 "Instrument Sans Stamp", var(--sans);
+  rotate: -5deg;
+  filter: url("#ink");
+}
+.home .copy-first {
+  visibility: hidden;
+}
+/* Copies that got no further, lying on top of each other. */
+.home .pile {
+  position: absolute;
+  right: 5px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  width: min(208px, 94%);
+}
+.home .pile i {
+  height: 5px;
+  border-bottom: 1px solid #b9ae98;
+  border-radius: 1px;
+  background: #f4f1ea;
+  box-shadow: 0 1px 2px rgb(28 26 23 / 0.18);
+}
+.home .pile i:nth-child(3n + 1) {
+  transform: translateX(-5px);
+}
+.home .pile i:nth-child(3n + 2) {
+  transform: translateX(3px);
+}
+.home .pile i:nth-child(5n) {
+  transform: translateX(-9px);
+}
+/* Shut: the first push has gone through, and it is claimed. */
+.home .stage-gate {
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: 1px;
-  height: 100%;
+  width: 3px;
+  height: 88px;
+  margin-left: -1.5px;
   background: var(--ink);
+  transform-origin: 50% 0;
 }
-.home .gate-slip {
+.home .posted {
   position: absolute;
+  left: 10px;
   bottom: 0;
-  left: 0;
-  width: 50%;
-  opacity: 0;
-}
-.home .gate-slip {
   display: flex;
-  height: 32px;
-  color: var(--ink);
-  font: 500 0.8125rem/32px var(--mono);
+  gap: 10px;
+  align-items: center;
+  width: min(268px, 96%);
+  height: 60px;
+  padding: 0 14px;
+  border-left: 3px solid #2ea043;
+  border-radius: 4px 4px 0 0;
+  background: #313338;
+  color: #f2f3f5;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.home .posted > span:last-child {
+  min-width: 0;
+}
+.home .posted em {
+  display: block;
+  overflow: hidden;
+  color: #00a8fc;
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home .twice-act {
   grid-column: 1 / -1;
@@ -1830,7 +2012,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 28px;
-  margin-top: 32px;
+  margin-top: 28px;
 }
 .home .twice-act p {
   color: var(--soft);
@@ -1937,27 +2119,157 @@ body {
       transform: translateY(6px);
     }
   }
-  /* A second copy runs up to the gate and goes no further. */
-  .home .gate-slip {
-    animation: stopped 900ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* The first push goes through the open gate and is a message on the other side. Then the gate falls. */
+  .home .twice .copy-first {
+    visibility: visible;
+    opacity: 0;
   }
-  @keyframes stopped {
+  .home .twice .stage-gate {
+    opacity: 0;
+    transform: translateY(-46px);
+  }
+  .home .twice .posted {
+    opacity: 0;
+  }
+  .home .twice[data-in] .copy-first {
+    animation: copy-through 900ms cubic-bezier(0.45, 0, 0.55, 1) 200ms both;
+  }
+  .home .twice[data-in] .posted {
+    opacity: 1;
+    animation: copy-out 520ms var(--out) 900ms backwards;
+  }
+  .home .twice[data-in] .stage-gate {
+    opacity: 1;
+    transform: none;
+    transition: opacity 90ms linear 1280ms, transform 240ms cubic-bezier(0.5, 0, 0.9, 0.6) 1280ms;
+  }
+  .home .twice .stage-gate[data-hit] {
+    transition: none;
+    animation: gate-hit 260ms var(--out) 470ms;
+  }
+  @keyframes copy-through {
     0% {
       opacity: 0;
-      transform: translateX(0);
+      transform: translateX(var(--start));
     }
-    12% {
+    22% {
       opacity: 1;
     }
-    55%,
-    75% {
+    78% {
       opacity: 1;
-      transform: translateX(calc(100% - 7.4ch));
     }
     100% {
       opacity: 0;
-      transform: translateX(calc(100% - 7.4ch)) translateY(10px);
+      transform: translateX(46%);
     }
+  }
+  @keyframes copy-out {
+    from {
+      opacity: 0;
+      transform: translateX(-34%);
+    }
+  }
+  @keyframes gate-hit {
+    30% {
+      transform: translateX(3px);
+    }
+    60% {
+      transform: translateX(-1px);
+    }
+  }
+  /*
+   * A copy runs into the shut gate, gives a little, is stamped, and drops flat onto the
+   * pile. Its parts share one clock, so they stay together however often it is sent.
+   */
+  .home .copy:not(.copy-first) {
+    animation: copy-stopped 1560ms linear both;
+  }
+  .home .copy:not(.copy-first) b {
+    animation: copy-stamp 1560ms linear both;
+  }
+  @keyframes copy-stopped {
+    0% {
+      opacity: 0;
+      transform: translateX(var(--start));
+      animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.7);
+    }
+    10% {
+      opacity: 1;
+    }
+    30% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.2, 0, 0.3, 1);
+    }
+    37% {
+      transform: translateX(-12px) rotate(-2.5deg);
+      animation-timing-function: ease-in-out;
+    }
+    46%,
+    76% {
+      opacity: 1;
+      transform: translateX(-4px);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    94% {
+      transform: translateY(calc(var(--pile, 0) * -5px)) scaleY(0.08);
+      animation-timing-function: var(--out);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(calc(var(--pile, 0) * -5px)) scaleY(0.083);
+    }
+  }
+  @keyframes copy-stamp {
+    0%,
+    47% {
+      opacity: 0;
+      scale: 1.7;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+    55%,
+    80% {
+      opacity: 1;
+      scale: 1;
+    }
+    88%,
+    100% {
+      opacity: 0;
+      scale: 1;
+    }
+  }
+}
+
+@media (min-width: 1100px) {
+  .home .stage {
+    height: 150px;
+  }
+  .home .stage-gate {
+    height: 122px;
+  }
+  .home .copy,
+  .home .pile {
+    width: min(256px, 94%);
+  }
+  .home .copy {
+    --start: -46%;
+  }
+  .home .copy,
+  .home .posted {
+    height: 80px;
+    padding-inline: 18px;
+    font-size: 1.0625rem;
+  }
+  .home .copy > span {
+    font-size: 0.875rem;
+  }
+  .home .copy b {
+    top: 11px;
+    right: 12px;
+    font-size: 1.125rem;
+  }
+  .home .posted {
+    gap: 14px;
+    width: min(372px, 97%);
   }
 }
 
@@ -2010,16 +2322,32 @@ body {
     height: 64px;
   }
   .home .hdr nav {
-    gap: 18px;
+    gap: 16px;
+  }
+  .home .hdr .brand {
+    gap: 8px;
+    font-size: 1.375rem;
+  }
+  .home .hdr .btn {
+    gap: 9px;
+    padding: 0 12px 0 14px;
   }
   .home .hero {
-    padding-top: 96px;
+    padding-block: 86px 22px;
   }
   .home .hero-foot {
     max-width: 29rem;
   }
   .home .hero-foot p {
     font-size: 1.0625rem;
+  }
+  /* While a push is shown, its slip and message take the place of this text. */
+  .home .hero-foot > p {
+    transition: opacity 200ms linear 80ms;
+  }
+  .home[data-demo] .hero-foot > p {
+    opacity: 0;
+    transition-delay: 0s;
   }
   .home .try-note {
     min-height: 56px;
@@ -2029,27 +2357,6 @@ body {
   }
   .home .post-pair {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .home .slip-in {
-    width: 300px;
-  }
-  .home .slip-msg {
-    min-height: 0;
-    -webkit-line-clamp: 1;
-  }
-  .home .slip-face {
-    min-height: 112px;
-  }
-  .home .slip li b {
-    padding-inline: 3px;
-    font-size: 0.75rem;
-  }
-  .home .mini {
-    padding-block: 10px 8px;
-    font-size: 0.75rem;
-  }
-  .home .mini .post-foot {
-    display: none;
   }
   .home .pane-at {
     grid-area: auto;
@@ -2074,7 +2381,8 @@ body {
     grid-template-areas: "event time" "repo repo" "mark mark";
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
-    font-size: 0.8125rem;
+    gap: 4px 12px;
+    font-size: 0.75rem;
   }
   .home .log time {
     grid-area: time;
@@ -2089,23 +2397,58 @@ body {
   .home .log-mark {
     grid-area: mark;
   }
+  /* The way across gets the whole width, with each number under its own end. */
   .home .twice {
-    grid-template-columns: auto minmax(28px, 1fr) auto;
-    margin-top: 12vh;
+    grid-template-areas: "stage stage" "in out" "act act";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    margin-top: 10vh;
+  }
+  .home .stage-gate {
+    height: 76px;
+  }
+  .home .stage {
+    grid-area: stage;
+    height: 104px;
+    margin: 0;
+  }
+  .home .copy,
+  .home .posted {
+    height: 54px;
+    padding-inline: 10px;
+    font-size: 0.8125rem;
+  }
+  .home .copy > span,
+  .home .posted .post-app {
+    font-size: 0.6875rem;
+  }
+  /* From outside the screen: there is no number in its way here. */
+  .home .copy {
+    --start: -90%;
+  }
+  .home .copy b {
+    right: 5px;
+    top: 5px;
+    padding-inline: 5px;
+    font-size: 0.8125rem;
+  }
+  .home .posted {
+    left: 6px;
+    gap: 8px;
+  }
+  .home .posted .mini-av {
+    width: 24px;
+    height: 24px;
   }
   .home .twice-n {
-    gap: 8px;
+    gap: 10px;
+    padding: 6px 0 0 2px;
     font-size: 1rem;
+  }
+  .home .twice-n ~ .twice-n {
+    padding-left: 8px;
   }
   .home .count {
     font-size: 6.25rem;
-  }
-  .home .gate {
-    height: 40px;
-    margin-inline: 12px;
-  }
-  .home .gate-slip {
-    font-size: 0.6875rem;
   }
   .home .cap {
     max-width: none;
@@ -2130,8 +2473,93 @@ body {
   }
 }
 
+/*
+ * A phone on its side is too low for text above the lake: the text takes the left
+ * half and everything on the water the right one. film.ts asks the same question.
+ */
+@media (max-height: 499px) and (min-aspect-ratio: 13/10) {
+  .home .hero {
+    padding-block: 80px 24px;
+  }
+  .home h1 {
+    font-size: 3.5rem;
+  }
+  .home :is(.cap h3, .sleep, .close h2) {
+    font-size: 2.5rem;
+  }
+  .home .hero-foot {
+    max-width: 44vw;
+    margin-top: 14px;
+  }
+  .home :is(.hero-foot p, .cap p, .close p) {
+    font-size: 1rem;
+  }
+  .home .cap {
+    top: 72px;
+    right: auto;
+    max-width: 44vw;
+  }
+  .home .cap p {
+    margin-top: 12px;
+  }
+  .home .sleep {
+    top: 72px;
+  }
+  .home .dial {
+    --size: 8rem;
+    bottom: 14px;
+  }
+  .home .close-in {
+    align-items: flex-start;
+    padding-top: 72px;
+    text-align: left;
+  }
+  .home .close :is(h2, p) {
+    max-width: 44vw;
+  }
+  .home .close p {
+    margin-block: 12px 18px;
+  }
+  /* There is no room for it on the last screen, so it follows, on its own side of the word. */
+  .home .ftr {
+    margin-top: 0;
+  }
+  .home .ftr nav {
+    max-width: 50vw;
+    gap: 0 14px;
+    font-size: 0.875rem;
+  }
+  .home .ftr p {
+    display: none;
+  }
+}
+
+/* The slip on phones, whichever way they are held. */
+@media (max-width: 799px), (max-height: 499px) and (min-aspect-ratio: 13/10) {
+  .home .slip-in {
+    width: 300px;
+    /* Seen from further off, so the flap stays inside the screen as it falls. */
+    perspective: 2600px;
+  }
+  .home .slip-msg {
+    min-height: 0;
+    -webkit-line-clamp: 1;
+  }
+  .home .slip-face {
+    min-height: 112px;
+  }
+  .home .slip li b {
+    padding-inline: 3px;
+    font-size: 0.75rem;
+  }
+  .home .mini {
+    padding-block: 10px 8px;
+    font-size: 0.75rem;
+  }
+}
+
 /* On the smallest phones the last lines move up, clear of the word in the lake. */
-@media (max-width: 799px) and (max-height: 700px) {
+@media (max-width: 799px) and (max-height: 700px) and (max-aspect-ratio: 13/10) {
   .home .close-in {
     padding-top: 68px;
   }
@@ -2158,6 +2586,13 @@ body {
     }
     .log li [data-glyph] {
       scale: 1;
+    }
+    .twice .posted {
+      opacity: 1;
+    }
+    .twice .stage-gate {
+      opacity: 1;
+      transform: none;
     }
     .asks,
     .tabs,

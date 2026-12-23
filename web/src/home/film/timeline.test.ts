@@ -7,7 +7,7 @@ import { NINE, PUSHED } from "../times";
 import { LENGTH, along } from "./mark";
 import { spline, type Key } from "./math";
 import { moonHeight, shown, skyAt, sunHeight, wantsInk } from "./sky";
-import { CAM, FILM, LIGHT, NIGHT, PACE, TALL, TIME } from "./timeline";
+import { CAM, FILM, FILM_SCREENS, LIGHT, NIGHT, PACE, TALL, TIME } from "./timeline";
 
 const steps = (from: number, to: number, n = 400) => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
 const rises = (values: number[]) => values.every((v, i) => i === 0 || v >= values[i - 1] - 1e-9);
@@ -34,9 +34,16 @@ describe("timeline", () => {
 
   it("is as long as the stylesheet makes the film", () => {
     const css = readFileSync(join(process.cwd(), "src/home/home.css"), "utf8");
-    const [screens, end] = PACE.at(-1)!;
-    expect(end).toBe(1 + FILM);
-    expect(css).toMatch(new RegExp(`\\.home \\.film \\{[^}]*height: ${(screens + 1) * 100}svh`));
+    expect(PACE.at(-1)).toEqual([FILM_SCREENS, 1 + FILM]);
+    expect(css).toMatch(new RegExp(`\\.home \\.film \\{[^}]*height: ${Math.round((FILM_SCREENS + 1) * 100)}svh`));
+  });
+
+  it("lets the hours of the night pass at an even speed", () => {
+    const minute = (screen: number) => spline(spline(screen, PACE)[0], TIME)[0];
+    const from = steps(3, 4, 200).find((s) => minute(s) > PUSHED)!;
+    // Minutes per twentieth of a screen, leaving out the start and the rest at nine.
+    const speeds = steps(from + 0.1, 5.35, 40).map((s) => minute(s + 0.05) - minute(s));
+    expect(Math.max(...speeds) / Math.min(...speeds)).toBeLessThan(3);
   });
 });
 

@@ -9,10 +9,12 @@ import { NINE, PUSHED } from "../times";
  * the close.
  */
 export const FILM = 8;
+/** Screens of scroll the film takes. The height of .film in home.css is this plus one screen. */
+export const FILM_SCREENS = 5.6;
 /**
  * Screens of scroll to film clock. The captions take a little over half a screen
- * each; the night is slower and comes to rest at 09:00. The height of .film in
- * home.css is the last of these plus one screen.
+ * each. The night runs at an even speed, so that the hours pass alike, and rests
+ * for a moment at 09:00.
  */
 export const PACE: Key[] = [
   [-1, 0],
@@ -20,7 +22,11 @@ export const PACE: Key[] = [
   [2.25, 5],
   // The last step is longer: the slip opens in it.
   [3.1, 6],
-  [5, 1 + FILM],
+  [3.85, 7],
+  [4.6, 8],
+  [5.2, 8.75],
+  [5.45, 1 + FILM],
+  [FILM_SCREENS, 1 + FILM],
 ];
 /* tau, turn, height, distance, lens, shift x, shift y, follow. The turn only ever grows, so the shot never doubles back. */
 export const CAM: Key[] = [
@@ -50,14 +56,14 @@ export const WORD_FROM = 10.9;
 export const OPEN = [5.3, 5.62] as const;
 /** While the sun goes down behind it, the word comes up. */
 export const RISE = [11.4, 11.84] as const;
-/* On a phone the caption, the mark and the clock stack, so the mark keeps to the middle of the screen. */
-const TALL_Y = [0.13, 0.06, 0.06, 0.06, 0.06, 0.06, 0.02, -0.04, -0.04, -0.08, -0.7, -0.6, -0.4, -0.3, -0.26];
+/* On a phone the caption, the slip, the mark and the clock stack, so the mark keeps below the first two. */
+const TALL_Y = [0.13, -0.1, -0.14, -0.1, -0.14, -0.1, -0.04, -0.04, -0.04, -0.08, -0.7, -0.6, -0.4, -0.3, -0.26];
 export const TALL: Key[] = CAM.map(([t, az, el, d, foc, sx, , f], i) => [
   t,
   az,
   t > 10.9 ? 3 : el + (f > 0.4 ? 6 : 4),
   // The hero's text sits right under the mark on a phone, so it stands further back there.
-  t === 0 ? 21.5 : f > 0.4 ? d * 1.5 : d * 1.75,
+  t === 0 ? 21.5 : f > 0.4 ? d * 1.7 : d * 1.75,
   foc,
   t === 9.7 ? sx : sx * 0.1,
   TALL_Y[i],
@@ -69,11 +75,12 @@ export const NIGHT = [6.2, 1 + FILM] as const;
 /** The time on the clock, in minutes. The film holds at 02:14 until the message is out. */
 export const TIME: Key[] = [
   [NIGHT[0], PUSHED],
-  [6.6, 3 * 60 + 25],
-  [7.1, 5 * 60],
-  [7.6, 5 * 60 + 50],
+  [6.6, 3 * 60 + 20],
+  [7.1, 4 * 60 + 45],
+  [7.6, 5 * 60 + 45],
   [8, 6 * 60 + 22],
-  [8.4, 7 * 60 + 5],
+  [8.4, 7 * 60 + 8],
+  [8.75, 8 * 60],
   [NIGHT[1], NINE],
   [10, 12 * 60 + 30],
   [11, 16 * 60],

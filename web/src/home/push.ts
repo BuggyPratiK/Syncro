@@ -10,7 +10,7 @@ export interface Push extends Commit {
   n: number;
 }
 
-export const SAMPLE: Push = { n: 0, sha: "a1f3c9e", msg: "fix(auth): refresh the token before it expires" };
+export const SAMPLE: Push = { n: 0, sha: "a1f3c9e", msg: "fix: stay signed in" };
 
 export const SAMPLE_REST: Commit[] = [
   { sha: "7b2d410", msg: "test(auth): cover expired sessions" },

@@ -124,7 +124,7 @@ export function Morning({ push }: { push: Push }) {
       <div className="asks">
         <p id="asks-h">Nobody had to ask</p>
         <ul aria-labelledby="asks-h">
-          {ASKS[on].asks.map(({ q }, i) => (
+          {ASKS[on].asks.map(({ q, a }, i) => (
             <li key={q}>
               <button
                 type="button"
@@ -135,6 +135,10 @@ export function Morning({ push }: { push: Push }) {
               >
                 {q}
               </button>
+              {/* On a phone the lit line can be off screen. Screen readers hear the status below. */}
+              <div className="ask-a" data-on={kept === i || undefined} aria-hidden="true">
+                <p>{a}</p>
+              </div>
             </li>
           ))}
         </ul>

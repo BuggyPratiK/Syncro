@@ -40,7 +40,7 @@ export function Log({ push }: { push: Push }) {
         <span>Event</span>
         <span>Status</span>
       </div>
-      <InView as="ol" at={0.2} label="Example: recorded deliveries">
+      <InView as="ol" at={0.05} label="Example: recorded deliveries">
         {rows.map(({ at, repo = web, what, why }) => (
           <li className="log-row" key={at}>
             <time>{at}</time>

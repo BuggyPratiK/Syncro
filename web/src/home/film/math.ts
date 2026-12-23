@@ -54,6 +54,8 @@ export const prefersReduced = () => matchMedia("(prefers-reduced-motion: reduce)
 export function followScroll(onFrame: (y: number, moving: boolean) => void): {
   stop: () => void;
   hold: (on: boolean) => void;
+  /** Whether another frame is on its way. */
+  running: () => boolean;
 } {
   const STIFF = 15;
   let y = scrollY;
@@ -94,6 +96,7 @@ export function followScroll(onFrame: (y: number, moving: boolean) => void): {
   addEventListener("resize", wake);
   wake();
   return {
+    running: () => raf !== 0,
     hold: (on) => {
       if (on && !held) scrollTo({ top: y, behavior: "instant" });
       held = on;

@@ -100,8 +100,11 @@ void main(){
 }`;
 
 const REST_FRAMES = 28;
-/** Scene sizes, as a share of the picture. It never goes low enough to look coarse. */
-const SIZES = [1, 0.85, 0.72, 0.62];
+/** Steps the scene is drawn smaller by while frames run late. The picture on screen keeps its size and gathers its detail over time. */
+const SIZES = [1, 0.85, 0.72, 0.6, 0.5, 0.42];
+/** Pixels of the picture on screen, and of the scene at its first step. A phone's small, dense screen gets the first in full. */
+const PICTURE = 2.6e6;
+const SCENE = { wide: 2.2e6, narrow: 0.72e6 };
 
 interface Basis {
   ro: Vec3;
@@ -121,9 +124,23 @@ function basis(c: Camera): Basis {
   return { ro, f, r, u };
 }
 
-/** A frame that takes this long (ms) is far too slow; the scene stops after a run of them. */
-const TOO_SLOW = 60;
-const SLOW_RUN = 45;
+/**
+ * The last resort: frames this long (ms), one after the other for this long (ms),
+ * at the smallest size. A busy computer has slow seconds, and must not lose the
+ * scene for them.
+ */
+const HOPELESS = 350;
+const PATIENCE = 12_000;
+/** Drawing without a graphics card, which is always hopeless. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|basic render|software/i;
+
+/** The graphics card's name. Chrome and Safari give it only through an extension, which Firefox has deprecated and does not need. */
+function drawnBy(gl: WebGL2RenderingContext): string {
+  const name = String(gl.getParameter(gl.RENDERER));
+  if (!/^webkit webgl$/i.test(name)) return name;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : name;
+}
 
 interface Texture {
   name: string;
@@ -160,6 +177,8 @@ export class Scene {
   /** How many samples the picture counts for when it comes to rest. */
   private worth = 5;
   private size = 0;
+  /** The scene's share of the picture before any step of SIZES. */
+  private scale = 1;
   private late = 0;
   private good = 0;
   private patience = 90;
@@ -189,10 +208,9 @@ export class Scene {
       antialias: false,
       alpha: false,
       powerPreference: "high-performance",
-      // Refuses a browser that would draw this without a graphics card.
-      failIfMajorPerformanceCaveat: true,
     });
     if (!gl) return;
+    if (SOFTWARE.test(drawnBy(gl))) return;
     this.gl = gl;
     canvas.addEventListener("webglcontextlost", this.lost);
     canvas.addEventListener("webglcontextrestored", this.setUp);
@@ -298,7 +316,10 @@ export class Scene {
   private resize() {
     if (!this.ok) return;
     const { canvas, gl } = this;
-    const px = Math.min(devicePixelRatio, 1.5);
+    const area = Math.max(1, canvas.clientWidth * canvas.clientHeight);
+    // Never coarser than the page's own pixels, however large the window.
+    const px = Math.max(1, Math.min(devicePixelRatio, 2.25, Math.sqrt(PICTURE / area)));
+    this.scale = Math.min(1, Math.sqrt((canvas.clientWidth < 800 ? SCENE.narrow : SCENE.wide) / (area * px * px)));
     const w = Math.max(2, Math.round(canvas.clientWidth * px));
     const h = Math.max(2, Math.round(canvas.clientHeight * px));
     if (canvas.width === w && canvas.height === h && !this.fresh) return;
@@ -376,12 +397,11 @@ export class Scene {
     this.last = now;
     // A gap of a second is a page that stood still, not a slow frame.
     if (this.rest > 0 || dt > 1000) return;
-    this.slow = Math.max(0, this.slow + (dt > 200 ? 3 : dt > TOO_SLOW ? 1 : -3));
-    if (this.slow > SLOW_RUN) {
+    this.slow = dt > HOPELESS && this.size === SIZES.length - 1 ? this.slow + dt : 0;
+    if (this.slow > PATIENCE) {
       this.stop();
       return;
     }
-    if (dt > 200) return;
     this.late = this.late * 0.9 + (dt > 24 ? 0.1 : 0);
     this.good = dt > 24 ? 0 : this.good + 1;
     if (this.late > 0.55 && this.size < SIZES.length - 1) {
@@ -409,7 +429,8 @@ export class Scene {
     if (Math.hypot(...b.ro.map((x, i) => x - was.b.ro[i])) > 2.5 || Math.abs(cam.az - was.cam.az) > 12) this.fresh = true;
     if (this.rest === 0) this.worth = this.fresh ? 1 : 5;
     const resting = this.rest > 0;
-    const k = resting ? 1 : SIZES[this.size];
+    // At rest the picture gathers many frames, so even a smaller scene ends up with every pixel of detail.
+    const k = resting ? Math.min(1, this.scale * 1.25) : this.scale * SIZES[this.size];
     const w = Math.round(W * k);
     const h = Math.round(H * k);
     // R2 low-discrepancy sequence: even coverage of the pixel at any sample count.
@@ -511,16 +532,16 @@ export class Scene {
     return t > 0 && t < 80 ? [ro[0] + d[0] * t, ro[1] + d[1] * t] : null;
   }
 
-  /** Page position of a world point. */
-  project(p: Vec3): [number, number] {
-    const b = basis(this.cam);
+  /** Page position of a world point, for the present camera or another. */
+  project(p: Vec3, cam = this.cam): [number, number] {
+    const b = basis(cam);
     const d = [p[0] - b.ro[0], p[1] - b.ro[1], p[2] - b.ro[2]];
     const dot = (v: Vec3) => d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
     const z = Math.max(0.001, dot(b.f));
     const H = this.canvas.clientHeight / 2;
     return [
-      this.canvas.clientWidth / 2 + ((dot(b.r) / z) * this.cam.foc + this.cam.sx) * H,
-      H - ((dot(b.u) / z) * this.cam.foc + this.cam.sy) * H,
+      this.canvas.clientWidth / 2 + ((dot(b.r) / z) * cam.foc + cam.sx) * H,
+      H - ((dot(b.u) / z) * cam.foc + cam.sy) * H,
     ];
   }
 

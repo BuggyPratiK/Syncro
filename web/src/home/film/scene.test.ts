@@ -6,14 +6,17 @@ import { Scene, type Camera } from "./scene";
 const CAMERA: Camera = { at: [0, 0, 0], az: 0, el: 20, dist: 10, foc: 2, sx: 0, sy: 0 };
 
 /** Stands in for a graphics card: every call works and does nothing. */
-function fakeGl({ builds = true, floats = true } = {}) {
+function fakeGl({ builds = true, floats = true, renderer = "A graphics card", masked = false } = {}) {
   const calls = { drawArrays: vi.fn(), createProgram: vi.fn(() => ({})), texImage2D: vi.fn() };
   const known: Record<string, unknown> = {
     ...calls,
-    getExtension: (name: string) => (name.startsWith("EXT_color") ? (floats ? {} : null) : null),
+    getExtension: (name: string) =>
+      name.startsWith("EXT_color") ? (floats ? {} : null) : name === "WEBGL_debug_renderer_info" ? { UNMASKED_RENDERER_WEBGL: 37446 } : null,
     getProgramParameter: () => builds,
     getAttachedShaders: () => [],
     LINK_STATUS: 1,
+    // Chrome and Safari say "WebKit WebGL" unless asked through the extension.
+    getParameter: (what: number) => (masked && what !== 37446 ? "WebKit WebGL" : renderer),
   };
   const gl = new Proxy(known, { get: (t, k: string) => t[k] ?? (/^[A-Z0-9_]+$/.test(k) ? 0 : () => ({})) });
   return { gl, calls };
@@ -62,6 +65,8 @@ describe("scene", () => {
   it.each([
     ["without WebGL 2", null],
     ["without the picture format it needs", fakeGl({ floats: false }).gl],
+    ["without a graphics card", fakeGl({ renderer: "llvmpipe" }).gl],
+    ["without a graphics card in Chrome", fakeGl({ renderer: "Google SwiftShader", masked: true }).gl],
   ])("is not drawn %s, but still answers where things are", (_name, gl) => {
     const { scene, onFirstFrame } = open(gl);
     vi.advanceTimersByTime(100);
@@ -79,20 +84,23 @@ describe("scene", () => {
     expect(onFirstFrame).not.toHaveBeenCalled();
   });
 
-  it("gives up when frames keep taking far too long", () => {
-    // Frames 100 ms apart, handed out by hand.
+  // A busy laptop once lost the whole scene to a rule that was too strict.
+  it.each([
+    ["stays on through half a minute of slow frames", 150, 200, true],
+    ["gives up only when it is hopeless for many seconds", 500, 80, false],
+  ])("%s", (_name, gap, frames, on) => {
     let next: FrameRequestCallback | undefined;
     vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => ((next = f), 1));
     vi.stubGlobal("cancelAnimationFrame", () => (next = undefined));
     const { scene, onGone } = open(fakeGl().gl);
-    for (let i = 1; i <= 80 && next; i++) {
+    for (let i = 1; i <= frames && next; i++) {
       const frame = next;
       next = undefined;
-      frame(i * 100);
+      frame(i * gap);
       scene.set(CAMERA, {});
     }
-    expect(onGone).toHaveBeenCalledTimes(1);
-    expect(scene.ok).toBe(false);
+    expect(onGone).toHaveBeenCalledTimes(on ? 0 : 1);
+    expect(scene.ok).toBe(on);
   });
 
   it("comes back, shapes included, after the browser took its memory", () => {
