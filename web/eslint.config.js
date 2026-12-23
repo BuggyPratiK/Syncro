@@ -15,6 +15,12 @@ export const BACKEND_IMPORT_PATTERN = {
   message: "The web app may import only the API contract (src/contracts) from the backend.",
 };
 
+/** Keeps sign-in, data loading, routing and the app's screens out of the landing page. */
+export const APP_IMPORT_PATTERN = {
+  regex: "^(@logto/|@tanstack/|react-router|zod$|(\\.\\./)+(App|main|api|auth|dev|features|github|pages|workspace)(/|$))",
+  message: "The landing page (src/home) must not load the dashboard app.",
+};
+
 export default defineConfig([
   globalIgnores(["dist/", "node_modules/", "coverage/"]),
   {
@@ -51,6 +57,11 @@ export default defineConfig([
   {
     files: ["src/**/*.{ts,tsx}"],
     extends: [reactHooks.configs.flat["recommended-latest"], reactRefresh.configs.vite],
+  },
+  {
+    // Visitors of the landing page must not download the app.
+    files: ["src/home/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { patterns: [BACKEND_IMPORT_PATTERN, APP_IMPORT_PATTERN] }] },
   },
   {
     // Context modules export a provider and its hook together.
