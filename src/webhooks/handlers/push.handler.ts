@@ -86,13 +86,18 @@ export async function handlePushEvent(
     await saveCommits(repoId, deliveryId, branch, summary.commits, target.repo.workspace_id, deadline);
 
     logger.info("Push event processed successfully", {
+      workspaceId: stamp.workspaceId,
       repo: payload.repository.full_name,
       branch,
       commits: summary.commits.length,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    logger.error("Push event processing failed", { repo: payload.repository.full_name, error: errorMessage });
+    logger.error("Push event processing failed", {
+      workspaceId: stamp.workspaceId,
+      repo: payload.repository.full_name,
+      error: errorMessage,
+    });
     await markDeliveryFailed(deliveryId, errorMessage, stamp);
     throw error; // Answered with 500, so that GitHub lists the delivery as failed
   }

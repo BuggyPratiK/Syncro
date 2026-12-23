@@ -78,13 +78,18 @@ export async function handlePullRequestEvent(
     await markDeliveryProcessed(deliveryId, stamp);
 
     logger.info("PR event processed successfully", {
+      workspaceId: stamp.workspaceId,
       repo: payload.repository.full_name,
       number: payload.pull_request.number,
       action,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    logger.error("PR event processing failed", { repo: payload.repository.full_name, error: errorMessage });
+    logger.error("PR event processing failed", {
+      workspaceId: stamp.workspaceId,
+      repo: payload.repository.full_name,
+      error: errorMessage,
+    });
     await markDeliveryFailed(deliveryId, errorMessage, stamp);
     throw error;
   }

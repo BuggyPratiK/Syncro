@@ -3,6 +3,7 @@ import * as eventLimit from "../../src/webhooks/event-limit";
 import * as resolver from "../../src/webhooks/resolve-target";
 import * as notificationEngine from "../../src/notifications/engine";
 import * as deliveryOps from "../../src/db/operations/delivery.ops";
+import { logger } from "../../src/utils/logger";
 import { GitHubPullRequestPayload } from "../../src/types/github.types";
 import type { TenantRepoConfigItem } from "../../src/types/tenant.types";
 
@@ -166,6 +167,7 @@ describe("handlePullRequestEvent", () => {
   });
 
   it("sends nothing for an event above the workspace's limit, and marks it failed", async () => {
+    const log = jest.spyOn(logger, "error").mockImplementation();
     jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValue({ ok: true, target });
     jest.spyOn(eventLimit, "consumeEventLimit").mockRejectedValueOnce(new Error("limit reached"));
     const dispatch = jest.spyOn(notificationEngine, "dispatchPullRequestNotification").mockClear();
@@ -175,6 +177,9 @@ describe("handlePullRequestEvent", () => {
     expect(eventLimit.consumeEventLimit).toHaveBeenCalledWith(target.repo.workspace_id);
     expect(dispatch).not.toHaveBeenCalled();
     expect(deliveryOps.markDeliveryFailed).toHaveBeenCalledWith("deliv-pr-limit", "limit reached", stamp);
+    // The operator finds the workspace to suspend in this line.
+    expect(log).toHaveBeenCalledWith("PR event processing failed", expect.objectContaining({ workspaceId: WS }));
+    log.mockRestore();
   });
 
   it("marks delivery failed (stamped) and rethrows when dispatching fails", async () => {

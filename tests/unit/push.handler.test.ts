@@ -5,6 +5,7 @@ import * as enrichmentService from "../../src/services/enrichment.service";
 import * as notificationEngine from "../../src/notifications/engine";
 import * as commitOps from "../../src/db/operations/commit.ops";
 import * as deliveryOps from "../../src/db/operations/delivery.ops";
+import { logger } from "../../src/utils/logger";
 import { GitHubPushPayload, PushEventSummary } from "../../src/types/github.types";
 import type { TenantRepoConfigItem } from "../../src/types/tenant.types";
 
@@ -176,6 +177,7 @@ describe("handlePushEvent", () => {
   });
 
   it("does no work for an event above the workspace's limit, and marks it failed", async () => {
+    const log = jest.spyOn(logger, "error").mockImplementation();
     jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
     jest.spyOn(eventLimit, "consumeEventLimit").mockRejectedValueOnce(new Error("limit reached"));
 
@@ -184,6 +186,9 @@ describe("handlePushEvent", () => {
     expect(eventLimit.consumeEventLimit).toHaveBeenCalledWith(WS);
     expect(enrichmentService.enrichPushEvent).not.toHaveBeenCalled();
     expect(deliveryOps.markDeliveryFailed).toHaveBeenCalledWith("deliv-limit", "limit reached", stamp);
+    // The operator finds the workspace to suspend in this line.
+    expect(log).toHaveBeenCalledWith("Push event processing failed", expect.objectContaining({ workspaceId: WS }));
+    log.mockRestore();
   });
 
   it("marks delivery failed (stamped) and rethrows on failure", async () => {
