@@ -170,23 +170,28 @@ float march(vec3 ro, vec3 rd, float tmax, int n){
 #ifdef WORD
 // ---- The word ----
 const float DEEP = .17;
+// How far the edges are rounded off.
+const float ROUND = .013;
 float wordD(vec2 p){
   vec2 uv = vec2(p.x / uWordBox.x + .5, (p.y - uRise - uWordBox.z) / uWordBox.y), c = clamp(uv, .003, .997);
   return textureLod(uWord, c, 0.).r + length((uv - c) * uWordBox.xy);
 }
 float mapW(vec3 p){
-  vec2 w = vec2(wordD(p.xy), abs(p.z) - DEEP) + .018;
-  return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - .018;
+  vec2 w = vec2(wordD(p.xy), abs(p.z) - DEEP) + ROUND;
+  return min(max(w.x, w.y), 0.) + length(max(w, 0.)) - ROUND;
+}
+// Worked out from the letter's outline and its depth apart. Probing the whole shape would smear the edge between front and side.
+vec3 nrmW(vec3 p){
+  const vec2 e = vec2(.024, 0.);
+  vec2 g = vec2(wordD(p.xy + e) - wordD(p.xy - e), wordD(p.xy + e.yx) - wordD(p.xy - e.yx));
+  vec2 w = vec2(wordD(p.xy), abs(p.z) - DEEP) + ROUND, k = max(w, 0.);
+  k = dot(k, k) > 1e-9 ? normalize(k) : vec2(step(w.y, w.x), step(w.x, w.y));
+  return normalize(vec3(g / max(length(g), 1e-5) * k.x, (p.z < 0. ? -1. : 1.) * k.y));
 }
 vec3 shadeW(vec3 p, float full){
-  vec3 n = vec3(0.);
-  for (int i = ZERO; i < 4; i++){
-    vec3 e = .5773 * (2. * vec3((((i + 3) >> 1) & 1), ((i >> 1) & 1), (i & 1)) - 1.);
-    n += e * mapW(p + .034 * e);
-  }
-  n = normalize(n);
+  vec3 n = nrmW(p);
   float face = smoothstep(.4, .9, n.z), h = max(p.y, 0.);
-  vec3 alb = vec3(.74, .72, .675) * (.95 + .07 * vnoise(p.xy * vec2(9., 7.)) - .04 * vnoise(p.xy * 40.) * full);
+  vec3 alb = vec3(.74, .72, .675) * (.975 + .02 * vnoise(p.xy * vec2(9., 7.)) - .02 * vnoise(p.xy * 40.) * full);
   vec3 east = normalize(vec3(uSun.x, .0, uSun.z));
   float ao = mix(.7, 1., smoothstep(0., .9, h)) * mix(.62, 1., face);
   vec3 amb = mix(uHor * .8 + uWater, uZen + uMid * .7, .5 + .5 * n.y) * mix(.95, .5, uSunUp) + uWarm * max(dot(n, east), 0.) * .4;
