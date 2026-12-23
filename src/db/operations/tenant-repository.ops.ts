@@ -306,7 +306,7 @@ export async function getRepo(ctx: WorkspaceContext, repoId: string): Promise<Re
 
 export async function listRepos(ctx: WorkspaceContext, page: PageRequest): Promise<Page<RepoRecord>> {
   const gsi = tenantGsiKeys.repos(ctx.workspaceId);
-  const startKey = decodeCursor(ctx.workspaceId, page.cursor, (k) => k.GSI1PK === gsi && k.PK?.startsWith("REPO#") && k.SK === "CONFIG");
+  const startKey = decodeCursor(ctx.workspaceId, page.cursor, "index", (k) => k.GSI1PK === gsi && k.PK.startsWith("REPO#") && k.SK === "CONFIG");
   const out = await ddb.send(
     new QueryCommand({
       TableName: tableName(),

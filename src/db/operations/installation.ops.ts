@@ -233,7 +233,7 @@ export async function getInstallation(ctx: WorkspaceContext, installationId: str
 
 export async function listInstallations(ctx: WorkspaceContext, page: PageRequest): Promise<Page<InstallationRecord>> {
   const gsi = tenantGsiKeys.installations(ctx.workspaceId);
-  const startKey = decodeCursor(ctx.workspaceId, page.cursor, (k) => k.GSI1PK === gsi && k.PK?.startsWith("INSTALLATION#") && k.SK === "META");
+  const startKey = decodeCursor(ctx.workspaceId, page.cursor, "index", (k) => k.GSI1PK === gsi && k.PK.startsWith("INSTALLATION#") && k.SK === "META");
   const out = await ddb.send(
     new QueryCommand({
       TableName: tableName(),

@@ -80,7 +80,8 @@ export async function listDeliveries(ctx: WorkspaceContext, page: PageRequest): 
   const startKey = decodeCursor(
     ctx.workspaceId,
     page.cursor,
-    (k) => k.GSI1PK === gsi && k.PK?.startsWith("DELIVERY#") && k.SK === k.PK && typeof k.created_at === "string",
+    "index",
+    (k) => k.GSI1PK === gsi && k.PK.startsWith("DELIVERY#") && k.SK === k.PK,
   );
   const out = await ddb.send(
     new QueryCommand({

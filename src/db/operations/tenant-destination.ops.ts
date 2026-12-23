@@ -408,7 +408,7 @@ export async function getDestination(ctx: WorkspaceContext, destinationId: strin
 
 export async function listDestinations(ctx: WorkspaceContext, page: PageRequest): Promise<Page<DestinationRecord>> {
   const pk = tenantKeys.workspace(ctx.workspaceId).PK;
-  const startKey = decodeCursor(ctx.workspaceId, page.cursor, (k) => k.PK === pk && k.SK?.startsWith(DEST_SK_PREFIX));
+  const startKey = decodeCursor(ctx.workspaceId, page.cursor, "table", (k) => k.PK === pk && k.SK.startsWith(DEST_SK_PREFIX));
   const out = await ddb.send(
     new QueryCommand({
       TableName: tableName(),
