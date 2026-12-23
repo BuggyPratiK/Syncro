@@ -217,6 +217,25 @@ If the job itself keeps failing, alarm `syncro-recovery-failing` notifies the `s
 
 Ownership of a GitHub organization is checked again every day (Lambda `syncro-admin-check`). If the person who connected it is no longer an active administrator there, the installation is paused and nothing more is sent. It resumes with the first check after they become an administrator again, or as soon as they connect the organization again. A failed check changes nothing; if the check and both retries fail, alarm `syncro-admin-check-failing` notifies the topic.
 
+#### Abusive users and workspaces
+
+The operator tool suspends a workspace or a user, using your own AWS credentials. It only shows what would change until you add `--apply`; then it asks you to type the ID again.
+
+```bash
+npm run operator -- suspend --workspace <workspace-id>
+npm run operator -- suspend --workspace <workspace-id> --apply
+npm run operator -- unsuspend --workspace <workspace-id> --apply
+```
+
+| To stop | Do this |
+|---|---|
+| One workspace's notifications | `suspend --workspace`. Its members cannot open it either |
+| One person's dashboard access | `suspend --user <user-id>`. Their workspaces keep sending unless you suspend those too |
+| New accounts | `npm run signup:mode -- --mode paused --yes` |
+| All incoming webhooks | Set both limits in [Request floods](#request-floods) to `0`, and back to `2` and `20` afterwards |
+
+The IDs are in the log groups `/syncro/webhook-handler` (`workspaceId` beside the repository name) and `/syncro/dashboard-api` (`userId` and `workspaceId` of every change). A suspension takes effect on the next request. Events that arrive for a suspended workspace are ignored and are not sent later.
+
 The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
 ```text
 Outputs:
