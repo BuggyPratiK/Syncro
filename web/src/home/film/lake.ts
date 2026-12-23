@@ -228,13 +228,22 @@ vec3 glade(vec3 r, vec3 l, vec3 c, float rough, float chop){
   float w = .016 + rough * .3 + max(de, 0.) * .22;
   return c * exp(-da * da / (w * w) - de * de / (rough * rough * 26. + .0009)) * chop;
 }
+// Slope of the water: a few long swells, bent so they never line up. Seen this low, a steeper or finer
+// ripple tears what the lake mirrors into slabs, which jump about with every move of the camera.
+vec2 ripple(vec2 p){
+  p += .9 * vec2(vnoise(p * .45 + uTime * .03), vnoise(p * .45 + 7.3 - uTime * .025));
+  vec2 g = vec2(.10, .995) * cos(dot(p, vec2(.10, .995)) * 1.7 + uTime * .55) * .25;
+  g += vec2(-.42, .907) * cos(dot(p, vec2(-.42, .907)) * 2.9 + uTime * .8 + 1.3) * .12;
+  g += vec2(.55, .835) * cos(dot(p, vec2(.55, .835)) * 4.7 - uTime * 1.05 + 4.1) * .045;
+  return g + vec2(.93, .37) * cos(dot(p, vec2(.93, .37)) * 3.7 + uTime * .7 + 2.2) * .13;
+}
 void main(){
   vec3 rd = ray(), ro = uRo;
   float px = 1.2 / (uRes.y * uFoc);
   float tg = rd.y < -.0005 ? -ro.y / rd.y : 1e5;
   float t = hit(ro, rd, tg, 96);
   vec3 c = vec3(0.), bed = vec3(0.), rc = vec3(0.), at = vec3(0.), lake = vec3(0.);
-  float dist = 6e4, mirror = 0., full = 1., far = 0.; vec2 fp = vec2(px);
+  float dist = 6e4, seen = 0., mirror = 0., full = 1., far = 0.; vec2 fp = vec2(px);
   bool solid = t > 0., water = !solid && tg < 9e4;
   if (solid){ dist = t; at = ro + rd * t; fp = t * px * vec2(1., 1. / max(-rd.y, .1)); }
   else if (water){
@@ -242,15 +251,12 @@ void main(){
     vec3 p = ro + rd * tg;
     // Ripples flatten with distance, where one pixel covers many of them.
     far = exp(-tg * .045);
-    vec2 w = p.xz * vec2(1.3, 2.9) + vec2(uTime * .05, uTime * .1);
-    vec2 g = vec2(vnoise(w) - vnoise(w + vec2(.35, 0.)), vnoise(w) - vnoise(w + vec2(0., .35)));
-    vec2 w2 = p.xz * vec2(5.5, 12.) - vec2(uTime * .1, -uTime * .17);
-    g += .3 * vec2(vnoise(w2) - vnoise(w2 + vec2(.4, 0.)), vnoise(w2) - vnoise(w2 + vec2(0., .4)));
+    vec2 g = ripple(p.xz);
 #ifdef WORD
     if (uRise > 0.){
       // Rings spread from the one place where the word touches the lake.
       vec2 v = p.xz - vec2(uTail, 0.); float r = length(v) + .001;
-      g += v / r * sin(r * 8. - uTime * 2.1) * exp(-r * .55) * smoothstep(0., .5, uRise) * 1.1;
+      g += v / r * sin(r * 5. - uTime * 1.5) * exp(-r * .7) * smoothstep(0., .5, uRise) * .3;
     }
 #endif
     vec3 n = normalize(vec3(g.x * .03 * far, 1., g.y * .03 * far));
@@ -259,6 +265,8 @@ void main(){
     mirror = clamp(fr + .06, 0., 1.);
     float tr = hit(p + n * .004, r, 60., 56);
     if (tr > 0.){
+      // A mirrored thing seems to stand as far behind the water as it is in front of it, and moves on screen like that.
+      seen = tg + tr;
       solid = true; full = 0.; at = p + r * tr; fp = vec2((tg + tr) * px);
 #ifdef WORD
       // The mirrored word fades as it comes closer, which leaves calm water for the page's last lines.
@@ -300,5 +308,5 @@ void main(){
     vec3 h = air(normalize(vec3(rd.x, .004, rd.z)));
     c = mix(c, h * (water ? .8 : 1.), 1. - exp(-max(dist - 14., 0.) * .009));
   }
-  outColor = vec4(srgb(aces(c)), dist);
+  outColor = vec4(srgb(aces(c)), seen > 0. ? seen : dist);
 }`;
