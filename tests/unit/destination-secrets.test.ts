@@ -66,7 +66,6 @@ describe("destination secret writer", () => {
   it.each([
     ["ThrottlingException", "secret_store_busy"],
     ["AccessDeniedException", "secret_unavailable"],
-    ["ParameterAlreadyExists", "secret_unavailable"],
     ["InternalServerError", "secret_unavailable"],
   ])("maps %s to %s without echoing the value", async (aws, code) => {
     const { client } = fakeClient(() => {
@@ -76,6 +75,23 @@ describe("destination secret writer", () => {
     expect(error).toBeInstanceOf(ContractError);
     expect((error as ContractError).code).toBe(code);
     expect(String((error as Error).message)).not.toContain("token");
+  });
+});
+
+describe("destination secret writer: a parameter that already exists", () => {
+  const exists = () =>
+    fakeClient(() => {
+      throw awsError("ParameterAlreadyExists");
+    }).client;
+
+  it("is this same write, repeated after a lost reply", async () => {
+    await expect(createDestinationSecretWriter(exists()).put(NAME, URL_VALUE, { overwrite: false })).resolves.toEqual({ version: 1 });
+  });
+
+  it("is still a failure when replacing a URL, where the version is unknown", async () => {
+    await expect(createDestinationSecretWriter(exists()).put(NAME, URL_VALUE, { overwrite: true })).rejects.toMatchObject({
+      code: "secret_unavailable",
+    });
   });
 });
 
@@ -103,23 +119,25 @@ describe("destination secret reader", () => {
   });
 
   it.each([
-    ["ParameterNotFound", "secret_unavailable"],
-    ["ParameterVersionNotFound", "secret_unavailable"],
-    ["AccessDeniedException", "secret_unavailable"],
-    ["ThrottlingException", "secret_store_busy"],
-  ])("maps %s to %s", async (aws, code) => {
+    ["ParameterNotFound", "secret_unavailable", false],
+    ["ParameterVersionNotFound", "secret_unavailable", false],
+    ["AccessDeniedException", "secret_unavailable", true],
+    ["TimeoutError", "secret_unavailable", true],
+    ["ThrottlingException", "secret_store_busy", true],
+  ])("maps %s to %s (temporary: %s)", async (aws, code, temporary) => {
     const { client } = fakeClient(() => {
       throw awsError(aws);
     });
     const error = await createDestinationSecretReader(client).read({ name: NAME, version: 2 }, NAME).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DestinationSecretError);
-    expect((error as DestinationSecretError).code).toBe(code);
+    expect(error).toMatchObject({ code, temporary });
   });
 
   it("rejects a response for a different version (version pinning)", async () => {
     const { client } = fakeClient(() => ({ Parameter: { Value: URL_VALUE, Version: 3 } }));
     await expect(createDestinationSecretReader(client).read({ name: NAME, version: 2 }, NAME)).rejects.toMatchObject({
       code: "secret_unavailable",
+      temporary: false,
     });
   });
 

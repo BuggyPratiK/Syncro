@@ -15,7 +15,7 @@
  * attribute (never stores null); no webhook URL is ever written here.
  */
 
-import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../client";
 import { tableName, tenantGsiKeys, tenantKeys } from "../table";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -35,9 +35,9 @@ import type { Page } from "../../contracts/dto";
 import type { TenantRepoConfigItem } from "../../types/tenant.types";
 import { requireRole } from "../../tenancy/context";
 import { cancellationReasons } from "../dynamo-errors";
+import { sendTransaction, type TxItem } from "../transaction";
 import { getVerifiedListing } from "./listing.ops";
-
-type TxItem = NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]>[number];
+import { installationCheck, moveRepos } from "./repository-move.ops";
 
 function toRecord(item: TenantRepoConfigItem): RepoRecord {
   return {
@@ -84,16 +84,6 @@ async function verifyRepoAssociation(
     verifiedAt: listing.verifiedAt,
   } as VerifiedRepoAssociation;
 }
-
-const installationCheck = (ctx: WorkspaceContext, installationId: string): TxItem => ({
-  ConditionCheck: {
-    TableName: tableName(),
-    Key: tenantKeys.installation(installationId),
-    ConditionExpression: "workspace_id = :ws AND #status = :active",
-    ExpressionAttributeNames: { "#status": "status" },
-    ExpressionAttributeValues: { ":ws": ctx.workspaceId, ":active": "active" },
-  },
-});
 
 const destinationCheck = (ctx: WorkspaceContext, destinationId: string): TxItem => ({
   ConditionCheck: {
@@ -150,7 +140,12 @@ export async function registerRepo(
   const existing = await readRepo(verified.repoId);
   if (existing) {
     if (existing.workspace_id !== ctx.workspaceId) throw new ContractError("repo_claimed");
-    if (existing.is_active === true) return toRecord(existing); // already registered and active
+    if (existing.is_active === true) {
+      // Already registered: the only thing that may need to change is the installation.
+      if (existing.installation_id === verified.installationId) return toRecord(existing);
+      await moveRepos(ctx, verified, [verified]);
+      return toRecord((await readRepo(verified.repoId))!);
+    }
   }
 
   const now = new Date(nowMs).toISOString();
@@ -201,7 +196,7 @@ export async function registerRepo(
   if (input.destinationId) items.push(destinationCheck(ctx, input.destinationId));
 
   try {
-    await ddb.send(new TransactWriteCommand({ TransactItems: items }));
+    await sendTransaction(items);
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[0]?.code === "ConditionalCheckFailed") throw new ContractError("not_installation_owner");
@@ -282,7 +277,7 @@ export async function updateRepo(
   if (typeof patch.destinationId === "string") items.push(destinationCheck(ctx, patch.destinationId));
 
   try {
-    await ddb.send(new TransactWriteCommand({ TransactItems: items }));
+    await sendTransaction(items);
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[0]?.code === "ConditionalCheckFailed") throw new ContractError("not_found"); // changed concurrently
@@ -306,7 +301,7 @@ export async function getRepo(ctx: WorkspaceContext, repoId: string): Promise<Re
 
 export async function listRepos(ctx: WorkspaceContext, page: PageRequest): Promise<Page<RepoRecord>> {
   const gsi = tenantGsiKeys.repos(ctx.workspaceId);
-  const startKey = decodeCursor(ctx.workspaceId, page.cursor, (k) => k.GSI1PK === gsi && k.PK?.startsWith("REPO#") && k.SK === "CONFIG");
+  const startKey = decodeCursor(ctx.workspaceId, page.cursor, "index", (k) => k.GSI1PK === gsi && k.PK.startsWith("REPO#") && k.SK === "CONFIG");
   const out = await ddb.send(
     new QueryCommand({
       TableName: tableName(),

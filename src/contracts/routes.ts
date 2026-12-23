@@ -38,7 +38,7 @@ export interface RouteSpec {
   access: RouteAccess;
   /** Per-user rate-limit bucket; `null` = no per-user limit (read routes). */
   rateBucket: RateLimitBucket | null;
-  /** Extra API Gateway throttle (2 rps, burst 5) for routes that are expensive or call GitHub/SSM. */
+  /** Extra API Gateway throttle (10 rps, burst 20) for routes that are expensive or call GitHub/SSM. */
   routeThrottle: boolean;
 }
 

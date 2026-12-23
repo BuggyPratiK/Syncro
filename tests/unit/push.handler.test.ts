@@ -1,13 +1,16 @@
 import { handlePushEvent } from "../../src/webhooks/handlers/push.handler";
+import * as eventLimit from "../../src/webhooks/event-limit";
 import * as resolver from "../../src/webhooks/resolve-target";
 import * as enrichmentService from "../../src/services/enrichment.service";
 import * as notificationEngine from "../../src/notifications/engine";
 import * as commitOps from "../../src/db/operations/commit.ops";
 import * as deliveryOps from "../../src/db/operations/delivery.ops";
+import { logger } from "../../src/utils/logger";
 import { GitHubPushPayload, PushEventSummary } from "../../src/types/github.types";
 import type { TenantRepoConfigItem } from "../../src/types/tenant.types";
 
 jest.mock("../../src/webhooks/resolve-target");
+jest.mock("../../src/webhooks/event-limit");
 jest.mock("../../src/services/enrichment.service");
 jest.mock("../../src/notifications/engine");
 jest.mock("../../src/db/operations/commit.ops");
@@ -115,7 +118,25 @@ describe("handlePushEvent", () => {
     expect(enrichmentService.enrichPushEvent).not.toHaveBeenCalled();
   });
 
-  it("executes the full pipeline: enrich, persist, notify, mark processed with the workspace stamp", async () => {
+  it.each([
+    ["all commits after a fast-forward merge", [false, false, false], 3],
+    ["only the new commits when some were pushed before", [false, false, true], 1],
+  ])("records the same count as the message: %s", async (_case, distinct, count) => {
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
+    jest
+      .spyOn(enrichmentService, "enrichPushEvent")
+      .mockResolvedValueOnce({ commits: [] } as unknown as PushEventSummary);
+    const commits = distinct.map((d, i) => ({ ...basePayload.commits[0], id: `commit-${i}`, distinct: d }));
+
+    await handlePushEvent({ ...basePayload, commits }, "deliv-ff", 100);
+
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-ff", {
+      ...stamp,
+      summary: { ...stamp.summary, commit_count: count },
+    });
+  });
+
+  it("executes the full pipeline: enrich, notify, mark processed with the workspace stamp, then save commits", async () => {
     jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
     const mockSummary: PushEventSummary = {
       repoId: "12345",
@@ -144,10 +165,30 @@ describe("handlePushEvent", () => {
     await handlePushEvent(basePayload, "deliv-4", 100);
 
     expect(enrichmentService.enrichPushEvent).toHaveBeenCalledWith(basePayload, 100, "deliv-4", undefined);
-    expect(commitOps.saveCommit).toHaveBeenCalledTimes(1);
-    expect(commitOps.saveCommit).toHaveBeenCalledWith("12345", "deliv-4", "main", mockSummary.commits[0], WS);
+    expect(commitOps.saveCommits).toHaveBeenCalledTimes(1);
+    expect(commitOps.saveCommits).toHaveBeenCalledWith("12345", "deliv-4", "main", mockSummary.commits, WS, undefined);
     expect(notificationEngine.dispatchPushNotification).toHaveBeenCalledWith(mockSummary, target, undefined);
     expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-4", stamp);
+
+    const order = [notificationEngine.dispatchPushNotification, deliveryOps.markDeliveryProcessed, commitOps.saveCommits].map(
+      (fn) => (fn as jest.Mock).mock.invocationCallOrder[0],
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("does no work for an event above the workspace's limit, and marks it failed", async () => {
+    const log = jest.spyOn(logger, "error").mockImplementation();
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
+    jest.spyOn(eventLimit, "consumeEventLimit").mockRejectedValueOnce(new Error("limit reached"));
+
+    await expect(handlePushEvent(basePayload, "deliv-limit", 100)).rejects.toThrow("limit reached");
+
+    expect(eventLimit.consumeEventLimit).toHaveBeenCalledWith(WS);
+    expect(enrichmentService.enrichPushEvent).not.toHaveBeenCalled();
+    expect(deliveryOps.markDeliveryFailed).toHaveBeenCalledWith("deliv-limit", "limit reached", stamp);
+    // The operator finds the workspace to suspend in this line.
+    expect(log).toHaveBeenCalledWith("Push event processing failed", expect.objectContaining({ workspaceId: WS }));
+    log.mockRestore();
   });
 
   it("marks delivery failed (stamped) and rethrows on failure", async () => {

@@ -72,6 +72,7 @@ export function toDestinationDto(r: DestinationRecord): DestinationDto {
     provider: r.provider,
     displayName: r.displayName,
     status: r.status,
+    ...(r.inactiveReason ? { inactiveReason: r.inactiveReason } : {}),
     webhookUrlMasked: maskedWebhookUrl(r.webhookId),
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,

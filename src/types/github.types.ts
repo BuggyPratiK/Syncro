@@ -108,13 +108,20 @@ export interface GitHubPullRequest {
   merge_commit_sha: string | null;
   merged: boolean;
   draft?: boolean;
-  user: GitHubUser;
+  /** Null when the author has deleted their GitHub account. */
+  user: GitHubUser | null;
   head: GitHubPullRequestBranch;
   base: GitHubPullRequestBranch;
   additions: number;
   deletions: number;
   changed_files: number;
   commits: number;
+}
+
+/** `installation` event: the GitHub App was installed, removed, suspended or changed. */
+export interface GitHubInstallationPayload {
+  action: string;
+  installation: { id: number };
 }
 
 export interface GitHubPullRequestPayload {

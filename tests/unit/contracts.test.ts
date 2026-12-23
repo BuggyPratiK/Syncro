@@ -53,7 +53,7 @@ describe("contract constants (guard against accidental changes)", () => {
     expect(SIGNUP.defaultDailyCap).toBe(100);
     expect(SSM_DESTINATION_PARAMS).toEqual({ ceiling: 1000, warnAt: 800 }); // service-wide destination capacity
     expect(SECRETS.destinationUrlCacheTtlSeconds).toBe(300); // destination URL cache lifetime
-    expect(WORKSPACE_LIMITS).toEqual({ activeRepos: 25, activeDestinations: 10, installations: 3 });
+    expect(WORKSPACE_LIMITS).toEqual({ activeRepos: 25, activeDestinations: 10, totalDestinations: 20, installations: 3 });
     expect(GITHUB_ONBOARDING.stateTtlSeconds).toBe(600);
     expect(GITHUB_ONBOARDING.listingTtlSeconds).toBe(900);
     expect(REQUEST_LIMITS.maxBodyBytes).toBe(16_384);
@@ -198,6 +198,13 @@ describe("strict request schemas", () => {
   it("enforces string bounds", () => {
     expect(createDestinationBodySchema.safeParse({ displayName: "x".repeat(65), webhookUrl: "u" }).success).toBe(false);
     expect(createDestinationBodySchema.safeParse({ displayName: "   ", webhookUrl: "u" }).success).toBe(false);
+    for (const displayName of ["safe\u202Egnp", "two\nlines", "nul\u0000", "zero\u200Bwidth"]) {
+      expect(createDestinationBodySchema.safeParse({ displayName, webhookUrl: "u" }).success).toBe(false);
+      expect(updateDestinationBodySchema.safeParse({ displayName }).success).toBe(false);
+    }
+    for (const displayName of ["Équipe backend", "通知", "Team \u{1F468}\u200D\u{1F4BB}"]) {
+      expect(updateDestinationBodySchema.safeParse({ displayName }).success).toBe(true);
+    }
     expect(replaceWebhookBodySchema.safeParse({ webhookUrl: "u".repeat(257) }).success).toBe(false);
     expect(updateRepoBodySchema.safeParse({ watchedBranch: "b".repeat(256) }).success).toBe(false);
     expect(updateRepoBodySchema.safeParse({ watchedBranch: "" }).success).toBe(false);

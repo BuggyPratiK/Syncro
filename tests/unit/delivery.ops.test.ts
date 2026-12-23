@@ -91,6 +91,41 @@ describe("delivery.ops", () => {
       expect(claimed).toBe(false);
     });
 
+    it("recognises its own claim when the SDK retried after a lost reply", async () => {
+      (ddb.send as jest.Mock).mockImplementationOnce(async (command) => {
+        throw new ConditionalCheckFailedException({
+          $metadata: {},
+          message: "The conditional request failed",
+          Item: {
+            status: { S: "processing" },
+            claim_id: { S: command.input.ExpressionAttributeValues[":claimId"] },
+          },
+        });
+      });
+      await expect(claimDelivery("delivery-1", "repo-123", "push")).resolves.toBe(true);
+    });
+
+    it("returns false when the lease belongs to another claim", async () => {
+      (ddb.send as jest.Mock).mockRejectedValueOnce(
+        new ConditionalCheckFailedException({
+          $metadata: {},
+          message: "The conditional request failed",
+          Item: { status: { S: "processing" }, claim_id: { S: "another-claim" } },
+        }),
+      );
+      await expect(claimDelivery("delivery-1", "repo-123", "push")).resolves.toBe(false);
+    });
+
+    it("uses a new claim ID for every call", async () => {
+      (ddb.send as jest.Mock).mockResolvedValue({});
+      await claimDelivery("delivery-1", "repo-123", "push");
+      await claimDelivery("delivery-1", "repo-123", "push");
+      const ids = (ddb.send as jest.Mock).mock.calls.map(
+        ([command]) => command.input.ExpressionAttributeValues[":claimId"],
+      );
+      expect(new Set(ids).size).toBe(2);
+    });
+
     it("rethrows unexpected DynamoDB errors", () => {
       const networkError = new Error("DynamoDB service unavailable");
       (ddb.send as jest.Mock).mockRejectedValueOnce(networkError);

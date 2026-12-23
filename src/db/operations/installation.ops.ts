@@ -25,9 +25,18 @@
  *    sees [2] fail, re-reads, and returns the idempotent result.
  * The ownership proof itself (`VerifiedInstallation`) comes from the GitHub
  * verification functions and must be at most 15 minutes old.
+ *
+ * When the GitHub App is removed, the installation is marked `deleted` and stops
+ * counting towards the workspace's limit. GitHub never reuses an installation
+ * ID: installing the App again creates a new installation.
+ *
+ * An organization's installation is `paused` while the person who claimed it is
+ * no longer an administrator there (see src/recovery/check-admins.ts). It keeps
+ * its place in the limit. A new claim is fresh proof and resumes it.
  */
 
-import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { ddb } from "../client";
 import { tableName, tenantGsiKeys, tenantKeys } from "../table";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -48,6 +57,7 @@ import type {
 import type { Page } from "../../contracts/dto";
 import type { InstallationItem, WorkspaceItem } from "../../types/tenant.types";
 import { requireRole } from "../../tenancy/context";
+import { sendTransaction } from "../transaction";
 import { backoffMs, cancellationReasons, isTransient, sleep } from "../dynamo-errors";
 
 const MAX_ATTEMPTS = 3;
@@ -79,7 +89,7 @@ export function assertFreshVerification(verifiedAt: string, nowMs: number): void
   }
 }
 
-async function readInstallation(installationId: string): Promise<InstallationItem | undefined> {
+export async function readInstallation(installationId: string): Promise<InstallationItem | undefined> {
   const out = await ddb.send(
     new GetCommand({ TableName: tableName(), Key: tenantKeys.installation(installationId), ConsistentRead: true }),
   );
@@ -129,6 +139,12 @@ export async function claimInstallation(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     // Step 0: already ours → idempotent, nothing written.
     const current = await readInstallation(installationId);
+    // Paused → this claim is fresh proof, so it resumes.
+    if (current?.status === "paused" && current.workspace_id === ctx.workspaceId) {
+      const paused = await existingClaim(ctx, current, githubUserId);
+      if (!(await changeInstallationStatus(current, "active", verified.verifiedAt))) continue;
+      return { ...paused, installation: { ...paused.installation, status: "active", verifiedAt: verified.verifiedAt } };
+    }
     if (ownedActive(current, ctx.workspaceId)) return existingClaim(ctx, current, githubUserId);
 
     const now = new Date(nowMs).toISOString();
@@ -220,6 +236,84 @@ export async function claimInstallation(
   throw new ContractError("internal_error");
 }
 
+/**
+ * Pauses or resumes an installation, given the record the decision was based on.
+ * Returns `false`, changing nothing, if it was claimed, removed or changed since.
+ */
+export async function changeInstallationStatus(
+  seen: InstallationItem,
+  status: "active" | "paused",
+  verifiedAt: string = seen.verified_at,
+): Promise<boolean> {
+  try {
+    await ddb.send(
+      new UpdateCommand({
+        TableName: tableName(),
+        Key: tenantKeys.installation(seen.installation_id),
+        UpdateExpression: "SET #status = :status, verified_at = :verifiedAt, updated_at = :now",
+        ConditionExpression: "#status = :seenStatus AND workspace_id = :ws AND verified_at = :seenVerifiedAt",
+        ExpressionAttributeNames: { "#status": "status" },
+        ExpressionAttributeValues: {
+          ":status": status,
+          ":verifiedAt": verifiedAt,
+          ":now": new Date().toISOString(),
+          ":seenStatus": seen.status,
+          ":ws": seen.workspace_id,
+          ":seenVerifiedAt": seen.verified_at,
+        },
+      }),
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof ConditionalCheckFailedException) return false;
+    throw error;
+  }
+}
+
+/**
+ * Records that the GitHub App was removed from an account. Safe to repeat.
+ * Returns the owning workspace, or `null` when there was nothing to change (the
+ * installation was never claimed, or is already marked).
+ */
+export async function markInstallationDeleted(installationId: string): Promise<string | null> {
+  const current = await readInstallation(assertId("githubId", installationId));
+  if (!current || current.status === "deleted") return null;
+  const workspaceId = current.workspace_id;
+
+  try {
+    await sendTransaction([
+      {
+        Update: {
+          TableName: tableName(),
+          Key: tenantKeys.installation(installationId),
+          UpdateExpression: "SET #status = :deleted, updated_at = :now",
+          ConditionExpression: "#status <> :deleted AND workspace_id = :ws",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: {
+            ":deleted": "deleted",
+            ":ws": workspaceId,
+            ":now": new Date().toISOString(),
+          },
+        },
+      },
+      {
+        Update: {
+          TableName: tableName(),
+          Key: tenantKeys.workspace(workspaceId),
+          UpdateExpression: "ADD installation_count :minusOne",
+          ConditionExpression: "installation_count >= :one",
+          ExpressionAttributeValues: { ":minusOne": -1, ":one": 1 },
+        },
+      },
+    ]);
+  } catch (error) {
+    // Only another request handling the same removal can have changed it since the read.
+    if (cancellationReasons(error)[0]?.code === "ConditionalCheckFailed") return null;
+    throw error;
+  }
+  return workspaceId;
+}
+
 export async function getInstallation(ctx: WorkspaceContext, installationId: string): Promise<InstallationRecord | null> {
   let id: string;
   try {
@@ -233,7 +327,7 @@ export async function getInstallation(ctx: WorkspaceContext, installationId: str
 
 export async function listInstallations(ctx: WorkspaceContext, page: PageRequest): Promise<Page<InstallationRecord>> {
   const gsi = tenantGsiKeys.installations(ctx.workspaceId);
-  const startKey = decodeCursor(ctx.workspaceId, page.cursor, (k) => k.GSI1PK === gsi && k.PK?.startsWith("INSTALLATION#") && k.SK === "META");
+  const startKey = decodeCursor(ctx.workspaceId, page.cursor, "index", (k) => k.GSI1PK === gsi && k.PK.startsWith("INSTALLATION#") && k.SK === "META");
   const out = await ddb.send(
     new QueryCommand({
       TableName: tableName(),

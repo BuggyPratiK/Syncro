@@ -341,6 +341,17 @@ describe("workspace isolation and roles", () => {
     expect(app.writer.calls).toEqual([]);
   });
 
+  it("a suspended user is refused on every route of their own workspace", async () => {
+    await ddb.send(new PutCommand({ TableName: tableName(), Item: { ...(await get(`USER#${w.uid}`, "PROFILE")), status: "suspended" } }));
+    for (const path of ["repos", "destinations", "installations", "deliveries"]) {
+      const res = await call(app, w.uid, "GET", `${w.base}/${path}`);
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ error: "profile_suspended" });
+    }
+    expect((await createDestination(app, w)).status).toBe(403);
+    expect(app.writer.calls).toEqual([]);
+  });
+
   it("write audit lines carry the workspace and outcome, including refusals", async () => {
     const outsider = await onboard(app, newUserId());
     logs.lines.length = 0;

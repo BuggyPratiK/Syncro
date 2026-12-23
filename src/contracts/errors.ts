@@ -76,6 +76,8 @@ export const API_ERROR_STATUS = {
   invalid_webhook_url: 400,
   /** The workspace already has the maximum number of active destinations. */
   destination_limit_reached: 409,
+  /** The workspace already has the maximum number of saved destinations, inactive ones included. */
+  destination_total_reached: 409,
   /** The service-wide destination capacity has been reached. */
   destination_capacity_reached: 503,
   /** The destination is not active, so it cannot be assigned or updated. */

@@ -11,6 +11,11 @@ describe("redactText", () => {
   it.each([
     ["Discord webhook token", `posting to ${DISCORD} failed`, "AbCdEf-token_value"],
     ["classic GitHub token", "auth ghs_abcdefghijklmnopqrstuvwxyz0123 rejected", "ghs_abcdefghijklmnopqrstuvwxyz0123"],
+    ["current GitHub installation token", "token used: ghs_123456_eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJ4In0.c2ln-X_y.", "eyJ"],
+    ["signature of a GitHub installation token", "ghs_123456_eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJ4In0.c2ln-X_y", "c2ln-X_y"],
+    ["JWT without a prefix", "got eyJhbGciOiJFUzM4NCJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl", "c2lnbmF0dXJl"],
+    ["versioned Discord webhook URL", "https://discord.com/api/v10/webhooks/123456789012345678/AbCdEf-token", "AbCdEf-token"],
+    ["JSON-escaped Discord webhook URL", "https:\\/\\/discord.com\\/api\\/webhooks\\/123456789012345678\\/AbCdEf-token", "AbCdEf-token"],
     ["fine-grained GitHub PAT", "github_pat_11ABCDEFG0123456789_abcdefghijklmnop", "github_pat_11ABCDEFG"],
     ["PEM private key", "-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----", "MIIEow"],
     ["truncated PEM private key", "key=-----BEGIN PRIVATE KEY-----\nMIIEvQIBADAN", "MIIEvQIBADAN"],
@@ -23,6 +28,14 @@ describe("redactText", () => {
 
   it("keeps the non-secret Discord webhook ID", () => {
     expect(redactText(DISCORD)).toBe("https://discord.com/api/webhooks/123456789012345678/[REDACTED]");
+  });
+
+  it("stays fast on long hostile text", () => {
+    const started = Date.now();
+    for (const part of ["-eyJaaaaaaaaaa", "-ghs_a", "discord.com/api/webhooks/1", "token ", "-----BEGIN "]) {
+      redactText(part.repeat(200_000 / part.length));
+    }
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 
   it("leaves ordinary text alone", () => {
@@ -44,6 +57,23 @@ describe("sanitizeLogData", () => {
     expect(out.oauth_code).toBe("[REDACTED]");
     expect(out.code).toBe("ECONNRESET"); // error codes stay readable
     expect(out.nested.message).not.toContain("AbCdEf-token_value");
+  });
+
+  it("redacts lists and objects under secret-named keys, but not counts and flags", () => {
+    const out = sanitizeLogData({
+      tokens: ["plain-value"],
+      secret: { value: "plain-value" },
+      tokenCount: 3,
+      hasPassword: false,
+      token: null,
+    });
+    expect(out).toEqual({
+      tokens: "[REDACTED]",
+      secret: "[REDACTED]",
+      tokenCount: 3,
+      hasPassword: false,
+      token: null,
+    });
   });
 
   it("fails closed on circular structures instead of throwing", () => {

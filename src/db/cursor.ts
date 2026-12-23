@@ -3,6 +3,7 @@
  *
  * A cursor wraps DynamoDB's `LastEvaluatedKey` together with the workspace it
  * was issued for. Decoding checks the length and character set, the workspace,
+ * the exact key attributes (DynamoDB rejects any other shape as a server error),
  * and that every key attribute belongs to that workspace's partition, so a
  * cursor can never be replayed against, or edited to point into, another
  * workspace. Invalid cursors are a client error (`invalid_request`).
@@ -12,6 +13,12 @@ import { REQUEST_LIMITS } from "../contracts/constants";
 import { ContractError } from "../contracts/errors";
 
 type Key = Record<string, string>;
+
+/** The attributes of a start key: for a query on the table, or on `type-index`. */
+const KEY_ATTRIBUTES = {
+  table: ["PK", "SK"],
+  index: ["PK", "SK", "GSI1PK", "created_at"],
+} as const;
 
 export function encodeCursor(workspaceId: string, lastKey: Record<string, unknown> | undefined): string | undefined {
   if (!lastKey || Object.keys(lastKey).length === 0) return undefined;
@@ -23,12 +30,13 @@ export function encodeCursor(workspaceId: string, lastKey: Record<string, unknow
 
 /**
  * Returns the `ExclusiveStartKey` for `cursor`, or `undefined` when there is no
- * cursor. `ownsKey` must confirm every attribute of the key belongs to the
- * workspace (e.g. `PK === "WS#<ws>"` or `GSI1PK === "WS#<ws>#REPO"`).
+ * cursor. `source` is what the query reads. `ownsKey` must confirm every
+ * attribute of the key belongs to the workspace (e.g. `PK === "WS#<ws>"` or `GSI1PK === "WS#<ws>#REPO"`).
  */
 export function decodeCursor(
   workspaceId: string,
   cursor: string | undefined,
+  source: keyof typeof KEY_ATTRIBUTES,
   ownsKey: (key: Key) => boolean,
 ): Key | undefined {
   if (cursor === undefined) return undefined;
@@ -44,8 +52,10 @@ export function decodeCursor(
   }
   const { w, k } = (parsed ?? {}) as { w?: unknown; k?: unknown };
   if (w !== workspaceId || k === null || typeof k !== "object" || Array.isArray(k)) throw invalid();
-  const entries = Object.entries(k as Record<string, unknown>);
-  if (entries.length === 0 || entries.length > 4 || !entries.every(([, v]) => typeof v === "string")) throw invalid();
+  const values = k as Record<string, unknown>;
+  const attributes = KEY_ATTRIBUTES[source];
+  if (Object.keys(values).length !== attributes.length) throw invalid();
+  if (!attributes.every((a) => typeof values[a] === "string" && values[a] !== "")) throw invalid();
   const key = k as Key;
   if (!ownsKey(key)) throw invalid();
   return key;

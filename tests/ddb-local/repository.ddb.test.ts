@@ -5,9 +5,9 @@
  * and clearing (REMOVE, never null), and workspace isolation.
  */
 
-import { GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../../src/db/client";
-import { claimInstallation } from "../../src/db/operations/installation.ops";
+import { claimInstallation, markInstallationDeleted } from "../../src/db/operations/installation.ops";
 import { ListingTooLargeError, MAX_LISTING_REPOS, getVerifiedListing, saveVerifiedListing } from "../../src/db/operations/listing.ops";
 import { getRepo, listRepos, registerRepo, updateRepo } from "../../src/db/operations/tenant-repository.ops";
 import { createDestination, updateDestination } from "../../src/db/operations/tenant-destination.ops";
@@ -219,6 +219,85 @@ describe("registerRepo", () => {
     expect(ok).toBeLessThanOrEqual(WORKSPACE_LIMITS.activeRepos);
     expect(await activeRepoCount(ctx)).toBe(ok);
   }, 60_000);
+});
+
+describe("moving repositories after the GitHub App was reinstalled", () => {
+  /** Removes the App and connects it again; returns the new installation and a way to save its listings. */
+  async function reinstall({ ctx, gid, iid }: Awaited<ReturnType<typeof setup>>) {
+    await markInstallationDeleted(iid);
+    const newIid = ghId();
+    await claimInstallation(ctx, verifiedInstallation({ installationId: newIid, githubUserId: gid }));
+    const relist = (repos: Array<{ repoId: string; fullName?: string; admin?: boolean }>) =>
+      saveVerifiedListing(ctx, verifiedListing({ installationId: newIid, githubUserId: gid, repos }));
+    return { newIid, relist };
+  }
+
+  it("a new listing moves active and paused repositories and keeps their settings", async () => {
+    const w = await setup();
+    const [active, paused] = [ghId(), ghId()];
+    const dest = await createDestination(w.ctx, { displayName: "Alerts", webhookUrl: VALID_WEBHOOK }, fakeWriter());
+    const { listingId } = await w.listing([{ repoId: active }, { repoId: paused }]);
+    for (const repoId of [active, paused]) {
+      await registerRepo(w.ctx, { listingId, repoId, watchedBranch: "develop", destinationId: dest.destinationId });
+    }
+    await updateRepo(w.ctx, paused, { isActive: false });
+    const { newIid, relist } = await reinstall(w);
+
+    await relist([{ repoId: active, fullName: "octo/renamed" }, { repoId: paused }]);
+
+    const kept = { installationId: newIid, watchedBranch: "develop", destinationId: dest.destinationId };
+    expect(await getRepo(w.ctx, active)).toMatchObject({ ...kept, isActive: true, fullName: "octo/renamed" });
+    expect(await getRepo(w.ctx, paused)).toMatchObject({ ...kept, isActive: false });
+    expect(await activeRepoCount(w.ctx)).toBe(1);
+    await expect(updateRepo(w.ctx, paused, { isActive: true })).resolves.toMatchObject({ isActive: true });
+  });
+
+  it("leaves repositories alone that are not in the listing or that the user does not administer", async () => {
+    const w = await setup();
+    const [missing, notAdmin] = [ghId(), ghId()];
+    const { listingId } = await w.listing([{ repoId: missing }, { repoId: notAdmin }]);
+    for (const repoId of [missing, notAdmin]) await registerRepo(w.ctx, { listingId, repoId });
+    const { relist } = await reinstall(w);
+
+    await relist([{ repoId: notAdmin, admin: false }]);
+
+    expect(await getRepo(w.ctx, missing)).toMatchObject({ installationId: w.iid });
+    expect(await getRepo(w.ctx, notAdmin)).toMatchObject({ installationId: w.iid });
+  });
+
+  it("never touches another workspace's repository, even when the listing contains it", async () => {
+    const [a, b] = [await setup(), await setup()];
+    const repoId = ghId();
+    await registerRepo(a.ctx, { listingId: (await a.listing([{ repoId }])).listingId, repoId });
+    const before = await itemsWith(`REPO#${repoId}`);
+
+    const { listingId } = await b.listing([{ repoId }]);
+
+    expect(await itemsWith(`REPO#${repoId}`)).toEqual(before);
+    expect(await code(registerRepo(b.ctx, { listingId, repoId }))).toBe("repo_claimed");
+  });
+
+  it("registering an active repository again moves it without taking a second slot", async () => {
+    const w = await setup();
+    const repoId = ghId();
+    await registerRepo(w.ctx, { listingId: (await w.listing([{ repoId }])).listingId, repoId, watchedBranch: "develop" });
+    const { newIid, relist } = await reinstall(w);
+    const { listingId } = await relist([{ repoId }]);
+    // As if the listing had missed the repository, because the index it reads can lag behind.
+    await ddb.send(
+      new UpdateCommand({
+        TableName: tableName(),
+        Key: { PK: `REPO#${repoId}`, SK: "CONFIG" },
+        UpdateExpression: "SET installation_id = :old",
+        ExpressionAttributeValues: { ":old": w.iid },
+      }),
+    );
+
+    const moved = await registerRepo(w.ctx, { listingId, repoId });
+
+    expect(moved).toMatchObject({ installationId: newIid, watchedBranch: "develop", isActive: true });
+    expect(await activeRepoCount(w.ctx)).toBe(1);
+  });
 });
 
 describe("repo destinations", () => {

@@ -28,9 +28,9 @@ describe("DynamoDB Table Key Builders", () => {
   });
 
   it("builds commit record keys correctly", () => {
-    expect(keys.commit("987654", "a81f23c9b42e")).toEqual({
+    expect(keys.commit("987654", "deliv-1", "a81f23c9b42e")).toEqual({
       PK: "REPO#987654",
-      SK: "COMMIT#a81f23c9b42e",
+      SK: "COMMIT#deliv-1#a81f23c9b42e",
     });
   });
 

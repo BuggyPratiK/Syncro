@@ -10,6 +10,7 @@
 
 import { z } from "zod";
 import { REQUEST_LIMITS } from "./constants";
+import { hasHiddenCharacters } from "./hidden-characters";
 import { ID_PATTERNS } from "./ids";
 
 // ─── Field schemas ───────────────────────────────────────────────────────────
@@ -27,7 +28,8 @@ export const fieldSchemas = {
     .string()
     .trim()
     .min(REQUEST_LIMITS.displayNameMin)
-    .max(REQUEST_LIMITS.displayNameMax),
+    .max(REQUEST_LIMITS.displayNameMax)
+    .refine((name) => !hasHiddenCharacters(name), "hidden characters"),
   /**
    * Bounded here; the full Discord check (`validateDiscordWebhookUrl`) runs in
    * the destination op so the value is never echoed in a schema error.

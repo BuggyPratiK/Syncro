@@ -1,18 +1,20 @@
 /**
  * Push event handler.
  * Orchestrates the full pipeline for a GitHub push event:
- * resolve the owning workspace → filter branch → enrich → persist commits →
- * notify → record the delivery in the workspace's history.
+ * resolve the owning workspace → filter branch → limit → enrich → notify → record the
+ * delivery in the workspace's history → persist commits.
  *
  * Deliveries that do not belong to an active workspace (or are filtered out)
  * are marked ignored with a reason code and never appear in any history.
  */
 
 import { GitHubPushPayload } from "../../types/github.types";
+import { consumeEventLimit } from "../event-limit";
 import { resolveWebhookTarget } from "../resolve-target";
+import { announcedCommits } from "../../services/announced-commits";
 import { enrichPushEvent } from "../../services/enrichment.service";
 import { dispatchPushNotification } from "../../notifications/engine";
-import { saveCommit } from "../../db/operations/commit.ops";
+import { saveCommits } from "../../db/operations/commit.ops";
 import {
   markDeliveryProcessed,
   markDeliveryFailed,
@@ -64,33 +66,39 @@ export async function handlePushEvent(
       repo_full_name: payload.repository.full_name,
       event_type: "push",
       branch,
-      commit_count: payload.commits.length,
+      commit_count: announcedCommits(payload.commits).length,
       head_short_sha: shortSha(payload.after),
     },
   };
 
   try {
+    await consumeEventLimit(target.repo.workspace_id);
+
     // Enrich commit data from GitHub API
     const summary = await enrichPushEvent(payload, installationId, deliveryId, deadline);
-
-    // Persist all commits, tagged with the owning workspace
-    await Promise.all(
-      summary.commits.map((commit) => saveCommit(repoId, deliveryId, branch, commit, target.repo.workspace_id)),
-    );
 
     await dispatchPushNotification(summary, target, deadline);
 
     await markDeliveryProcessed(deliveryId, stamp);
 
+    // Last, so that a commit that cannot be stored never holds back the
+    // notification or makes a finished delivery look failed.
+    await saveCommits(repoId, deliveryId, branch, summary.commits, target.repo.workspace_id, deadline);
+
     logger.info("Push event processed successfully", {
+      workspaceId: stamp.workspaceId,
       repo: payload.repository.full_name,
       branch,
       commits: summary.commits.length,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-    logger.error("Push event processing failed", { repo: payload.repository.full_name, error: errorMessage });
+    logger.error("Push event processing failed", {
+      workspaceId: stamp.workspaceId,
+      repo: payload.repository.full_name,
+      error: errorMessage,
+    });
     await markDeliveryFailed(deliveryId, errorMessage, stamp);
-    throw error; // Re-throw so Lambda returns 500 and GitHub can retry
+    throw error; // Answered with 500, so that GitHub lists the delivery as failed
   }
 }

@@ -30,9 +30,12 @@ describe("enrichCommits", () => {
 
   beforeEach(() => {
     setParameterReaderForTests(async () => "dummy-secret-value");
-    request = jest.fn().mockResolvedValue({
-      data: { stats: { additions: 10, deletions: 2 }, files: [{ filename: "src/x.ts" }] },
-    });
+    request = Object.assign(
+      jest.fn().mockResolvedValue({
+        data: { stats: { additions: 10, deletions: 2 }, files: [{ filename: "src/x.ts" }] },
+      }),
+      { endpoint: { DEFAULTS: {} } },
+    );
     jest
       .spyOn(App.prototype, "getInstallationOctokit")
       .mockResolvedValue({ request } as never);
@@ -73,6 +76,15 @@ describe("enrichCommits", () => {
     expect(out[0].changedFiles).toBe(2);
     expect(out[1].statsFromApi).toBe(true);
   });
+
+  it("gives up on a request that never settles, even if it ignores the abort signal", async () => {
+    const reserve = RELAY.discordAttemptTimeoutMs + RELAY.deadlineSafetyReserveMs;
+    request.mockReturnValueOnce(new Promise(() => undefined));
+
+    const out = await enrichCommits(1, "acme", "syncro", [commit(1)], { remainingMs: () => reserve + 50 });
+
+    expect(out[0].statsFromApi).toBe(false);
+  }, 2000);
 
   it("skips the API entirely when the remaining time is needed for the send", async () => {
     const reserve = RELAY.discordAttemptTimeoutMs + RELAY.deadlineSafetyReserveMs;

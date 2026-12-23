@@ -3,8 +3,8 @@
  * The application will throw at startup if any required variable is missing.
  * This surfaces misconfiguration immediately rather than at the point of use.
  *
- * The environment is split into `base`, `webhook` (sender) and `dashboard`
- * schemas, one per Lambda function. Lambda environments hold NON-SECRET values
+ * The environment is split into `base`, `webhook` (sender), `recovery` and
+ * `dashboard` schemas, one per Lambda function. Lambda environments hold NON-SECRET values
  * only: secrets are referenced by SSM parameter NAME and read at runtime, so
  * they never appear in the Lambda configuration, CloudFormation templates or CI.
  * There is deliberately no global Discord webhook URL: every notification goes
@@ -69,6 +69,19 @@ export const webhookEnvSchema = baseEnvSchema
     }
   });
 
+/** Scheduled Lambdas (src/recovery). They act as the GitHub App, so they need the App's key and no other secret. */
+export const recoveryEnvSchema = baseEnvSchema
+  .extend({
+    GITHUB_APP_ID: githubNumericId,
+    GITHUB_APP_PRIVATE_KEY_PARAM: z.string().min(1),
+  })
+  .superRefine((env, ctx) => {
+    if (!SSM_PARAM_PREFIX_PATTERN.test(env.SSM_PARAM_PREFIX)) return;
+    if (env.GITHUB_APP_PRIVATE_KEY_PARAM !== senderParamNames(env.SSM_PARAM_PREFIX).githubAppPrivateKey) {
+      ctx.addIssue({ code: "custom", path: ["GITHUB_APP_PRIVATE_KEY_PARAM"], message: "unexpected parameter name" });
+    }
+  });
+
 /** Dashboard API Lambda. It may read only its own OAuth client secret, never the sender's secrets. */
 export const dashboardEnvSchema = baseEnvSchema
   .extend({
@@ -94,6 +107,7 @@ export const dashboardEnvSchema = baseEnvSchema
 
 export type BaseEnv = z.infer<typeof baseEnvSchema>;
 export type WebhookEnv = z.infer<typeof webhookEnvSchema>;
+export type RecoveryEnv = z.infer<typeof recoveryEnvSchema>;
 export type DashboardEnv = z.infer<typeof dashboardEnvSchema>;
 
 export class InvalidEnvironmentError extends Error {
@@ -119,6 +133,10 @@ export function parseWebhookEnv(source: NodeJS.ProcessEnv = process.env): Webhoo
   return parseWith(webhookEnvSchema, source);
 }
 
+export function parseRecoveryEnv(source: NodeJS.ProcessEnv = process.env): RecoveryEnv {
+  return parseWith(recoveryEnvSchema, source);
+}
+
 export function parseDashboardEnv(source: NodeJS.ProcessEnv = process.env): DashboardEnv {
   return parseWith(dashboardEnvSchema, source);
 }
@@ -141,6 +159,13 @@ export function getWebhookEnv(): WebhookEnv {
   return _webhookEnv;
 }
 
+let _recoveryEnv: RecoveryEnv | undefined;
+/** Recovery env, validated once per container (cold start). */
+export function getRecoveryEnv(): RecoveryEnv {
+  if (!_recoveryEnv) _recoveryEnv = parseRecoveryEnv();
+  return _recoveryEnv;
+}
+
 let _dashboardEnv: DashboardEnv | undefined;
 /** Dashboard env, validated once per container (cold start). */
 export function getDashboardEnv(): DashboardEnv {
@@ -152,5 +177,6 @@ export function getDashboardEnv(): DashboardEnv {
 export function resetEnvCacheForTests(): void {
   _baseEnv = undefined;
   _webhookEnv = undefined;
+  _recoveryEnv = undefined;
   _dashboardEnv = undefined;
 }

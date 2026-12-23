@@ -16,7 +16,13 @@ export const WORKSPACE_LIMITS = {
   activeRepos: 25,
   /** Maximum active Discord destinations per workspace (`active_destination_count < 10`). */
   activeDestinations: 10,
-  /** Maximum claimed GitHub App installations per workspace. There is no unclaim yet. */
+  /**
+   * Maximum saved Discord destinations per workspace, active or not. Each keeps
+   * a stored URL that uses service-wide capacity, so without this limit one
+   * workspace could create and deactivate destinations until nobody can add any.
+   */
+  totalDestinations: 20,
+  /** Maximum claimed GitHub App installations per workspace. Removing the App on GitHub frees a place. */
   installations: 3,
 } as const;
 
@@ -33,6 +39,13 @@ export const SSM_DESTINATION_PARAMS = {
   /** Level at which operators should be warned that the ceiling is approaching. */
   warnAt: 800,
 } as const;
+
+/**
+ * A destination still waiting for its webhook URL after this long was abandoned
+ * by a request that died. Far longer than any request can run, so a create that
+ * is still in progress is never released.
+ */
+export const PENDING_DESTINATION_MAX_AGE_MS = 60 * 60 * 1000;
 
 // ─── Signup ──────────────────────────────────────────────────────────────────
 
@@ -71,6 +84,12 @@ export const RATE_LIMITS: Readonly<Record<RateLimitBucket, number>> = {
   github: 10,
   write: 30,
 };
+
+/**
+ * Webhook events per workspace and minute that may be sent. Half of what the
+ * public webhook API accepts in total, so one workspace can never use it all.
+ */
+export const WORKSPACE_EVENT_LIMIT = 60;
 
 export const RATE_LIMIT_WINDOW_SECONDS = 60;
 /** Counter items expire after two windows; older windows are never read again. */
@@ -161,6 +180,13 @@ export const RELAY = {
   /** Maximum number of commits enriched through the GitHub API per delivery. */
   enrichmentCap: 5,
 } as const;
+
+/**
+ * How long a delivery and everything stored about it is kept. Commits and
+ * notifications can only be reached through their delivery, and hold customer
+ * data, so they must not outlive it.
+ */
+export const HISTORY_RETENTION_DAYS = 30;
 
 // ─── Secrets ─────────────────────────────────────────────────────────────────
 

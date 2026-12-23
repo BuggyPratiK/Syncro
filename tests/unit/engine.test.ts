@@ -1,6 +1,10 @@
 const mockSend = jest.fn();
 
 jest.mock("../../src/db/operations/notification.ops");
+jest.mock("../../src/db/operations/tenant-destination.ops", () => ({
+  ...jest.requireActual("../../src/db/operations/tenant-destination.ops"),
+  deactivateDeletedWebhook: jest.fn(),
+}));
 jest.mock("../../src/notifications/providers/discord.provider", () => {
   return {
     DiscordProvider: jest.fn().mockImplementation(() => ({
@@ -14,9 +18,11 @@ import {
   dispatchPushNotification,
   dispatchPullRequestNotification,
   setDestinationSecretReaderForTests,
+  TemporaryDispatchError,
 } from "../../src/notifications/engine";
 import { PushEventSummary, GitHubPullRequestPayload } from "../../src/types/github.types";
 import type { TenantDestinationItem, TenantRepoConfigItem } from "../../src/types/tenant.types";
+import * as destinationOps from "../../src/db/operations/tenant-destination.ops";
 import * as notifOps from "../../src/db/operations/notification.ops";
 import { DestinationSecretError } from "../../src/secrets/destination-secrets";
 import { deriveDestinationParamName } from "../../src/secrets/param-names";
@@ -143,12 +149,18 @@ describe("notification engine", () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
-  it.each(["secret_unavailable", "secret_store_busy"] as const)(
-    "records the notification as failed with %s and sends nothing when the URL cannot be read",
-    async (code) => {
-      read.mockRejectedValueOnce(new DestinationSecretError(code));
+  it.each([
+    ["secret_unavailable", false],
+    ["secret_unavailable", true],
+    ["secret_store_busy", true],
+  ] as const)(
+    "records the notification as failed with %s and sends nothing when the URL cannot be read (temporary: %s)",
+    async (code, temporary) => {
+      read.mockRejectedValueOnce(new DestinationSecretError(code, temporary));
 
-      await dispatchPushNotification(mockSummary, target);
+      const dispatch = dispatchPushNotification(mockSummary, target);
+      if (temporary) await expect(dispatch).rejects.toThrow(TemporaryDispatchError);
+      else await expect(dispatch).resolves.toBeUndefined();
 
       expect(notifOps.markNotificationFailed).toHaveBeenCalledWith("123", "2026-10-15T00:00:00.000Z", code);
       expect(mockSend).not.toHaveBeenCalled();
@@ -167,6 +179,49 @@ describe("notification engine", () => {
       "Discord rate limit exceeded",
       undefined,
     );
+  });
+
+  it("reports a temporary Discord failure to the caller without Discord's raw reply", async () => {
+    mockSend.mockResolvedValueOnce({
+      success: false,
+      channel: "discord",
+      temporary: true,
+      statusCode: 503,
+      error: "Discord API error 503: <html>upstream down</html>",
+    });
+
+    await expect(dispatchPushNotification(mockSummary, target)).rejects.toThrow(
+      new TemporaryDispatchError("Discord did not accept the message (temporary problem, status 503)"),
+    );
+    expect(notifOps.markNotificationFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["deactivates", async () => true],
+    ["only logs when it cannot deactivate", async () => Promise.reject(new Error("database unavailable"))],
+  ])("%s a destination whose webhook is gone; the failure stays final", async (_label, outcome) => {
+    mockSend.mockResolvedValueOnce({ success: false, channel: "discord", targetGone: true, statusCode: 404, error: "gone" });
+    jest.mocked(destinationOps.deactivateDeletedWebhook).mockImplementationOnce(outcome);
+
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBeUndefined();
+
+    expect(destinationOps.deactivateDeletedWebhook).toHaveBeenCalledWith(destination);
+    expect(notifOps.markNotificationFailed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the destination active after any other permanent failure", async () => {
+    mockSend.mockResolvedValueOnce({ success: false, channel: "discord", statusCode: 400, error: "bad" });
+    await dispatchPushNotification(mockSummary, target);
+    expect(destinationOps.deactivateDeletedWebhook).not.toHaveBeenCalled();
+  });
+
+  it("does not report a sent message as failed when its record cannot be updated", async () => {
+    mockSend.mockResolvedValueOnce({ success: true, channel: "discord", messageId: "msg-123" });
+    jest.spyOn(notifOps, "markNotificationSent").mockRejectedValueOnce(new Error("database unavailable"));
+
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBeUndefined();
+
+    expect(notifOps.markNotificationFailed).not.toHaveBeenCalled();
   });
 
   it("safely handles unexpected exceptions from provider without throwing", async () => {
@@ -239,6 +294,19 @@ describe("notification engine", () => {
       },
       sender: { login: "pratik", id: 1 },
     };
+
+    it("still notifies when the author has deleted their GitHub account", async () => {
+      mockSend.mockResolvedValueOnce({ success: true, channel: "discord" });
+      const payload = { ...mockPrPayload, pull_request: { ...mockPrPayload.pull_request, user: null } };
+
+      await dispatchPullRequestNotification(payload, target, "deliv-pr-ghost");
+
+      expect(mockSend.mock.lastCall?.[0]).toMatchObject({
+        pusherName: "ghost",
+        pullRequest: { number: 88, authorName: "ghost" },
+      });
+      expect(notifOps.markNotificationSent).toHaveBeenCalled();
+    });
 
     it("dispatches PR notification to the repository's destination", async () => {
       mockSend.mockResolvedValueOnce({ success: true, channel: "discord", messageId: "pr-msg-123" });

@@ -7,6 +7,7 @@
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
+import { AWS_REQUEST_TIMEOUTS } from "../config/aws-timeouts";
 import { getBaseEnv } from "../config/env";
 
 let _rawClient: DynamoDBClient | undefined;
@@ -19,8 +20,9 @@ export function getDdbDocClient(): DynamoDBDocumentClient {
       region: env.AWS_REGION,
       // Only set endpoint for local DynamoDB development
       ...(env.DYNAMODB_ENDPOINT ? { endpoint: env.DYNAMODB_ENDPOINT } : {}),
-      // Retry configuration for transient failures
+      // Retry configuration for transient failures, including a timed-out attempt
       maxAttempts: 3,
+      requestHandler: { ...AWS_REQUEST_TIMEOUTS },
     });
 
     _ddb = DynamoDBDocumentClient.from(_rawClient, {

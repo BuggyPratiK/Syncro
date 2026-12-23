@@ -16,9 +16,10 @@
  *   request tries again.
  */
 
-import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
-import { getBaseEnv, getDashboardEnv } from "../config/env";
+import { GetParameterCommand, type SSMClient } from "@aws-sdk/client-ssm";
+import { getDashboardEnv } from "../config/env";
 import { SecretUnavailableError, type SecretFailureReason } from "../config/secrets";
+import { createSsmClient } from "../config/ssm-client";
 import { logger } from "../utils/logger";
 
 export { SecretUnavailableError } from "../config/secrets";
@@ -38,7 +39,7 @@ const PLAIN_PARAMETER_NAME = /^(\/[A-Za-z0-9_.-]+)+$/;
 let _ssm: SSMClient | undefined;
 
 const defaultReader: OAuthSecretReader = async (name) => {
-  if (!_ssm) _ssm = new SSMClient({ region: getBaseEnv().AWS_REGION, maxAttempts: 2 });
+  if (!_ssm) _ssm = createSsmClient();
   const out = await _ssm.send(new GetParameterCommand({ Name: name, WithDecryption: true }));
   if (out.Parameter?.Value === undefined) return undefined;
   return { value: out.Parameter.Value, version: out.Parameter.Version };

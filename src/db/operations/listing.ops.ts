@@ -24,6 +24,7 @@ import type { ListingSnapshot, VerifiedRepositoryListing, WorkspaceContext } fro
 import type { GitHubListingItem, InstallationItem, WorkspaceItem } from "../../types/tenant.types";
 import { requireRole } from "../../tenancy/context";
 import { assertFreshVerification } from "./installation.ops";
+import { moveListedRepos } from "./repository-move.ops";
 
 /**
  * Upper bound on repositories per snapshot, keeping the item well under
@@ -108,7 +109,10 @@ export async function saveVerifiedListing(
     ttl: Math.floor(Date.parse(listing.verifiedAt) / 1000) + GITHUB_ONBOARDING.listingTtlSeconds,
   };
   await ddb.send(new PutCommand({ TableName: tableName(), Item: item, ConditionExpression: "attribute_not_exists(PK)" }));
-  return toSnapshot(item);
+
+  const snapshot = toSnapshot(item);
+  await moveListedRepos(ctx, snapshot, snapshot.repos);
+  return snapshot;
 }
 
 export async function getVerifiedListing(
