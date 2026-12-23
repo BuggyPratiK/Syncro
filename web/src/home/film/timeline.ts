@@ -46,8 +46,8 @@ export const CAM: Key[] = [
   // From here on the lake holds the word. Its distance is set by the window, see WORD_FROM.
   // The camera faces it before it rises: from the side its first tip looks like something swimming.
   [11, 336, 5, 10, 2.4, 0, -0.42, 0],
-  [11.4, 353, 4.5, 7, 3, 0, -0.38, 0],
-  [12, 360, 4.5, 7, 3.2, 0, -0.36, 0],
+  [11.4, 353, 4.5, 7, 3, 0, -0.42, 0],
+  [12, 360, 4.5, 7, 3.2, 0, -0.42, 0],
 ];
 /** The mark is gone after this point, and the word stands ready under water after the next. */
 export const MARK_UNTIL = 9.75;
