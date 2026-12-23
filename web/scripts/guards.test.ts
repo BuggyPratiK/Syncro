@@ -2,8 +2,8 @@
 /**
  * Tests for the CI guards: the bundle secret check and the lint rule that
  * keeps backend code (other than the API contract) out of the web app, the
- * landing page kept free of inline code and of the dashboard app, and the
- * redirect of signed-in visitors.
+ * landing page kept free of inline code and of the dashboard app, what it tells
+ * search engines and link previews, and the redirect of signed-in visitors.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { ESLint } from "eslint";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scan } from "./check-bundle.mjs";
 import { checkVercelConfig, parseCsp } from "./check-deploy-config.mjs";
-import { fillPage, findInlineCode } from "./prerender.mjs";
+import { addressTags, fillPage, findInlineCode } from "./prerender.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -134,6 +134,56 @@ describe("landing page HTML", () => {
   it("fails without the marked place or without a heading", () => {
     expect(() => fillPage("<div></div>", "<h1>x</h1>")).toThrow("exactly once");
     expect(() => fillPage(template, "")).toThrow("no heading");
+  });
+});
+
+describe("search and sharing", () => {
+  const web = join(import.meta.dirname, "..");
+  const page = readFileSync(join(web, "index.html"), "utf8");
+  const app = readFileSync(join(web, "app.html"), "utf8");
+  const meta = (name: string) => page.match(new RegExp(`(?:name|property)="${name}" content="([^"]+)"`))?.[1] ?? "";
+
+  it("describes the page within the lengths search engines show", () => {
+    expect(page.match(/<title>(.+)<\/title>/)![1].length).toBeLessThanOrEqual(60);
+    expect(meta("description").length).toBeGreaterThan(110);
+    expect(meta("description").length).toBeLessThanOrEqual(160);
+    expect(meta("og:title")).not.toBe("");
+    expect(meta("twitter:card")).toBe("summary_large_image");
+  });
+
+  it("keeps the app out of search results, and only the app", () => {
+    expect(app).toContain('<meta name="robots" content="noindex" />');
+    expect(page).not.toContain("noindex");
+  });
+
+  it("fills in the full address of the page and its picture", () => {
+    const html = fillPage(`${page}`, "<h1>x</h1>", "Syncro.Example.com");
+    expect(html).toContain('<link rel="canonical" href="https://syncro.example.com/" />');
+    expect(html).toContain('<meta property="og:image" content="https://syncro.example.com/share.jpg" />');
+    expect(html).not.toContain("<!--");
+  });
+
+  it("leaves those tags out when the address is not known", () => {
+    expect(fillPage(page, "<h1>x</h1>", undefined)).not.toMatch(/canonical|og:url|og:image/);
+  });
+
+  it.each(['x.com"><script>', "https://syncro.example.com", "syncro.example.com/path", "localhost"])("refuses %s as an address", (host) => {
+    expect(() => addressTags(host)).toThrow("not a host name");
+  });
+
+  it("has the picture and icons the pages name", () => {
+    const share = readFileSync(join(web, "public", "share.jpg"));
+    // Width and height as the JPEG file itself records them.
+    let at = 2;
+    while (![0xc0, 0xc2].includes(share[at + 1])) at += 2 + share.readUInt16BE(at + 2);
+    expect([share.readUInt16BE(at + 7), share.readUInt16BE(at + 5)]).toEqual([1200, 630]);
+    // Some link previews skip larger pictures.
+    expect(share.length).toBeLessThan(300_000);
+    for (const html of [page, app]) {
+      for (const [, file] of html.matchAll(/rel="(?:icon|apple-touch-icon)" href="\/([^"]+)"/g)) {
+        expect(readFileSync(join(web, "public", file)).length).toBeGreaterThan(0);
+      }
+    }
   });
 });
 
