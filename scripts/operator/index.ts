@@ -6,9 +6,11 @@
  *   npm run operator -- unsuspend --user logto:abcdef123456 --apply
  *   npm run operator -- release --installation 12345678 --apply
  *   npm run operator -- delete --workspace ws_<uuid> --apply
+ *   npm run operator -- expire-history --apply
  *
  * Without --apply it only shows what would change. With it, the AWS account,
- * region and table are shown first and the target's ID has to be typed again.
+ * region and table are shown first and the target's ID (or, for a command on
+ * the whole table, the table's name) has to be typed again.
  * There is no way to skip the question, so it cannot run unattended.
  *
  * Runs with the operator's own AWS credentials (use MFA-backed credentials).
@@ -19,6 +21,7 @@ import { DescribeTableCommand, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { SSMClient } from "@aws-sdk/client-ssm";
 import { planDeletion } from "./delete";
+import { planHistoryExpiry } from "./expire-history";
 import { OperatorError, type OperatorContext, type Plan } from "./plan";
 import { planAccountRelease, planInstallationRelease, planRepositoryRelease } from "./release";
 import { planSuspension } from "./suspension";
@@ -34,9 +37,12 @@ const TARGETS = {
 } as const satisfies Record<string, { id: IdKind; example: string }>;
 type TargetKind = keyof typeof TARGETS;
 
+/** A command on one target, or on the whole table. */
+type CommandKind = TargetKind | "table";
+
 type Planner = (ctx: OperatorContext, id: string) => Promise<Plan>;
 
-const COMMANDS: Record<string, Partial<Record<TargetKind, Planner>>> = {
+const COMMANDS: Record<string, Partial<Record<CommandKind, Planner>>> = {
   suspend: {
     workspace: (ctx, id) => planSuspension(ctx, { kind: "workspace", id }, "suspended"),
     user: (ctx, id) => planSuspension(ctx, { kind: "user", id }, "suspended"),
@@ -51,6 +57,7 @@ const COMMANDS: Record<string, Partial<Record<TargetKind, Planner>>> = {
     repository: planRepositoryRelease,
   },
   delete: { workspace: planDeletion },
+  "expire-history": { table: planHistoryExpiry },
 };
 
 const USAGE = [
@@ -58,6 +65,7 @@ const USAGE = [
   ...Object.entries(COMMANDS).map(
     ([command, planners]) =>
       `  ${command} ${Object.keys(planners)
+        .filter((kind) => kind !== "table")
         .map((kind) => `--${kind} ID`)
         .join(" | ")}`,
   ),
@@ -65,7 +73,7 @@ const USAGE = [
 
 export interface OperatorArgs {
   command: string;
-  target: { kind: TargetKind; id: string };
+  target: { kind: CommandKind; id: string };
   apply: boolean;
   table: string;
   region: string;
@@ -114,6 +122,7 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env):
       }
     }
   }
+  if (COMMANDS[command].table) targets.push({ kind: "table", id: table });
   if (targets.length !== 1) throw new OperatorError(`Name exactly one target\n${USAGE}`);
   return { command, target: targets[0], apply, table, region, paramPrefix: env.SSM_PARAM_PREFIX ?? "/syncro/prod" };
 }
@@ -143,9 +152,9 @@ export async function run({ dynamo, ssm }: OperatorClients, args: OperatorArgs, 
     return false;
   }
 
-  const answer = await io.ask(`Type ${args.target.id} to ${args.command} it: `);
+  const answer = await io.ask(`Type ${args.target.id} to confirm: `);
   if (answer === undefined) throw new OperatorError("Nothing written: --apply needs a terminal to confirm in");
-  if (answer.trim() !== args.target.id) throw new OperatorError("Nothing written: the ID does not match");
+  if (answer.trim() !== args.target.id) throw new OperatorError("Nothing written: that does not match");
   await plan.apply();
   io.print("Done.");
   return true;

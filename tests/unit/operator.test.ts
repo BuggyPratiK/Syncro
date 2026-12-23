@@ -26,6 +26,11 @@ describe("operator parseArgs", () => {
     });
   });
 
+  it("takes no target for a command on the whole table, which is confirmed by the table's name", () => {
+    expect(parseArgs(["expire-history"], {})).toMatchObject({ target: { kind: "table", id: "syncro" }, apply: false });
+    expect(parseArgs(["expire-history", "--table", "t"], {})).toMatchObject({ target: { kind: "table", id: "t" }, table: "t" });
+  });
+
   it("takes a GitHub ID for each kind of claim", () => {
     for (const kind of ["github-account", "installation", "repository"]) {
       expect(parseArgs(["release", `--${kind}`, "123"], {})).toMatchObject({ command: "release", target: { kind, id: "123" } });
@@ -37,6 +42,8 @@ describe("operator parseArgs", () => {
     [["constructor", "--user", UID]],
     [["release", "--workspace", WS]],
     [["delete", "--user", UID]],
+    [["expire-history", "--workspace", WS]],
+    [["suspend", "--table", "t"]],
     [["release", "--repository", "octo/repo"]],
     [["release", "--installation", "1", "--repository", "2"]],
     [["suspend", "--repository", "123"]],
