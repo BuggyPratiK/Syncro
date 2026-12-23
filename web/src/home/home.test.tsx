@@ -1,6 +1,6 @@
 /** The landing page as visitors get it: HTML first, then taken over by the browser. */
 
-import { act } from "@testing-library/react";
+import { act, render as view, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
@@ -56,4 +56,14 @@ describe("landing page HTML", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(errors).not.toHaveBeenCalled();
   });
+});
+
+it("becomes a plain page when the film cannot be loaded", async () => {
+  vi.resetModules();
+  vi.doMock("./film/film", () => {
+    throw new Error("offline");
+  });
+  const { HomePage: Page } = await import("./HomePage");
+  const { container } = view(<Page />);
+  await waitFor(() => expect(container.firstElementChild).toHaveAttribute("data-plain"));
 });
