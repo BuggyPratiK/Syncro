@@ -3,15 +3,14 @@
 </p>
 
 <p align="center">
-  <strong>A Serverless GitHub Automation Bot</strong> that monitors repository commits, pushes & pull requests and broadcasts rich, real-time update notifications to contributor channels (Discord) — built on an <strong>Always-Free AWS Serverless Architecture</strong> ($0/month indefinitely).
+  <strong>A Serverless GitHub Automation Bot</strong> that monitors repository commits, pushes & pull requests and broadcasts rich, real-time update notifications to contributor channels (Discord), built on a <strong>pay-per-use AWS serverless architecture</strong>.
 </p>
 
 <p align="center">
   <a href="https://github.com/BuggyPratiK/Syncro/actions"><img src="https://github.com/BuggyPratiK/Syncro/actions/workflows/deploy.yml/badge.svg" alt="Deploy Status"/></a>
-  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-5.6-blue?logo=typescript" alt="TypeScript"/></a>
+  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-6.0-blue?logo=typescript" alt="TypeScript"/></a>
   <a href="https://aws.amazon.com/"><img src="https://img.shields.io/badge/AWS-Serverless-orange?logo=amazon-aws" alt="AWS Serverless"/></a>
   <a href="https://aws.amazon.com/dynamodb/"><img src="https://img.shields.io/badge/Amazon-DynamoDB-4053D6?logo=amazon-dynamodb" alt="DynamoDB"/></a>
-  <a href="https://jestjs.io/"><img src="https://img.shields.io/badge/Coverage-94%25-brightgreen?logo=jest" alt="Jest Coverage"/></a>
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
 </p>
 
@@ -19,7 +18,7 @@
 
 ## Architecture
 
-Syncro runs 100% serverless across permanent AWS Always-Free tier services:
+Syncro runs entirely on serverless AWS services:
 
 ```mermaid
 flowchart TD
@@ -28,7 +27,7 @@ flowchart TD
         OCTOKIT["GitHub REST API"]
     end
 
-    subgraph AWS["AWS Serverless Architecture (Always-Free Tier)"]
+    subgraph AWS["AWS Serverless Architecture"]
         APIGW["Amazon API Gateway<br/>/v1/webhooks/github"]
         LAMBDA["AWS Lambda<br/>Node.js 24 + TypeScript"]
         DDB[("Amazon DynamoDB<br/>Single-Table Design")]
@@ -67,14 +66,14 @@ flowchart TD
 
 ## Key Architectural Features
 
-- **Permanent Always-Free Tier**: Powered by AWS Lambda (1M free requests/month forever) and Amazon DynamoDB (25 GB storage + 25 WCU/RCU forever). Runs at **$0/month indefinitely**.
+- **Low Running Cost**: No servers run while nothing happens; AWS bills per request and for what is stored. With little traffic that is close to nothing, but it is not guaranteed to be free: API Gateway and DynamoDB requests are billed once an account's free credits are used up. [Request floods](#request-floods) explains how the bill is kept in check.
 - **High-Signal Push & PR Lifecycle Tracking**: Real-time rich embeds for commits and Pull Request events (`opened`, `reopened`, `closed/merged`) with dynamic base-branch contributor sync commands (`git pull origin <branch>`), diff statistics, and direct review links. Noisy events (synchronize, labels) are filtered to prevent channel spam.
 - **Multi-Tenant Workspaces**: Each repository belongs to a workspace and notifies only that workspace's Discord destination. A delivery for a repository that is not workspace-owned is ignored; nothing falls back to a global URL.
 - **Secrets in SSM Parameter Store**: The GitHub App private key, the webhook secret and every Discord webhook URL are SSM `SecureString` parameters (AWS-managed `aws/ssm` key). DynamoDB stores only a reference; no secret passes through CI, CloudFormation or the Lambda environment.
-- **Atomic Idempotency & Deduplication**: Prevents duplicate notifications during GitHub webhook retries using conditional DynamoDB `PutItem` (`attribute_not_exists(PK)`). Zero duplicate notifications even under concurrent delivery bursts.
+- **Atomic Idempotency & Deduplication**: Prevents duplicate notifications during GitHub webhook retries and concurrent deliveries: a conditional DynamoDB write lets one run claim each delivery, and a message recorded as sent is not sent again. A duplicate is still possible in one rare case, when Discord accepts a message but its reply never arrives.
 - **Single-Table Design**: All entities (workspaces, memberships, installations, repositories, destinations, deliveries, commits, notifications) live in a single DynamoDB table with composite partition and sort keys (`PK` / `SK`).
 - **Cryptographic Security**: Every incoming payload is validated using HMAC-SHA256 signatures with constant-time equality comparisons (`crypto.timingSafeEqual`) to prevent timing attack vulnerabilities.
-- **Resilient Delivery**: Automatic retry with exponential backoff on HTTP `429 Too Many Requests` respecting Discord's `Retry-After` rate-limit headers.
+- **Resilient Delivery**: Short Discord failures and rate limits are retried at once, respecting `Retry-After`. Deliveries that still fail are [sent again later](#failed-webhooks), for up to about 21 hours.
 - **Infrastructure as Code (IaC)**: Fully defined and reproducible using **AWS CDK (TypeScript)**. Production deploys run only through the GitHub Actions Deploy workflow (see [Deploy to AWS](#3-deploy-to-aws)).
 - **Comprehensive Test Suite & E2E Layer**: Unit and integration tests (including an end-to-end pipeline test) plus a DynamoDB Local suite that exercises the real conditional writes, transactions and concurrency guarantees.
 
@@ -85,14 +84,15 @@ flowchart TD
 | Entity | PK | SK | Key Attributes |
 |---|---|---|---|
 | **User Profile** | `USER#<user_id>` | `PROFILE` | `bootstrap_workspace_id`, `status` |
-| **Workspace** | `WS#<workspace_id>` | `META` | `status`, `github_user_id`, `installation_count`, `active_repo_count`, `active_destination_count` |
+| **Workspace** | `WS#<workspace_id>` | `META` | `status`, `github_user_id`, `installation_count`, `active_repo_count`, `active_destination_count`, `destination_count` |
 | **Membership** | `WS#<workspace_id>` / `USER#<user_id>` | `MEMBER#<user_id>` / `MEMBERSHIP#<workspace_id>` | `role`, `status` |
-| **Installation** | `INSTALLATION#<installation_id>` | `META` | `workspace_id`, `account_type`, `status`, `GSI1PK=WS#<ws>#INSTALLATION` |
+| **GitHub Account Link** | `GHUSER#<github_user_id>` | `LINK` | `workspace_id` |
+| **Installation** | `INSTALLATION#<installation_id>` | `META` | `workspace_id`, `account_type`, `status` (`active` \| `paused` \| `deleted`), `GSI1PK=WS#<ws>#INSTALLATION` |
 | **Repository** | `REPO#<github_repo_id>` | `CONFIG` | `workspace_id`, `installation_id`, `discord_destination_id`, `watched_branch`, `is_active`, `GSI1PK=WS#<ws>#REPO` |
-| **Discord Destination** | `WS#<workspace_id>` | `DEST#<destination_id>` | `display_name`, `status`, `secret_ref {name, version}` *(SSM reference; the URL is never stored in DynamoDB)*, `webhook_id` |
+| **Discord Destination** | `WS#<workspace_id>` | `DEST#<destination_id>` | `display_name`, `status` (`pending_secret` \| `active` \| `inactive`), `inactive_reason`, `secret_ref {name, version}` *(SSM reference; the URL is never stored in DynamoDB)*, `webhook_id` |
 | **Delivery** | `DELIVERY#<delivery_id>` | `DELIVERY#<delivery_id>` | `status` (`processing` \| `processed` \| `failed` \| `ignored`), `lease_expires_at`, `ttl` (30 days); once processed: `workspace_id`, `summary`, `GSI1PK=WS#<ws>#DELIVERY` |
 | **Commit Record** | `REPO#<github_repo_id>` | `COMMIT#<delivery_id>#<sha>` | `workspace_id`, `short_sha`, `message`, `additions`, `deletions`, `ttl` (30 days) |
-| **Notification Log** | `REPO#<github_repo_id>` | `NOTIF#<delivery_id>#<channel>[#<dest_id>]` | `workspace_id`, `status` (`sent` \| `failed`), `retry_count`, `error_message` (masked), `ttl` (30 days) |
+| **Notification Log** | `REPO#<github_repo_id>` | `NOTIF#<delivery_id>#<channel>[#<dest_id>]` | `workspace_id`, `status` (`pending` \| `sent` \| `failed`), `retry_count`, `error_message` (masked), `ttl` (30 days) |
 
 ---
 
@@ -109,7 +109,7 @@ Repositories, GitHub App installations and Discord destinations belong to a work
 - Node.js 24 & npm
 - Docker (for the DynamoDB Local test suite)
 - AWS CLI configured with active credentials
-- A GitHub App created with **Repository: Contents (Read)**, **Pull requests (Read)** & **Metadata (Read)** permissions (subscribed to **Push** and **Pull request** webhook events)
+- A GitHub App created with the repository permissions **Contents (Read)**, **Pull requests (Read)** & **Metadata (Read)** and the organization permission **Members (Read)**, which is needed to check who administers an organization (subscribed to **Push** and **Pull request** webhook events)
 - A Discord Webhook URL for your target channel
 
 ### 1. Installation
@@ -155,10 +155,10 @@ Production deploys happen **only** through the GitHub Actions **Deploy** workflo
 The guard is a point-in-time check, **not a lock**. `main` can still move after the last check or while `cdk deploy` runs. **Do not merge into `main` while a Deploy run is waiting, pending or running.**
 
 **Re-running Deploy runs:**
-- **Never re-run a Deploy run from a commit that precedes W1** (the change that added the concurrency group and the stale-commit guard). A re-run executes the workflow definition from the run's original commit, so such a run has neither safeguard.
-- For a failed deploy, re-run **only the newest eligible post-W1 run**, and only after confirming that its commit matches the current head of `main`.
+- **Never re-run a Deploy run from before the concurrency group and the stale-commit guard were added.** A re-run executes the workflow definition from the run's original commit, so such a run has neither safeguard.
+- For a failed deploy, re-run **only the newest run that has both safeguards**, and only after confirming that its commit matches the current head of `main`.
 
-This is an operating rule. W1 does not technically prevent re-runs of historical runs.
+This is an operating rule. Nothing technically prevents a re-run of an older run.
 
 **Local commands are for checks only:**
 
@@ -283,7 +283,7 @@ SyncroStack.HealthUrl = https://<api-id>.execute-api.<region>.amazonaws.com/v1/h
 
 ### 4. Register a Repository to Watch
 
-Repositories are registered per workspace through the dashboard (arriving in a later release): install the GitHub App, then choose repositories from the verified listing and assign a Discord destination. Until then, no repository can be registered, which is why the tenant cutover gate above exists.
+Repositories are registered per workspace through the [dashboard](#dashboard): install the GitHub App, then choose repositories from the verified listing and assign a Discord destination. The dashboard is off unless `DASHBOARD_ENABLED=true`, and without it no repository can be registered, which is why the tenant cutover gate above exists.
 
 ---
 
@@ -325,7 +325,7 @@ The dashboard is a static single-page app in `web/` (React, TypeScript, Vite, Ta
 - **Routes:** the route table in `src/contracts/routes.ts` is the single source of truth (profile and workspace creation, GitHub App installation and repository listing, repositories, Discord destinations, delivery history). Anything else answers 404.
 - **Authentication:** every request carries a Logto access token for the dashboard API resource (`Authorization: Bearer <token>`). Workspace routes require membership of the workspace in the path; write routes require the owner role.
 - **Responses:** success is `200` with a JSON body. Errors are `{ "error": "<code>" }`, with codes and statuses defined in `src/contracts/errors.ts`; `invalid_request` adds the invalid field paths, and `429 rate_limited` carries `Retry-After`.
-- **Safeguards:** request bodies are limited to 16 KB, writes have per-user rate limits, and each workspace may have up to 25 active repositories and 10 active destinations.
+- **Safeguards:** request bodies are limited to 16 KB, writes have per-user rate limits, and each workspace may have up to 25 active repositories, 10 active destinations and 20 saved ones.
 - **Webhook URLs are write-only:** they are stored in SSM Parameter Store and only ever returned in masked form.
 
 The web app imports only `src/contracts` from the backend; CI enforces this with a lint rule and also scans the production bundle for anything resembling a secret.
@@ -356,4 +356,4 @@ To work on the interface without Logto or the API, set `VITE_FIXTURES=true` in `
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the [MIT License](LICENSE).
