@@ -8,6 +8,10 @@ import { findInlineCode } from "../../scripts/prerender.mjs";
 import { HomePage } from "./HomePage";
 import { render } from "./prerender";
 
+// The film draws and measures, which this test environment cannot do.
+const film = vi.hoisted(() => ({ push: vi.fn(), skip: vi.fn(), stop: vi.fn() }));
+vi.mock("./film/film", () => ({ startFilm: vi.fn(() => film) }));
+
 function served(): HTMLElement {
   const root = document.createElement("div");
   // The build's own output, parsed as the browser would parse it.

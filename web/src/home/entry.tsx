@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import "../styles.css";
 import { HomePage } from "./HomePage";
+import "./home.css";
 
 const root = document.getElementById("root")!;
 const page = (
