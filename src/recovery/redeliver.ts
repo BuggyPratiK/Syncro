@@ -51,6 +51,7 @@ const deliverySchema = z.object({
   delivered_at: z.iso.datetime({ offset: true }).transform((value) => Date.parse(value)),
   redelivery: z.boolean(),
   status_code: z.number().nullable(),
+  installation_id: z.number().nullish(),
 });
 export type HookDelivery = z.output<typeof deliverySchema>;
 
@@ -124,7 +125,27 @@ async function listDeliveries(request: AppRequest, since: number, deadline?: Dea
 
 const succeeded = (d: HookDelivery) => d.status_code !== null && d.status_code >= 200 && d.status_code < 400;
 
-/** The deliveries to ask for now: those with the fewest attempts first, then the oldest. */
+/**
+ * One delivery of each installation, then a second of each, and so on, keeping
+ * the order within an installation. All customers share one run, and a single
+ * busy one can have more failures than many runs can ask for.
+ */
+function takeTurns(deliveries: HookDelivery[]): HookDelivery[] {
+  const counts = new Map<HookDelivery["installation_id"], number>();
+  return deliveries
+    .map((delivery) => {
+      const turn = counts.get(delivery.installation_id) ?? 0;
+      counts.set(delivery.installation_id, turn + 1);
+      return { delivery, turn };
+    })
+    .sort((a, b) => a.turn - b.turn)
+    .map(({ delivery }) => delivery);
+}
+
+/**
+ * The deliveries to ask for now. Installations take turns; within each, those
+ * with the fewest attempts come first, then the oldest.
+ */
 export function selectDue(deliveries: HookDelivery[], now: number): HookDelivery[] {
   const byGuid = new Map<string, HookDelivery[]>();
   for (const delivery of deliveries) {
@@ -133,7 +154,7 @@ export function selectDue(deliveries: HookDelivery[], now: number): HookDelivery
     else byGuid.set(delivery.guid, [delivery]);
   }
 
-  return [...byGuid.values()]
+  const due = [...byGuid.values()]
     .map((attempts) => ({
       attempts,
       latest: attempts.reduce((a, b) => (b.delivered_at > a.delivered_at ? b : a)),
@@ -147,6 +168,7 @@ export function selectDue(deliveries: HookDelivery[], now: number): HookDelivery
     })
     .sort((a, b) => a.attempts.length - b.attempts.length || a.latest.delivered_at - b.latest.delivered_at)
     .map(({ latest }) => latest);
+  return takeTurns(due);
 }
 
 /**

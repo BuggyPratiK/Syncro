@@ -105,6 +105,21 @@ describe("which deliveries are sent again", () => {
     expect(sleep).toHaveBeenCalledTimes(REDELIVERY.maxPerRun - 1);
   });
 
+  it("takes turns between installations, so a busy one cannot hold up the others", async () => {
+    const from = (installation_id: number | null, guid: string, minutesAgo: number) => ({
+      ...attempt(guid, minutesAgo, 500),
+      installation_id,
+    });
+    const busy = Array.from({ length: REDELIVERY.maxPerRun * 3 }, (_, i) => from(1, `busy${i}`, 500 - i));
+    const others = [from(2, "x", 8), from(2, "y", 7), from(3, "z", 6), from(null, "n", 6)];
+    const gh = github([[...busy, ...others]]);
+
+    await run(gh.request);
+    expect(gh.retried).toHaveLength(REDELIVERY.maxPerRun);
+    expect(gh.retried).toEqual(expect.arrayContaining(others.map((d) => String(d.id))));
+    expect(gh.retried[0]).toBe(String(busy[0].id));
+  });
+
   it("keeps every digit of a 64-bit delivery ID", async () => {
     const json = JSON.stringify([attempt("a", 10, 500)]).replace(/"id":\d+/, '"id":9007199254740993123');
     const retried: unknown[] = [];
