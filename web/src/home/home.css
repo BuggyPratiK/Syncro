@@ -1221,9 +1221,7 @@ body {
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 32px;
+  justify-content: center;
   margin-top: -76px;
   /* Clear of a phone's gesture bar. */
   padding: 16px var(--edge) calc(16px + env(safe-area-inset-bottom));
@@ -1232,6 +1230,7 @@ body {
 .home .ftr nav {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0 26px;
 }
 
@@ -2546,14 +2545,17 @@ body {
   }
   /* There is no room for it on the last screen, so it follows, on its own side of the word. */
   .home .ftr {
+    justify-content: flex-start;
     margin-top: 0;
   }
   .home .ftr nav {
+    justify-content: flex-start;
     max-width: 50vw;
-    gap: 0 14px;
+    gap: 0 12px;
     font-size: 0.875rem;
   }
-  .home .ftr p {
+  /* Without these the links fit on one line. */
+  .home .ftr .nav-a:not([aria-label]) > svg {
     display: none;
   }
 }

@@ -204,7 +204,6 @@ export function HomePage() {
       </main>
       <Slip push={push} />
       <footer className="ftr">
-        <p>Syncro posts GitHub activity to Discord.</p>
         <nav aria-label="Footer">
           <a className="nav-a" href="#night">
             How it works
