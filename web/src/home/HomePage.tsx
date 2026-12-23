@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { LINKS } from "../links";
 import { PATHS } from "../paths";
 import { Composer } from "./Composer";
 import { Dial } from "./Dial";
@@ -20,8 +21,6 @@ import { SAMPLE, type Push } from "./push";
 import { Setup } from "./Setup";
 import { Slip } from "./Slip";
 import { Twice } from "./Twice";
-
-const REPOSITORY = "https://github.com/BuggyPratiK/Syncro";
 
 /** One caption for each stop of the push. */
 const CAPTIONS = [
@@ -200,8 +199,14 @@ export function HomePage() {
           <a className="nav-a" href="#once">
             Setup
           </a>
-          <a className="nav-a" href={REPOSITORY}>
+          <a className="nav-a" href={LINKS.repository}>
             GitHub
+          </a>
+          <a className="nav-a" href={LINKS.x} aria-label="BuggyPratiK on X">
+            X
+          </a>
+          <a className="nav-a" href={LINKS.contact}>
+            Contact
           </a>
           <a className="nav-a" href={PATHS.privacy}>
             Privacy

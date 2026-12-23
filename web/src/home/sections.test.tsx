@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LINKS } from "../links";
 import { HomePage } from "./HomePage";
 import { SAMPLE, pushOf } from "./push";
 
@@ -149,6 +150,32 @@ describe("Activity rows", () => {
     expect(failed).toHaveLength(1);
     expect(failed[0]).toHaveTextContent("Discord did not accept the message (temporary problem, status 503)");
     expect(screen.getByText("Sample rows from the Activity screen.")).toBeInTheDocument();
+  });
+});
+
+describe("links", () => {
+  it("lead to sign-in from every main action", async () => {
+    await open();
+    for (const name of ["Sign in", "Start setup", "Set it up for your team"]) {
+      for (const link of screen.getAllByRole("link", { name })) expect(link).toHaveAttribute("href", "/sign-in");
+    }
+  });
+
+  it("lead from the footer to the project, its maker and the legal pages", async () => {
+    await open();
+    const footer = within(screen.getByRole("navigation", { name: "Footer" }));
+    const hrefs = Object.fromEntries(footer.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]));
+    expect(hrefs).toEqual({
+      "How it works": "#night",
+      Setup: "#once",
+      GitHub: LINKS.repository,
+      X: LINKS.x,
+      Contact: LINKS.contact,
+      Privacy: "/privacy",
+      Terms: "/terms",
+    });
+    // The places on this page that links point to exist.
+    for (const id of ["night", "once", "main"]) expect(document.getElementById(id)).not.toBeNull();
   });
 });
 
