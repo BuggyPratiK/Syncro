@@ -75,17 +75,19 @@ async function readRequired(name: string): Promise<string> {
   return value;
 }
 
+/** The GitHub App private key, read on every call. Throws `SecretUnavailableError`. */
+export async function readGithubAppPrivateKey(parameterName: string): Promise<string> {
+  // Keys stored with escaped newlines ("\n") are normalised to real PEM line breaks.
+  return (await readRequired(parameterName)).replace(/\\n/g, "\n");
+}
+
 async function loadSenderSecrets(): Promise<SenderSecrets> {
   const env = getWebhookEnv();
-  const [privateKey, webhookSecret] = await Promise.all([
-    readRequired(env.GITHUB_APP_PRIVATE_KEY_PARAM),
+  const [githubAppPrivateKey, githubWebhookSecret] = await Promise.all([
+    readGithubAppPrivateKey(env.GITHUB_APP_PRIVATE_KEY_PARAM),
     readRequired(env.GITHUB_WEBHOOK_SECRET_PARAM),
   ]);
-  return {
-    // Keys stored with escaped newlines ("\n") are normalised to real PEM line breaks.
-    githubAppPrivateKey: privateKey.replace(/\\n/g, "\n"),
-    githubWebhookSecret: webhookSecret,
-  };
+  return { githubAppPrivateKey, githubWebhookSecret };
 }
 
 /** Returns the sender secrets, loading them once per container. Throws `SecretUnavailableError`. */

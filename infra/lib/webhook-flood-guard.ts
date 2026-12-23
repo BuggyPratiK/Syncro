@@ -33,6 +33,9 @@ export const FLOOD_REQUESTS_PER_HOUR = 3600;
 export const FLOOD_HOURS_BEFORE_SHUTOFF = 3;
 
 export class WebhookFloodGuard extends Construct {
+  /** Operator alerts, also used by other alarms. */
+  public readonly alerts: sns.Topic;
+
   constructor(scope: Construct, id: string, props: { api: apigateway.RestApi }) {
     super(scope, id);
     const { api } = props;
@@ -42,6 +45,7 @@ export class WebhookFloodGuard extends Construct {
       topicName: "syncro-alerts",
       displayName: "Syncro alerts",
     });
+    this.alerts = topic;
 
     const logGroup = new logs.LogGroup(this, "Logs", {
       logGroupName: "/syncro/webhook-off-switch",

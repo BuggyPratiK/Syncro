@@ -204,7 +204,13 @@ aws apigateway update-stage --rest-api-id <api-id> --stage-name v1 --patch-opera
   'op=replace,path=/*/*/throttling/burstLimit,value=20'
 ```
 
-In Git Bash, set `MSYS_NO_PATHCONV=1` first so the paths are not rewritten. GitHub keeps failed webhooks for 3 days; redeliver them from the GitHub App's **Advanced** settings page.
+In Git Bash, set `MSYS_NO_PATHCONV=1` first so the paths are not rewritten. Webhooks that failed in the last 24 hours are then [sent again automatically](#failed-webhooks); redeliver older ones by hand.
+
+#### Failed webhooks
+
+GitHub does not resend a webhook that failed. The scheduled Lambda `syncro-recovery` therefore asks GitHub every 10 minutes to resend the ones that failed, up to 5 times over about 21 hours, with a growing wait in between. A message that was already sent is not sent again.
+
+If the job itself keeps failing, alarm `syncro-recovery-failing` notifies the `syncro-alerts` topic. GitHub keeps failed webhooks for 3 days, so they can also be redelivered from the GitHub App's **Advanced** settings page.
 
 The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
 ```text
