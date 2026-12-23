@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createFixtureApi } from "../dev/fixture-api";
+import { LINKS } from "../links";
 import { fakeAuth, renderApp } from "../test/render";
 
 const MARKUP = '<img src=x onerror="window.__xss=1"><b>bold</b>';
@@ -70,7 +71,16 @@ describe("route guard", () => {
   it("keeps the legal pages public", async () => {
     renderApp({ path: "/privacy", auth: fakeAuth({ isAuthenticated: false }) });
     expect(await screen.findByRole("heading", { name: "Privacy notice" })).toBeVisible();
-    expect(screen.getAllByText("FOUNDER TEXT REQUIRED").length).toBe(4);
+    expect(screen.getByText(/stores its data in Sydney/)).toBeVisible();
+  });
+
+  it.each(["/privacy", "/terms"])("says who runs Syncro and how to reach them on %s", async (path) => {
+    renderApp({ path, auth: fakeAuth({ isAuthenticated: false }) });
+    expect((await screen.findAllByText(/run by Pratik Mahajan/))[0]).toBeVisible();
+    for (const link of screen.getAllByRole("link", { name: /@/ })) {
+      expect(link).toHaveAttribute("href", LINKS.contact);
+    }
+    expect(screen.queryByText(/TEXT REQUIRED/)).not.toBeInTheDocument();
   });
 
   it("puts the vermilion backdrop on the sign-in screen only", async () => {

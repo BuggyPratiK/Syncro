@@ -1,56 +1,239 @@
 /**
- * Privacy notice and terms. The wording is supplied by the project owner;
- * until it is, each required point is listed with a visible placeholder so
- * the pages cannot be mistaken for final legal text.
+ * Privacy notice and terms of use. Every statement describes what the code and
+ * the operator really do. Change the text together with what is stored, for how
+ * long, or who handles it, and move the date.
  */
 
+import type { ReactNode } from "react";
 import { PlainLayout } from "../components/Shell";
 import { useDocumentTitle } from "../lib/use-document-title";
+import { LINKS } from "../links";
 
-const PLACEHOLDER = "FOUNDER TEXT REQUIRED";
+const OPERATOR = "Pratik Mahajan";
+const UPDATED = { iso: "2026-12-23", text: "23 December 2026" };
 
-function Placeholder() {
-  return <p className="mt-1 font-mono text-[12px] text-er">{PLACEHOLDER}</p>;
+function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+  useDocumentTitle(title);
+  return (
+    <PlainLayout>
+      <article className="max-w-155 leading-relaxed">
+        <h1 className="font-serif text-[38px] leading-tight">{title}</h1>
+        <p className="mt-2 text-mu">
+          Last updated <time dateTime={UPDATED.iso}>{UPDATED.text}</time>
+        </p>
+        <p className="mt-4">{intro}</p>
+        <div className="mt-6 border-t border-ink">{children}</div>
+      </article>
+    </PlainLayout>
+  );
 }
 
-function LegalSection({ title }: { title: string }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-b border-ru py-4">
-      <h2 className="font-serif text-[22px]">{title}</h2>
-      <Placeholder />
+    <section className="flex flex-col gap-3 border-b border-ru py-5">
+      <h2 className="font-serif text-[22px] leading-tight">{title}</h2>
+      {children}
     </section>
   );
 }
 
-export function PrivacyPage() {
-  useDocumentTitle("Privacy notice");
+function List({ items }: { items: [term: string, text: ReactNode][] }) {
   return (
-    <PlainLayout>
-      <article className="max-w-155">
-        <p className="label">Legal</p>
-        <h1 className="font-serif text-[38px] leading-tight">Privacy notice</h1>
-        <div className="mt-6 border-t border-ink">
-          <LegalSection title="Sign-in and identity (Logto as identity processor)" />
-          <LegalSection title="Where data is stored (Amazon Web Services)" />
-          <LegalSection title="What your Discord channel sees (commit and pull request details, including from private repositories, are visible to everyone in the chosen channel)" />
-          <LegalSection title="Deletion requests (contact)" />
-        </div>
-      </article>
-    </PlainLayout>
+    <ul className="flex list-disc flex-col gap-2 pl-5">
+      {items.map(([term, text]) => (
+        <li key={term}>
+          <strong className="font-semibold">{term}:</strong> {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Contact() {
+  return (
+    <a className="text-action" href={LINKS.contact}>
+      {LINKS.contact.replace("mailto:", "")}
+    </a>
+  );
+}
+
+export function PrivacyPage() {
+  return (
+    <LegalPage
+      title="Privacy notice"
+      intro="Syncro reads push and pull request events from the GitHub repositories you choose and posts them to your Discord channel. This page says what it keeps to do that, for how long, and how to have it deleted."
+    >
+      <Section title="Who is responsible">
+        <p>
+          Syncro is run by {OPERATOR}, an individual in India. For any question or request about your data, write to <Contact />.
+        </p>
+      </Section>
+      <Section title="What Syncro keeps">
+        <List
+          items={[
+            [
+              "Your sign-in",
+              "you sign in with Google through Logto. Google gives Logto your name, email address and profile picture, and Logto keeps them. Syncro’s own database holds only your Logto user ID.",
+            ],
+            [
+              "Your GitHub connection",
+              "your GitHub user ID, the name and ID of the account or organization, the installation, and the names of the repositories you add. The GitHub access used to check that an installation is yours is never stored.",
+            ],
+            ["Your Discord channels", "the name you give each one, and its webhook URL. The URL is stored encrypted and is never shown again."],
+            [
+              "What happened",
+              "for each push or pull request: the repository, branch, time and result. For pushes also the commit messages, the authors’ names, the changed file names and the line counts. Syncro does not store your code or the authors’ email addresses.",
+            ],
+            ["Technical logs", "repository names, workspace and user IDs, and errors. Syncro’s own logs do not record IP addresses."],
+          ]}
+        />
+      </Section>
+      <Section title="Why">
+        <p>
+          To send the notifications you set up, show you what was sent, keep the service working and stop abuse. Where the law asks
+          for a legal basis, it is providing the service you asked for, and for logs and abuse protection the legitimate interest in
+          running it safely.
+        </p>
+        <p>
+          Your data is not sold, not used for advertising and not used to train AI models. What Google shares is used only to sign
+          you in. No decisions about you are made automatically, except that limits can slow down or block unusual use.
+        </p>
+      </Section>
+      <Section title="What your Discord channel sees">
+        <p>
+          Everyone in the channel can read the commit messages, file names, branch names, pull request titles and descriptions, and
+          the names of the people who pushed. This is also true for private repositories. Check who is in a channel before you
+          connect one.
+        </p>
+      </Section>
+      <Section title="Organizations">
+        <p>
+          If you connect a GitHub organization, Syncro checks once a day that you still administer it. If you no longer do, its
+          notifications are paused.
+        </p>
+      </Section>
+      <Section title="How long">
+        <List
+          items={[
+            ["History and logs", "30 days. Removing expired records can take a few days more."],
+            ["Account, repositories and channels", "until you ask for them to be deleted."],
+            ["Messages in Discord", "they belong to your Discord server. Syncro cannot delete them for you."],
+          ]}
+        />
+      </Section>
+      <Section title="Who else handles it">
+        <List
+          items={[
+            ["Amazon Web Services", "runs Syncro and stores its data in Sydney, Australia."],
+            ["Logto", "handles sign-in."],
+            ["Google", "confirms who you are when you sign in."],
+            ["Vercel", "serves this website and sees your IP address when you visit it."],
+            ["GitHub", "sends the events."],
+            ["Discord", "receives the messages."],
+          ]}
+        />
+        <p>
+          They work in several countries, so your data can be handled outside your own. It is otherwise given to others only where the
+          law requires it.
+        </p>
+      </Section>
+      <Section title="Cookies and browser storage">
+        <p>
+          Syncro uses no tracking and no analytics. Your browser keeps what it needs to stay signed in and your light or dark
+          setting. Logto and Google use their own cookies while you sign in.
+        </p>
+      </Section>
+      <Section title="Your rights">
+        <p>
+          You can ask for a copy of your data, have it corrected or deleted, object to its use, or take back your consent. Write to{" "}
+          <Contact />, if possible from the address you sign in with, so that it is clear the account is yours. You will get an
+          answer within 30 days. Deleting your data ends the service for you.
+        </p>
+        <p>
+          You can stop new events yourself at any time by uninstalling the Syncro app on GitHub. If you are not satisfied, you can
+          complain to the data protection authority where you live. In India that is the Data Protection Board.
+        </p>
+      </Section>
+      <Section title="If you are not a Syncro user">
+        <p>
+          Your name can appear here because you pushed to a repository that someone connected. You have the same rights: write to{" "}
+          <Contact />.
+        </p>
+      </Section>
+      <Section title="Age, security and changes">
+        <p>Syncro is for people aged 18 or older.</p>
+        <p>
+          Data is encrypted while it travels and where it is stored. No system is perfectly safe. If a breach affects your data, you
+          will be told without undue delay.
+        </p>
+        <p>If this notice changes, the date at the top changes too. You will be told about important changes before they apply.</p>
+      </Section>
+    </LegalPage>
   );
 }
 
 export function TermsPage() {
-  useDocumentTitle("Terms of use");
   return (
-    <PlainLayout>
-      <article className="max-w-155">
-        <p className="label">Legal</p>
-        <h1 className="font-serif text-[38px] leading-tight">Terms of use</h1>
-        <div className="mt-6 border-t border-ink">
-          <LegalSection title="Terms" />
-        </div>
-      </article>
-    </PlainLayout>
+    <LegalPage title="Terms of use" intro="These are the rules for using Syncro. By using it you agree to them.">
+      <Section title="The service">
+        <p>
+          Syncro is run by {OPERATOR}, an individual in India. It posts push and pull request events from GitHub repositories you
+          connect to Discord channels you choose. It is free of charge. It is not made or endorsed by GitHub, Discord or Google.
+        </p>
+      </Section>
+      <Section title="Your account">
+        <p>
+          You must be 18 or older. Connect only repositories and channels you are allowed to connect, and make sure that everyone in
+          a channel may see what is posted there, above all from private repositories. Keep your Google and GitHub accounts safe.
+        </p>
+      </Section>
+      <Section title="Fair use">
+        <p>
+          Do not use Syncro to send spam or anything illegal, to get around its limits, to reach other people’s data, or to disturb
+          the service. The terms of GitHub and Discord apply as well.
+        </p>
+      </Section>
+      <Section title="No promise of delivery">
+        <p>
+          Messages can arrive late, twice or not at all, for example when GitHub or Discord has a problem. Do not rely on Syncro
+          alone for anything where a missed message would do harm. The service is provided as it is, without warranties.
+        </p>
+      </Section>
+      <Section title="Your content">
+        <p>
+          Your code, commits and messages stay yours. You allow Syncro to process them only as far as needed to provide the service.
+          The <a className="text-action" href="/privacy">privacy notice</a> says what is stored.
+        </p>
+      </Section>
+      <Section title="The source code">
+        <p>
+          Syncro’s code is{" "}
+          <a className="text-action" href={LINKS.repository}>
+            on GitHub
+          </a>{" "}
+          under the AGPL-3.0 license. That license covers the code. These terms cover the service run here.
+        </p>
+      </Section>
+      <Section title="Suspension and ending">
+        <p>
+          You can stop at any time: uninstall the Syncro app on GitHub, and write to <Contact /> to have your data deleted. An
+          account that breaks these terms or puts the service at risk can be suspended or closed. Syncro can also change or end. If
+          it ends, you will be told in advance where possible.
+        </p>
+      </Section>
+      <Section title="Liability">
+        <p>
+          As far as the law allows, {OPERATOR} is not liable for indirect losses, lost profits, lost data or missed messages. Nothing
+          here limits liability that cannot be limited by law, or takes away rights you have as a consumer.
+        </p>
+      </Section>
+      <Section title="Law and changes">
+        <p>The laws of India apply. You keep any protection that the law where you live gives you and that cannot be waived.</p>
+        <p>
+          If these terms change, the date at the top changes too, and you will be told about important changes before they apply.
+          Questions: <Contact />.
+        </p>
+      </Section>
+    </LegalPage>
   );
 }
