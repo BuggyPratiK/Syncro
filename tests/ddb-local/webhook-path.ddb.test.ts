@@ -23,7 +23,7 @@ import {
 } from "../../src/db/operations/history.ops";
 import { markDeliveryFailed, markDeliveryProcessed } from "../../src/db/operations/delivery.ops";
 import { DestinationSecretError } from "../../src/secrets/destination-secrets";
-import { HISTORY_RETENTION_DAYS, type WorkspaceContext } from "../../src/contracts";
+import { HISTORY_RETENTION_DAYS, WORKSPACE_EVENT_LIMIT, type WorkspaceContext } from "../../src/contracts";
 import { VALID_WEBHOOK, fakeWriter, ghId, newOwner, openSignups, verifiedInstallation, verifiedListing } from "./fixtures";
 import { scanAll, tableName, useTestTable } from "./harness";
 
@@ -338,6 +338,49 @@ describe("workspace delivery path", () => {
     expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
     await deliver(body, deliveryId);
     expect(sends).toHaveLength(0);
+  });
+});
+
+describe("event limit per workspace", () => {
+  const minute = () => Math.floor(Date.now() / 60_000);
+  /** Sets the workspace's counters for this minute and the next, in case the test crosses into it. */
+  async function used(w: World, count: number) {
+    for (const window of [minute(), minute() + 1]) {
+      await ddb.send(new PutCommand({ TableName: tableName(), Item: { PK: `RATE#${w.ctx.workspaceId}`, SK: `events#${window}`, count, ttl: (window + 2) * 60 } }));
+    }
+  }
+
+  it("sends the last event within the limit and fails the next one, which can be sent later", async () => {
+    const [busy, other] = [await world(), await world()];
+    await used(busy, WORKSPACE_EVENT_LIMIT - 1);
+
+    expect((await deliver(pushBody(busy))).status).toBe(200);
+    await used(busy, WORKSPACE_EVENT_LIMIT);
+    const body = pushBody(busy);
+    const { status, deliveryId } = await deliver(body);
+
+    expect(status).toBe(500);
+    expect(sends).toHaveLength(1);
+    const [listed] = (await listDeliveries(busy.ctx, { limit: 10 })).items.filter((i) => i.deliveryId === deliveryId);
+    expect(listed).toMatchObject({ status: "failed", errorMessage: "More than 60 events in one minute; this one is tried again later" });
+
+    // Another workspace is not affected.
+    expect((await deliver(pushBody(other))).status).toBe(200);
+    expect(sends).toHaveLength(2);
+
+    await used(busy, 0);
+    expect((await deliver(body, deliveryId)).status).toBe(200);
+    expect(sends).toHaveLength(3);
+  });
+
+  it("counts only events that would be sent", async () => {
+    const w = await world();
+    await deliver(pushBody(w, { ref: "refs/heads/feature/x" }));
+    expect((await scanAll()).filter((i) => i.PK === `RATE#${w.ctx.workspaceId}`)).toEqual([]);
+
+    await deliver(pushBody(w));
+    const counters = (await scanAll()).filter((i) => i.PK === `RATE#${w.ctx.workspaceId}`);
+    expect(counters).toEqual([expect.objectContaining({ count: 1, bucket: "events", ttl: expect.any(Number) })]);
   });
 });
 

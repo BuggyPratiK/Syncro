@@ -1,5 +1,6 @@
 /**
- * Per-user fixed-window rate limiter.
+ * Fixed-window rate limiter, per user for the dashboard and per workspace for
+ * webhook events (src/webhooks/event-limit.ts).
  *
  * Each (user, bucket, minute) has one counter item:
  *   PK = RATE#<uid>, SK = <bucket>#<floor(epochSeconds / 60)>
@@ -9,8 +10,7 @@
  *
  * Counter items expire (TTL) two windows after their window starts.
  *
- * If the counter store fails, `consumeRateLimit` throws
- * `RateLimitStoreError`; callers must reject the request (503) rather than
+ * If the counter store fails, `RateLimitStoreError` is thrown; callers must reject the request (503) rather than
  * skip the limit.
  */
 
@@ -40,6 +40,32 @@ export function windowOf(nowMs: number): { window: number; retryAfterSeconds: nu
   return { window, retryAfterSeconds: Math.max(1, windowEnd - nowSeconds) };
 }
 
+/** Adds one to a window's counter, unless it has reached `limit`. Returns whether it was counted. */
+export async function countInWindow(
+  key: { PK: string; SK: string },
+  bucket: string,
+  window: number,
+  limit: number,
+): Promise<boolean> {
+  const ttl = (window + 2) * RATE_LIMIT_WINDOW_SECONDS;
+  try {
+    await ddb.send(
+      new UpdateCommand({
+        TableName: tableName(),
+        Key: key,
+        UpdateExpression: "ADD #count :one SET #bucket = :bucket, #ttl = if_not_exists(#ttl, :ttl)",
+        ConditionExpression: "attribute_not_exists(#count) OR #count < :limit",
+        ExpressionAttributeNames: { "#count": "count", "#bucket": "bucket", "#ttl": "ttl" },
+        ExpressionAttributeValues: { ":one": 1, ":bucket": bucket, ":ttl": ttl, ":limit": limit },
+      }),
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof ConditionalCheckFailedException) return false;
+    throw new RateLimitStoreError();
+  }
+}
+
 /**
  * Records one request for `userId` in `bucket` and decides whether it is
  * allowed. `retryAfterSeconds` is the time until the window ends (0 when
@@ -52,25 +78,6 @@ export async function consumeRateLimit(
 ): Promise<RateLimitDecision> {
   const { window, retryAfterSeconds } = windowOf(nowMs);
   const key = tenantKeys.rateLimit(userId, bucket, window);
-  const limit = RATE_LIMITS[bucket];
-  const ttl = (window + 2) * RATE_LIMIT_WINDOW_SECONDS;
-
-  try {
-    await ddb.send(
-      new UpdateCommand({
-        TableName: tableName(),
-        Key: key,
-        UpdateExpression: "ADD #count :one SET #bucket = :bucket, #ttl = if_not_exists(#ttl, :ttl)",
-        ConditionExpression: "attribute_not_exists(#count) OR #count < :limit",
-        ExpressionAttributeNames: { "#count": "count", "#bucket": "bucket", "#ttl": "ttl" },
-        ExpressionAttributeValues: { ":one": 1, ":bucket": bucket, ":ttl": ttl, ":limit": limit },
-      }),
-    );
-    return { allowed: true, retryAfterSeconds: 0 };
-  } catch (error) {
-    if (error instanceof ConditionalCheckFailedException) {
-      return { allowed: false, retryAfterSeconds };
-    }
-    throw new RateLimitStoreError();
-  }
+  const allowed = await countInWindow(key, bucket, window, RATE_LIMITS[bucket]);
+  return { allowed, retryAfterSeconds: allowed ? 0 : retryAfterSeconds };
 }

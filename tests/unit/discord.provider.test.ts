@@ -239,21 +239,32 @@ describe("DiscordProvider", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("by default waits at most one second for a rate limit to pass", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response("Rate limited", { status: 429, headers: { "retry-after": "1.1" } }),
+    );
+
+    const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
+
+    expect(result).toMatchObject({ success: false, temporary: true, statusCode: 429 });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("aborts rate limit retry when remaining execution budget is insufficient", async () => {
     const rateLimitResponse = {
       ok: false,
       status: 429,
       headers: {
-        get: (h: string) => (h.toLowerCase() === "retry-after" ? "2.5" : null), // 2500ms
+        get: (h: string) => (h.toLowerCase() === "retry-after" ? "0.8" : null), // 800ms
       },
       text: jest.fn().mockResolvedValue("Rate limited"),
     };
 
     global.fetch = jest.fn().mockResolvedValue(rateLimitResponse as any);
 
-    // Only 3000ms left in Lambda; 2500ms + 2000ms safety buffer > 3000ms
+    // Only 2500ms left in Lambda; 800ms + 2000ms safety buffer > 2500ms
     const provider = new DiscordProvider({
-      getRemainingTimeMs: () => 3000,
+      getRemainingTimeMs: () => 2500,
     });
     const result = await provider.send(mockPayload, TARGET_URL);
 

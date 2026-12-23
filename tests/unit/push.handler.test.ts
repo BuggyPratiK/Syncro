@@ -1,4 +1,5 @@
 import { handlePushEvent } from "../../src/webhooks/handlers/push.handler";
+import * as eventLimit from "../../src/webhooks/event-limit";
 import * as resolver from "../../src/webhooks/resolve-target";
 import * as enrichmentService from "../../src/services/enrichment.service";
 import * as notificationEngine from "../../src/notifications/engine";
@@ -8,6 +9,7 @@ import { GitHubPushPayload, PushEventSummary } from "../../src/types/github.type
 import type { TenantRepoConfigItem } from "../../src/types/tenant.types";
 
 jest.mock("../../src/webhooks/resolve-target");
+jest.mock("../../src/webhooks/event-limit");
 jest.mock("../../src/services/enrichment.service");
 jest.mock("../../src/notifications/engine");
 jest.mock("../../src/db/operations/commit.ops");
@@ -171,6 +173,17 @@ describe("handlePushEvent", () => {
       (fn) => (fn as jest.Mock).mock.invocationCallOrder[0],
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("does no work for an event above the workspace's limit, and marks it failed", async () => {
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
+    jest.spyOn(eventLimit, "consumeEventLimit").mockRejectedValueOnce(new Error("limit reached"));
+
+    await expect(handlePushEvent(basePayload, "deliv-limit", 100)).rejects.toThrow("limit reached");
+
+    expect(eventLimit.consumeEventLimit).toHaveBeenCalledWith(WS);
+    expect(enrichmentService.enrichPushEvent).not.toHaveBeenCalled();
+    expect(deliveryOps.markDeliveryFailed).toHaveBeenCalledWith("deliv-limit", "limit reached", stamp);
   });
 
   it("marks delivery failed (stamped) and rethrows on failure", async () => {

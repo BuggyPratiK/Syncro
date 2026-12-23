@@ -4,7 +4,8 @@
  */
 
 import { consumeRateLimit } from "../../src/ratelimit/rate-limit";
-import { RATE_LIMITS } from "../../src/contracts";
+import { consumeEventLimit, EventLimitError } from "../../src/webhooks/event-limit";
+import { RATE_LIMITS, WORKSPACE_EVENT_LIMIT } from "../../src/contracts";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../../src/db/client";
 import { itemsWith, tableName, useTestTable } from "./harness";
@@ -35,6 +36,18 @@ describe("consumeRateLimit under concurrency", () => {
       expect(counter).toMatchObject({ count: limit, bucket, ttl: (WINDOW + 2) * 60 });
     },
   );
+
+  it("parallel webhook events of one workspace allow exactly the limit, and the next minute starts afresh", async () => {
+    const ws = "ws_22222222-2222-4222-8222-222222222222";
+    const results = await Promise.allSettled(
+      Array.from({ length: WORKSPACE_EVENT_LIMIT + 15 }, () => consumeEventLimit(ws, NOW)),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(WORKSPACE_EVENT_LIMIT);
+    const refused = results.filter((r) => r.status === "rejected");
+    expect(refused.every((r) => r.reason instanceof EventLimitError)).toBe(true);
+
+    await expect(consumeEventLimit(ws, NOW + 60_000)).resolves.toBeUndefined();
+  });
 
   it("users are independent", async () => {
     const [a, b] = ["logto:indepuser001", "logto:indepuser002"];

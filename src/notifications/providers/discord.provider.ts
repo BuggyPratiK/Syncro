@@ -51,7 +51,9 @@ export interface DiscordRetryConfig {
 
 export const DEFAULT_DISCORD_RETRY_CONFIG: Required<Omit<DiscordRetryConfig, "getRemainingTimeMs">> = {
   maxRetries: 2,
-  maxRetryDelayMs: 3000, // Bounded to 3 seconds to protect Lambda execution budget
+  // A waiting run is one that nobody else can use. After a longer wait the
+  // message is sent by the recovery job instead.
+  maxRetryDelayMs: 1000,
   initialDelayMs: 500,
 };
 

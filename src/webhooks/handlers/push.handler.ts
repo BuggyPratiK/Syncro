@@ -1,7 +1,7 @@
 /**
  * Push event handler.
  * Orchestrates the full pipeline for a GitHub push event:
- * resolve the owning workspace → filter branch → enrich → notify → record the
+ * resolve the owning workspace → filter branch → limit → enrich → notify → record the
  * delivery in the workspace's history → persist commits.
  *
  * Deliveries that do not belong to an active workspace (or are filtered out)
@@ -9,6 +9,7 @@
  */
 
 import { GitHubPushPayload } from "../../types/github.types";
+import { consumeEventLimit } from "../event-limit";
 import { resolveWebhookTarget } from "../resolve-target";
 import { announcedCommits } from "../../services/announced-commits";
 import { enrichPushEvent } from "../../services/enrichment.service";
@@ -71,6 +72,8 @@ export async function handlePushEvent(
   };
 
   try {
+    await consumeEventLimit(target.repo.workspace_id);
+
     // Enrich commit data from GitHub API
     const summary = await enrichPushEvent(payload, installationId, deliveryId, deadline);
 

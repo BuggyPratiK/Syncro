@@ -150,6 +150,15 @@ export const tenantKeys = {
       SK: `${bucket}#${window}`,
     };
   },
+
+  /** `RATE#<ws>` / `events#<window>`: webhook events of one workspace, same window as above. */
+  workspaceEvents: (workspaceId: string, window: number) => {
+    if (!Number.isSafeInteger(window) || window < 0) throw new Error("Invalid rate-limit window");
+    return {
+      PK: `RATE#${assertId("workspaceId", workspaceId)}`,
+      SK: `events#${window}`,
+    };
+  },
 };
 
 /** Workspace-scoped `type-index` partitions (no new GSI). */

@@ -1,7 +1,7 @@
 /**
  * Pull Request event handler.
  * Orchestrates the full pipeline for a GitHub pull_request event:
- * resolve the owning workspace → filter branch & action → notify → record the
+ * resolve the owning workspace → filter branch & action → limit → notify → record the
  * delivery in the workspace's history.
  *
  * Deliveries that do not belong to an active workspace (or are filtered out)
@@ -9,6 +9,7 @@
  */
 
 import { GitHubPullRequestPayload } from "../../types/github.types";
+import { consumeEventLimit } from "../event-limit";
 import { resolveWebhookTarget } from "../resolve-target";
 import { dispatchPullRequestNotification } from "../../notifications/engine";
 import {
@@ -70,6 +71,8 @@ export async function handlePullRequestEvent(
   };
 
   try {
+    await consumeEventLimit(target.repo.workspace_id);
+
     await dispatchPullRequestNotification(payload, target, deliveryId, deadline);
 
     await markDeliveryProcessed(deliveryId, stamp);

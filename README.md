@@ -191,6 +191,7 @@ AWS bills unsigned requests too, so the webhook API protects itself:
 | Situation | What happens |
 |---|---|
 | More than 2 requests per second (bursts of 20) | API Gateway answers 429 |
+| More than 60 events in one minute for one workspace | The rest fail and are [sent later](#failed-webhooks), so one busy workspace cannot hold up the others |
 | One hour averaging 1 request per second or more | Alarm `syncro-webhook-api-busy` notifies the `syncro-alerts` topic |
 | Three such hours in a row | Alarm `syncro-webhook-api-flood` shuts the API off and notifies the topic |
 

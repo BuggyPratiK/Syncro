@@ -85,6 +85,12 @@ export const RATE_LIMITS: Readonly<Record<RateLimitBucket, number>> = {
   write: 30,
 };
 
+/**
+ * Webhook events per workspace and minute that may be sent. Half of what the
+ * public webhook API accepts in total, so one workspace can never use it all.
+ */
+export const WORKSPACE_EVENT_LIMIT = 60;
+
 export const RATE_LIMIT_WINDOW_SECONDS = 60;
 /** Counter items expire after two windows; older windows are never read again. */
 export const RATE_LIMIT_TTL_SECONDS = 2 * RATE_LIMIT_WINDOW_SECONDS;
