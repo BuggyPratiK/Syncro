@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
+import { ArrowClockwiseIcon } from "../components/icons";
+import { turnOnce } from "../lib/motion";
 import { InView, Mark } from "./parts";
 import type { Push } from "./push";
 
@@ -43,11 +45,13 @@ export function Twice({ push }: { push: Push }) {
   const [sent, setSent] = useState(1);
   // Copies on their way. Each is taken off the list when it lands; the rest of them lie on the pile.
   const [moving, setMoving] = useState<number[]>([]);
+  const again = useRef<SVGSVGElement>(null);
   const full = sent >= MOST;
   const pile = Math.min(PILE, sent - 1 - moving.length);
   const send = () => {
     if (full) return;
     setSent(sent + 1);
+    turnOnce(again.current);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setMoving([...moving, sent + 1]);
   };
   return (
@@ -99,6 +103,7 @@ export function Twice({ push }: { push: Push }) {
       </p>
       <div className="twice-act">
         <button type="button" className="btn btn-line" aria-disabled={full} onClick={send}>
+          <ArrowClockwiseIcon ref={again} size={18} />
           Send the same push again
         </button>
         <p role="status">
