@@ -48,12 +48,16 @@ export function InView({
   className,
   children,
   at = 0.3,
+  rise = 0,
   label,
 }: {
   as?: "div" | "section" | "ul" | "ol";
   className?: string;
   children: ReactNode;
+  /** Share of the element that has to be in view. */
   at?: number;
+  /** How far up the screen that part has to be, in percent from the bottom. */
+  rise?: number;
   label?: string;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -66,11 +70,11 @@ export function InView({
         el.dataset.in = "";
         io.disconnect();
       },
-      { threshold: at },
+      { threshold: at, rootMargin: `0px 0px -${rise}% 0px` },
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [at]);
+  }, [at, rise]);
   return (
     <Tag ref={ref as never} className={className} aria-label={label}>
       {children}

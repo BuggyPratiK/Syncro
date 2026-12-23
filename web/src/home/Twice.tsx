@@ -55,7 +55,7 @@ export function Twice({ push }: { push: Push }) {
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setMoving([...moving, sent + 1]);
   };
   return (
-    <InView className="twice" at={0.35}>
+    <InView className="twice" at={0} rise={60}>
       <p className="twice-n">
         <Count n={sent} />
         <span>arrived</span>
