@@ -8,8 +8,8 @@ import type { Vec3 } from "./scene";
 
 /** Width of the word in world units. */
 export const WORD_W = 10;
-const PX = 960;
-const PAD = 32;
+/** Empty margin around the word, as a share of its width. */
+const MARGIN = 1 / 30;
 
 export interface Word {
   data: Float32Array;
@@ -63,7 +63,9 @@ async function distances(grid: Float64Array, w: number, h: number, breathe: () =
   }
 }
 
-export async function buildWord(text: string, family: string, weight: number): Promise<Word | null> {
+/** PX: width of the word in the field. As many points as it will have pixels on screen, or the sides of the letters show steps. */
+export async function buildWord(text: string, family: string, weight: number, PX: number): Promise<Word | null> {
+  const PAD = Math.round(PX * MARGIN);
   const font = (px: number) => `${weight} ${px}px ${family}`;
   await document.fonts.load(font(200), text);
   const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -114,9 +116,9 @@ export async function buildWord(text: string, family: string, weight: number): P
     }
     if (y % 32 === 0) await breathe();
   }
-  // Two light passes of smoothing take the pixel steps out of the outline, which the sides of the letters would show as ridges.
+  // Light passes of smoothing take the pixel steps out of the outline, which the sides of the letters would show as ridges.
   const soft = new Float32Array(data.length);
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 3; pass++) {
     for (let y = 0; y < h; y++) {
       for (let i = y * w; i < (y + 1) * w; i++) {
         soft[i] = (data[Math.max(0, i - 1)] + 2 * data[i] + data[Math.min(data.length - 1, i + 1)]) / 4;

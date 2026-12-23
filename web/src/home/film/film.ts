@@ -215,7 +215,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
   const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
   idle(() => {
     if (!scene.ok) return;
-    void buildWord("Syncro", '"Newsreader Display"', 460).then((w) => {
+    void buildWord("Syncro", '"Newsreader Display"', 460, innerWidth < 800 ? 1200 : 1920).then((w) => {
       if (!w || gone) return;
       scene.addMap("uWord", w.w, w.h, w.data);
       st.word = w;
