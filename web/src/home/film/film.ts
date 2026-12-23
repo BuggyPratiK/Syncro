@@ -693,6 +693,8 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     paint();
   });
   ro.observe(cv);
+  // Places down the page move when a font arrives or a card changes height.
+  ro.observe(root);
   const stop = () => {
     gone = true;
     follow.stop();

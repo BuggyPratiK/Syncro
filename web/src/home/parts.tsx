@@ -1,5 +1,7 @@
 /** Small pieces used in several places of the landing page. */
 
+import { useEffect, useRef, type ReactNode } from "react";
+
 /** The logo's line, from the filled node to the outlined one. */
 const ROUTE = "M429 73.5H75.5V280H516.5V486.5H179";
 
@@ -30,5 +32,48 @@ export function Btn({ href, children, size }: { href: string; children: string; 
       {children}
       <i aria-hidden="true" />
     </a>
+  );
+}
+
+/** A check mark. Its stroke is drawn by the stylesheet. */
+export const Tick = () => (
+  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <path d="M2.5 7.4 5.6 10.5 11.5 3.8" pathLength={1} fill="none" stroke="currentColor" strokeWidth="2" />
+  </svg>
+);
+
+/** Marks its element with data-in once it has scrolled into view. */
+export function InView({
+  as: Tag = "div",
+  className,
+  children,
+  at = 0.3,
+  label,
+}: {
+  as?: "div" | "section" | "ul" | "ol";
+  className?: string;
+  children: ReactNode;
+  at?: number;
+  label?: string;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        el.dataset.in = "";
+        io.disconnect();
+      },
+      { threshold: at },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [at]);
+  return (
+    <Tag ref={ref as never} className={className} aria-label={label}>
+      {children}
+    </Tag>
   );
 }

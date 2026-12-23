@@ -13,9 +13,13 @@ import { PATHS } from "../paths";
 import { Composer } from "./Composer";
 import { Dial } from "./Dial";
 import type { Film } from "./film/film";
+import { Log } from "./Log";
+import { Morning } from "./Morning";
 import { Brand, Btn } from "./parts";
 import { SAMPLE, type Push } from "./push";
+import { Setup } from "./Setup";
 import { Slip } from "./Slip";
+import { Twice } from "./Twice";
 
 const REPOSITORY = "https://github.com/BuggyPratiK/Syncro";
 
@@ -26,12 +30,6 @@ const CAPTIONS = [
   { title: "It’s claimed, once.", body: "A second copy of the same delivery goes no further." },
   { title: "The details are filled in.", body: "Line counts and changed files, straight from GitHub." },
   { title: "It’s in the channel.", body: "Still 02:14. Your Activity page has it too, marked Processed." },
-];
-
-const STEPS = [
-  { title: "Connect GitHub", body: "Install the Syncro app on the repositories you choose. It can’t see the others." },
-  { title: "Add a Discord channel", body: "Paste the channel’s webhook URL. It is stored encrypted and never shown again." },
-  { title: "Pick what goes where", body: "Point each repository at a channel. Watch every branch, or just one." },
 ];
 
 const PROMISE =
@@ -146,27 +144,12 @@ export function HomePage() {
         </section>
 
         <section className="morning" aria-labelledby="morning-h">
-          <div className="morning-copy">
-            <h2 id="morning-h" tabIndex={-1}>
-              By nine, everyone already knows.
-            </h2>
-            <p>{push.n ? "Your push has been in the channel since 02:14." : "The push has been in the channel since 02:14."}</p>
-            <Btn href={PATHS.signIn}>Set it up for your team</Btn>
-          </div>
+          <Morning push={push} />
         </section>
 
         <section id="once" className="once" aria-labelledby="once-h">
           <h2 id="once-h">You set it up once.</h2>
-          <ol className="steps">
-            {STEPS.map((s) => (
-              <li key={s.title}>
-                <div className="step-copy">
-                  <h3>{s.title}</h3>
-                  <p>{s.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <Setup />
         </section>
 
         <section id="promise" className="promise" aria-labelledby="promise-h">
@@ -184,6 +167,8 @@ export function HomePage() {
               </span>
             ))}
           </p>
+          <Log push={push} />
+          <Twice sha={push.sha} />
           <div className="notes">
             <p>
               <b>Private repositories.</b> Everyone in the channel can read the commit messages, branch names and pull request titles you

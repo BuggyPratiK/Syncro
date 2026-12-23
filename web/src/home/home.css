@@ -160,6 +160,9 @@ button {
   border-radius: 4px;
   background: #2b2d31;
 }
+.post-embed[data-merged] {
+  border-left-color: #8250df;
+}
 .post-title {
   color: #00a8fc;
   font-weight: 600;
@@ -802,9 +805,13 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: color-mix(in oklab, var(--tint), #111 25%);
+  background: color-mix(in oklab, #5865f2, #111 25%);
   color: #fff;
   font-weight: 600;
+}
+
+.home .said-av[data-who="mira"] {
+  background: color-mix(in oklab, #3ba55d, #111 25%);
 }
 
 .home .once {
@@ -941,10 +948,26 @@ body {
   grid-template-columns: minmax(0, 11rem) minmax(24px, 1fr) minmax(0, 8rem);
   grid-template-rows: 100%;
   align-items: start;
-  height: var(--h);
+  height: 156px;
 }
 .home .map > * {
   grid-row: 1;
+}
+/* Rows are 52px apart; data-place counts half rows from the middle. */
+.home .map [data-place="-2"] {
+  transform: translateY(4px);
+}
+.home .map [data-place="-1"] {
+  transform: translateY(30px);
+}
+.home .map [data-place="0"] {
+  transform: translateY(56px);
+}
+.home .map [data-place="1"] {
+  transform: translateY(82px);
+}
+.home .map [data-place="2"] {
+  transform: translateY(108px);
 }
 .home .map button,
 .home .chan {
@@ -969,7 +992,7 @@ body {
   height: 100%;
   overflow: visible;
 }
-.home .map path {
+.home .ui .map path {
   fill: none;
   stroke: var(--ink);
   stroke-width: 1.5;
@@ -1679,6 +1702,33 @@ body {
   display: block;
   transition: transform 520ms var(--out);
 }
+.home .count [data-digit="1"] {
+  transform: translateY(-10%);
+}
+.home .count [data-digit="2"] {
+  transform: translateY(-20%);
+}
+.home .count [data-digit="3"] {
+  transform: translateY(-30%);
+}
+.home .count [data-digit="4"] {
+  transform: translateY(-40%);
+}
+.home .count [data-digit="5"] {
+  transform: translateY(-50%);
+}
+.home .count [data-digit="6"] {
+  transform: translateY(-60%);
+}
+.home .count [data-digit="7"] {
+  transform: translateY(-70%);
+}
+.home .count [data-digit="8"] {
+  transform: translateY(-80%);
+}
+.home .count [data-digit="9"] {
+  transform: translateY(-90%);
+}
 .home .count i {
   display: block;
   height: 1em;
@@ -1788,6 +1838,18 @@ body {
     transform: translateY(4px);
     transition: opacity 260ms linear, transform 360ms var(--out);
     transition-delay: calc(var(--i) * 130ms);
+  }
+  .home .log li:nth-last-child(1) {
+    --i: 0;
+  }
+  .home .log li:nth-last-child(2) {
+    --i: 1;
+  }
+  .home .log li:nth-last-child(3) {
+    --i: 2;
+  }
+  .home .log li:nth-last-child(4) {
+    --i: 3;
   }
   .home .log li > .log-mark {
     transform: none;
@@ -2013,6 +2075,21 @@ body {
  */
 @media (scripting: none) {
   .home {
+    /* Nothing will scroll into view, and nothing answers a press. */
+    .pane-in,
+    .log li > *,
+    .pane-in:not([data-in]) #talk-0 .said {
+      opacity: 1;
+      transform: none;
+    }
+    .log li [data-glyph] {
+      scale: 1;
+    }
+    .asks,
+    .tabs,
+    .twice-act {
+      display: none;
+    }
     .hdr {
       position: absolute;
     }

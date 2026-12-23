@@ -12,6 +12,15 @@ import { render } from "./prerender";
 const film = vi.hoisted(() => ({ push: vi.fn(), skip: vi.fn(), stop: vi.fn() }));
 vi.mock("./film/film", () => ({ startFilm: vi.fn(() => film) }));
 
+// Not part of jsdom either. Nothing scrolls into view here.
+vi.stubGlobal(
+  "IntersectionObserver",
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+
 function served(): HTMLElement {
   const root = document.createElement("div");
   // The build's own output, parsed as the browser would parse it.
