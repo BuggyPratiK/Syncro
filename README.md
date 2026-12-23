@@ -197,7 +197,7 @@ AWS bills unsigned requests too, so the webhook API protects itself:
 
 To receive the alerts, subscribe an e-mail address to the `syncro-alerts` SNS topic once in the AWS console and confirm the message AWS sends.
 
-While the API is off, no notifications are sent and GitHub records each webhook as failed. When the flood is over, turn the API back on with the limits from `infra/lib/syncro-stack.ts`:
+While the API is off, no notifications are sent and GitHub records each webhook as failed. When the flood is over and the alarm `syncro-webhook-api-flood` shows **OK** again, turn the API back on with the limits from `infra/lib/syncro-stack.ts`. Waiting for **OK** matters: the alarm acts only when it goes off anew, so before that a second flood would not be stopped.
 
 ```bash
 aws apigateway update-stage --rest-api-id <api-id> --stage-name v1 --patch-operations \
