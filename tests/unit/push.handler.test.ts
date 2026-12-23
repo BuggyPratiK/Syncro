@@ -115,6 +115,24 @@ describe("handlePushEvent", () => {
     expect(enrichmentService.enrichPushEvent).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["all commits after a fast-forward merge", [false, false, false], 3],
+    ["only the new commits when some were pushed before", [false, false, true], 1],
+  ])("records the same count as the message: %s", async (_case, distinct, count) => {
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
+    jest
+      .spyOn(enrichmentService, "enrichPushEvent")
+      .mockResolvedValueOnce({ commits: [] } as unknown as PushEventSummary);
+    const commits = distinct.map((d, i) => ({ ...basePayload.commits[0], id: `commit-${i}`, distinct: d }));
+
+    await handlePushEvent({ ...basePayload, commits }, "deliv-ff", 100);
+
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-ff", {
+      ...stamp,
+      summary: { ...stamp.summary, commit_count: count },
+    });
+  });
+
   it("executes the full pipeline: enrich, persist, notify, mark processed with the workspace stamp", async () => {
     jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
     const mockSummary: PushEventSummary = {

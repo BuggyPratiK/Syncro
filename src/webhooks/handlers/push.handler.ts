@@ -10,6 +10,7 @@
 
 import { GitHubPushPayload } from "../../types/github.types";
 import { resolveWebhookTarget } from "../resolve-target";
+import { announcedCommits } from "../../services/announced-commits";
 import { enrichPushEvent } from "../../services/enrichment.service";
 import { dispatchPushNotification } from "../../notifications/engine";
 import { saveCommit } from "../../db/operations/commit.ops";
@@ -64,7 +65,7 @@ export async function handlePushEvent(
       repo_full_name: payload.repository.full_name,
       event_type: "push",
       branch,
-      commit_count: payload.commits.length,
+      commit_count: announcedCommits(payload.commits).length,
       head_short_sha: shortSha(payload.after),
     },
   };
