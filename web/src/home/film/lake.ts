@@ -282,8 +282,8 @@ void main(){
       seen = tg + tr;
       solid = true; full = 0.; at = p + r * tr; fp = vec2((tg + tr) * px);
 #ifdef WORD
-      // The mirrored word fades as it comes closer, which leaves calm water for the page's last lines.
-      mirror *= exp(-1.5 * r.y * tr);
+      // The mirrored word fades as it comes closer, which leaves dark water for the page's last links.
+      mirror *= exp(-2.6 * r.y * tr);
 #endif
     } else {
       rc = air(r);
