@@ -48,7 +48,7 @@ export function FixtureRoot() {
     <AuthProvider value={auth}>
       <ApiProvider api={api}>
         <FixtureBanner />
-        <App callback={<Navigate to={PATHS.home} replace />} />
+        <App callback={<Navigate to={PATHS.app} replace />} />
       </ApiProvider>
     </AuthProvider>
   );

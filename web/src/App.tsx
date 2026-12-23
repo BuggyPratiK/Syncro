@@ -2,6 +2,7 @@ import { lazy, Suspense, ViewTransition, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useRepos } from "./api/queries";
 import { RequireAuth } from "./auth/RequireAuth";
+import { SignInStart } from "./auth/SignInStart";
 import { PlainLayout } from "./components/Shell";
 import { ErrorLine, LoadingRows } from "./components/ui";
 import { AccountPage } from "./pages/AccountPage";
@@ -38,7 +39,7 @@ function WorkspaceRoute({ children }: { children: ReactNode }) {
   );
 }
 
-/** `/`: new workspaces start in onboarding; everyone else lands on Repositories. */
+/** `/app`: new workspaces start in onboarding; everyone else lands on Repositories. */
 function Home() {
   const { workspaceId } = useWorkspace();
   const repos = useRepos(workspaceId);
@@ -90,8 +91,12 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route path={PATHS.terms} element={<TermsPage />} />
           <Route path={PATHS.callback} element={callback} />
 
+          <Route path={PATHS.signIn} element={<SignInStart />} />
+          {/* The server answers "/" with the landing page; this covers a navigation inside the app. */}
+          <Route path={PATHS.home} element={<Navigate to={PATHS.app} replace />} />
+
           <Route
-            path={PATHS.home}
+            path={PATHS.app}
             element={
               <WorkspaceRoute>
                 <Home />
