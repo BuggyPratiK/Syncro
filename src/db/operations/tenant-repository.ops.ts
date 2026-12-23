@@ -15,7 +15,7 @@
  * attribute (never stores null); no webhook URL is ever written here.
  */
 
-import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../client";
 import { tableName, tenantGsiKeys, tenantKeys } from "../table";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -35,9 +35,8 @@ import type { Page } from "../../contracts/dto";
 import type { TenantRepoConfigItem } from "../../types/tenant.types";
 import { requireRole } from "../../tenancy/context";
 import { cancellationReasons } from "../dynamo-errors";
+import { sendTransaction, type TxItem } from "../transaction";
 import { getVerifiedListing } from "./listing.ops";
-
-type TxItem = NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]>[number];
 
 function toRecord(item: TenantRepoConfigItem): RepoRecord {
   return {
@@ -201,7 +200,7 @@ export async function registerRepo(
   if (input.destinationId) items.push(destinationCheck(ctx, input.destinationId));
 
   try {
-    await ddb.send(new TransactWriteCommand({ TransactItems: items }));
+    await sendTransaction(items);
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[0]?.code === "ConditionalCheckFailed") throw new ContractError("not_installation_owner");
@@ -282,7 +281,7 @@ export async function updateRepo(
   if (typeof patch.destinationId === "string") items.push(destinationCheck(ctx, patch.destinationId));
 
   try {
-    await ddb.send(new TransactWriteCommand({ TransactItems: items }));
+    await sendTransaction(items);
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[0]?.code === "ConditionalCheckFailed") throw new ContractError("not_found"); // changed concurrently

@@ -29,7 +29,7 @@
  */
 
 import { randomUUID } from "crypto";
-import { GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../client";
 import { DEST_SK_PREFIX, tableName, tenantKeys } from "../table";
 import { decodeCursor, encodeCursor } from "../cursor";
@@ -55,9 +55,8 @@ import { deriveDestinationParamName } from "../../secrets/param-names";
 import { validateDiscordWebhookUrl } from "../../utils/url-validator";
 import { requireRole } from "../../tenancy/context";
 import { cancellationReasons, isConditionalCheckFailed } from "../dynamo-errors";
+import { sendTransaction, type TxItem } from "../transaction";
 import { logger } from "../../utils/logger";
-
-type TxItem = NonNullable<ConstructorParameters<typeof TransactWriteCommand>[0]["TransactItems"]>[number];
 
 /** True when a destination may receive notifications (never while `pending_secret`). */
 export function isDeliverableDestination(item: Pick<TenantDestinationItem, "status" | "secret_ref"> | undefined): boolean {
@@ -169,7 +168,7 @@ async function release(ctx: WorkspaceContext, destinationId: string, { stored }:
   ];
   if (!stored) items.push(globalCounter(-1));
   try {
-    await ddb.send(new TransactWriteCommand({ TransactItems: items }));
+    await sendTransaction(items);
   } catch {
     // The item stays `pending_secret`: never a delivery target. Counters may be
     // overstated by one until an operator corrects them.
@@ -236,15 +235,11 @@ export async function createDestination(
 
   // Step 1: reserve.
   try {
-    await ddb.send(
-      new TransactWriteCommand({
-        TransactItems: [
-          { Put: { TableName: tableName(), Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
-          destinationSlot(ctx, 1, { saved: true }),
-          globalCounter(1),
-        ],
-      }),
-    );
+    await sendTransaction([
+      { Put: { TableName: tableName(), Item: item, ConditionExpression: "attribute_not_exists(PK)" } },
+      destinationSlot(ctx, 1, { saved: true }),
+      globalCounter(1),
+    ]);
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[1]?.code === "ConditionalCheckFailed") {
@@ -340,7 +335,7 @@ export async function updateDestination(
   if (deactivating) items.push(destinationSlot(ctx, -1, { saved: false }));
 
   try {
-    await ddb.send(new TransactWriteCommand({ TransactItems: items }));
+    await sendTransaction(items);
   } catch (error) {
     const reasons = cancellationReasons(error);
     if (reasons[0]?.code === "ConditionalCheckFailed") throw new ContractError("not_found"); // changed concurrently
