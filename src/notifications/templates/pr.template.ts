@@ -8,7 +8,7 @@
  */
 
 import { NotificationPayload } from "../../types/notification.types";
-import { formatDiff, truncateMessage } from "../../utils/format";
+import { clip, firstTextLine, formatDiff } from "../../utils/format";
 import {
   branchLabel,
   fitEmbed,
@@ -71,10 +71,12 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
     },
   ];
 
-  if (pr.body) {
+  // Discord rejects the whole message if any field is empty.
+  const summary = firstTextLine(pr.body ?? "");
+  if (summary) {
     fields.push({
       name: "Description",
-      value: plainText(truncateMessage(pr.body, 200)),
+      value: plainText(clip(summary, 200)),
       inline: false,
     });
   }

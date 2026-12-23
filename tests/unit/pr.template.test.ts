@@ -137,6 +137,37 @@ describe("buildPrEmbed", () => {
     expect(embed.color).toBe(0x2ea043);
   });
 
+  it.each([
+    ["a blank first line", "\r\n\r\nFixes the login bug.\r\nMore detail."],
+    ["a template comment", "<!-- Please fill in\nevery section -->\nFixes the login bug."],
+    ["a divider", "---\nFixes the login bug."],
+    ["a heading", "## Summary\r\n\r\nFixes the login bug.\r\n\r\n## Testing\r\nRan all tests."],
+  ])("shows the first line with text after %s", (_case, body) => {
+    const embed = buildPrEmbed({
+      ...basePayload,
+      pullRequest: { ...basePayload.pullRequest!, body },
+    });
+
+    expect(embed.fields.find((f) => f.name === "Description")?.value).toBe("Fixes the login bug.");
+  });
+
+  it.each([
+    ["null", null],
+    ["empty", ""],
+    ["only blank lines", " \r\n\t\r\n"],
+    ["only a template comment", "<!-- Please fill in -->"],
+    ["an unclosed comment", "<!-- Please fill in\nevery section"],
+    ["only hidden characters", "\u200B\u202E"],
+  ])("leaves the description out when it is %s", (_case, body) => {
+    const embed = buildPrEmbed({
+      ...basePayload,
+      pullRequest: { ...basePayload.pullRequest!, body },
+    });
+
+    expect(embed.fields.map((f) => f.name)).not.toContain("Description");
+    for (const field of embed.fields) expect(field.value.trim()).not.toBe("");
+  });
+
   it("falls back gracefully if pullRequest metadata is missing", () => {
     const payloadWithoutPr: NotificationPayload = {
       ...basePayload,
