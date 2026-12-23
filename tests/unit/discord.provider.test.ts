@@ -135,6 +135,7 @@ describe("DiscordProvider", () => {
     expect(result.success).toBe(false);
     expect(result.channel).toBe("discord");
     expect(result.error).toContain("Discord API error 500");
+    expect(result.temporary).toBe(true);
   });
 
   it("does not retry permanent client errors (400, 401, 404) and returns immediately", async () => {
@@ -152,6 +153,7 @@ describe("DiscordProvider", () => {
     expect(result.statusCode).toBe(400);
     expect(result.retried).toBe(false);
     expect(result.error).toContain("Discord API error 400: Bad Request: Invalid Embed");
+    expect(result.temporary).toBeUndefined();
     // Verified: Called ONLY ONCE — no retries for permanent errors!
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
@@ -232,6 +234,7 @@ describe("DiscordProvider", () => {
     expect(result.success).toBe(false);
     expect(result.statusCode).toBe(429);
     expect(result.error).toContain("exceeds max delay");
+    expect(result.temporary).toBe(true);
     // Did NOT sleep or retry
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
@@ -257,6 +260,7 @@ describe("DiscordProvider", () => {
     expect(result.success).toBe(false);
     expect(result.statusCode).toBe(429);
     expect(result.error).toContain("exceeds execution budget");
+    expect(result.temporary).toBe(true);
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 

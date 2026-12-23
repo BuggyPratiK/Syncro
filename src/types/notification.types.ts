@@ -49,6 +49,8 @@ export interface NotificationResult {
   channel: NotificationChannel;
   messageId?: string;
   error?: string;
+  /** On failure: the same message may succeed later (rate limit, outage, no time left). */
+  temporary?: boolean;
   retried?: boolean;
   retryCount?: number;
   statusCode?: number;

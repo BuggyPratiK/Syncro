@@ -301,6 +301,44 @@ describe("workspace delivery path", () => {
     const children = await getDeliveryChildren(w.ctx, deliveryId);
     expect(children?.notifications).toEqual([expect.objectContaining({ status: "failed", errorMessage: "secret_unavailable" })]);
   });
+
+  it("after a temporary Discord failure, a redelivery sends the message once and clears the error", async () => {
+    const w = await world();
+    const body = pushBody(w);
+    const listed = async (id: string) => (await listDeliveries(w.ctx, { limit: 10 })).items.find((i) => i.deliveryId === id);
+    // A wait longer than one run may take, so the sender gives up at once.
+    (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "60" } }));
+
+    const { status, deliveryId } = await deliver(body);
+
+    expect(status).toBe(500);
+    expect(sends).toHaveLength(0);
+    expect(await listed(deliveryId)).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("temporary problem, status 429") });
+
+    expect((await deliver(body, deliveryId)).status).toBe(200);
+    expect((await deliver(body, deliveryId)).status).toBe(200);
+
+    expect(sends).toHaveLength(1);
+    const after = await listed(deliveryId);
+    expect(after).toMatchObject({ status: "processed" });
+    expect(after).not.toHaveProperty("errorMessage");
+    const [notification] = (await getDeliveryChildren(w.ctx, deliveryId))!.notifications;
+    expect(notification).toMatchObject({ status: "sent" });
+    expect(notification).not.toHaveProperty("errorMessage");
+  });
+
+  it("a permanent Discord failure is final: the delivery is processed and never sent again", async () => {
+    const w = await world();
+    const body = pushBody(w);
+    (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("Bad Request", { status: 400 }));
+
+    const { status, deliveryId } = await deliver(body);
+
+    expect(status).toBe(200);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
+    await deliver(body, deliveryId);
+    expect(sends).toHaveLength(0);
+  });
 });
 
 describe("delivery children", () => {

@@ -10,10 +10,15 @@
  * destination-secret reader, under a name derived here from the repository's
  * workspace and destination; if it cannot be read, the notification is
  * recorded as failed and nothing is sent.
+ *
+ * A failure that may pass by itself (Discord or SSM busy or unreachable) is
+ * thrown as `TemporaryDispatchError`, so that the delivery is recorded as
+ * failed and can be processed again. A permanent failure is only recorded:
+ * processing the same delivery again would fail the same way.
  */
 
 import { PushEventSummary, GitHubPullRequestPayload } from "../types/github.types";
-import { NotificationPayload } from "../types/notification.types";
+import { NotificationPayload, NotificationResult } from "../types/notification.types";
 import { DiscordProvider } from "./providers/discord.provider";
 import {
   createNotificationRecord,
@@ -31,6 +36,14 @@ import type { DestinationSecretReader } from "../contracts/data-ops";
 import type { WebhookTarget } from "../webhooks/resolve-target";
 import { logger } from "../utils/logger";
 import type { Deadline } from "../utils/deadline";
+
+/** Nothing was sent, but processing the same delivery again later may work. */
+export class TemporaryDispatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TemporaryDispatchError";
+  }
+}
 
 // Instantiate providers once per Lambda cold start (reused across warm invocations)
 const discordProvider = new DiscordProvider();
@@ -120,6 +133,8 @@ export function setDestinationSecretReaderForTests(testReader: DestinationSecret
 
 /**
  * Sends `payload` to the repository's destination, if it has a deliverable one.
+ *
+ * @throws {TemporaryDispatchError} if nothing was sent and a later attempt may succeed.
  */
 async function dispatchToTarget(
   repoId: string,
@@ -163,31 +178,15 @@ async function dispatchToTarget(
     const code = error instanceof DestinationSecretError ? error.code : "secret_unavailable";
     await markNotificationFailed(repoId, notificationId, code);
     logger.error("Destination webhook URL unavailable; nothing sent", { channel, repo: payload.repoFullName, destinationId, reason: code });
+    if (error instanceof DestinationSecretError && error.temporary) {
+      throw new TemporaryDispatchError("The Discord webhook URL could not be read (temporary problem)");
+    }
     return;
   }
 
+  let result: NotificationResult;
   try {
-    const result = await discordProvider.send(payload, targetUrl, { deadline });
-
-    if (result.success) {
-      await markNotificationSent(repoId, notificationId, result.messageId);
-      logger.info("Notification delivered", {
-        channel,
-        repo: payload.repoFullName,
-        destinationId,
-        retried: result.retried,
-        retryCount: result.retryCount,
-      });
-    } else {
-      await markNotificationFailed(repoId, notificationId, result.error ?? "Unknown error", result.retryCount);
-      logger.error("Notification delivery failed", {
-        channel,
-        repo: payload.repoFullName,
-        destinationId,
-        error: result.error,
-        retryCount: result.retryCount,
-      });
-    }
+    result = await discordProvider.send(payload, targetUrl, { deadline });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     await markNotificationFailed(repoId, notificationId, errorMessage);
@@ -197,7 +196,47 @@ async function dispatchToTarget(
       destinationId,
       error: errorMessage,
     });
+    return;
   }
+
+  if (!result.success) {
+    await markNotificationFailed(repoId, notificationId, result.error ?? "Unknown error", result.retryCount);
+    logger.error("Notification delivery failed", {
+      channel,
+      repo: payload.repoFullName,
+      destinationId,
+      error: result.error,
+      retryCount: result.retryCount,
+      temporary: result.temporary === true,
+    });
+    if (result.temporary) {
+      // Shown to workspace members, so without the raw reply, which can be an HTML error page.
+      const status = result.statusCode ? `, status ${result.statusCode}` : "";
+      throw new TemporaryDispatchError(`Discord did not accept the message (temporary problem${status})`);
+    }
+    return;
+  }
+
+  try {
+    await markNotificationSent(repoId, notificationId, result.messageId);
+  } catch (error) {
+    // The message is in the channel. Failing here would lead to a second attempt
+    // that posts it again, so an outdated record is the smaller problem.
+    logger.error("Notification sent, but its record could not be updated", {
+      channel,
+      repo: payload.repoFullName,
+      destinationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return;
+  }
+  logger.info("Notification delivered", {
+    channel,
+    repo: payload.repoFullName,
+    destinationId,
+    retried: result.retried,
+    retryCount: result.retryCount,
+  });
 }
 
 /**

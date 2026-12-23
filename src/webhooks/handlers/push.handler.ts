@@ -91,6 +91,6 @@ export async function handlePushEvent(
     const errorMessage = error instanceof Error ? error.message : String(error);
     logger.error("Push event processing failed", { repo: payload.repository.full_name, error: errorMessage });
     await markDeliveryFailed(deliveryId, errorMessage, stamp);
-    throw error; // Re-throw so Lambda returns 500 and GitHub can retry
+    throw error; // Answered with 500, so that GitHub lists the delivery as failed
   }
 }

@@ -97,7 +97,7 @@ export async function createNotificationRecord(
 }
 
 /**
- * Marks a notification as successfully sent.
+ * Marks a notification as successfully sent, clearing the error of an earlier failed attempt.
  */
 export async function markNotificationSent(
   githubRepoId: string,
@@ -111,7 +111,8 @@ export async function markNotificationSent(
       Key: keys.notification(githubRepoId, notificationId),
       UpdateExpression:
         "SET #status = :status, sent_at = :sentAt, updated_at = :updatedAt" +
-        (messageId ? ", message_id = :messageId" : ""),
+        (messageId ? ", message_id = :messageId" : "") +
+        " REMOVE failed_at, error_message",
       ExpressionAttributeNames: { "#status": "status" },
       ExpressionAttributeValues: {
         ":status": "sent",

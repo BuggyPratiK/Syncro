@@ -122,7 +122,7 @@ export async function claimDelivery(
 }
 
 /**
- * Marks a delivery as successfully processed.
+ * Marks a delivery as successfully processed, clearing the error of an earlier failed attempt.
  */
 export async function markDeliveryProcessed(deliveryId: string, stamp?: DeliveryStamp): Promise<void> {
   const itemKeys = keys.delivery(deliveryId);
@@ -131,7 +131,7 @@ export async function markDeliveryProcessed(deliveryId: string, stamp?: Delivery
     new UpdateCommand({
       TableName: tableName(),
       Key: itemKeys,
-      UpdateExpression: "SET #status = :status, processed_at = :processedAt" + s.set,
+      UpdateExpression: "SET #status = :status, processed_at = :processedAt" + s.set + " REMOVE error_message",
       ...(s.condition ? { ConditionExpression: s.condition } : {}),
       ExpressionAttributeNames: { "#status": "status" },
       ExpressionAttributeValues: {
