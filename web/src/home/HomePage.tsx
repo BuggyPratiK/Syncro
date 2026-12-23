@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { EnvelopeIcon, GithubLogoIcon, LockIcon, XLogoIcon } from "../components/icons";
 import { LINKS } from "../links";
 import { PATHS } from "../paths";
 import { Composer } from "./Composer";
@@ -179,7 +180,10 @@ export function HomePage() {
           <Twice push={push} />
           <div className="notes">
             <p>
-              <b>Private repositories.</b> Everyone in the channel can read the commit messages, branch names and pull request titles you
+              <b>
+                <LockIcon />
+                Private repositories.
+              </b> Everyone in the channel can read the commit messages, branch names and pull request titles you
               send there.
             </p>
             <p>
@@ -209,12 +213,14 @@ export function HomePage() {
             Setup
           </a>
           <a className="nav-a" href={LINKS.repository}>
+            <GithubLogoIcon />
             GitHub
           </a>
           <a className="nav-a" href={LINKS.x} aria-label="BuggyPratiK on X">
-            X
+            <XLogoIcon />
           </a>
           <a className="nav-a" href={LINKS.contact}>
+            <EnvelopeIcon />
             Contact
           </a>
           <a className="nav-a" href={PATHS.privacy}>

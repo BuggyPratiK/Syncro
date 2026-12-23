@@ -219,12 +219,12 @@ describe("links", () => {
   it("lead from the footer to the project, its maker and the legal pages", async () => {
     await open();
     const footer = within(screen.getByRole("navigation", { name: "Footer" }));
-    const hrefs = Object.fromEntries(footer.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]));
+    const hrefs = Object.fromEntries(footer.getAllByRole("link").map((a) => [a.getAttribute("aria-label") ?? a.textContent, a.getAttribute("href")]));
     expect(hrefs).toEqual({
       "How it works": "#night",
       Setup: "#once",
       GitHub: LINKS.repository,
-      X: LINKS.x,
+      "BuggyPratiK on X": LINKS.x,
       Contact: LINKS.contact,
       Privacy: "/privacy",
       Terms: "/terms",
