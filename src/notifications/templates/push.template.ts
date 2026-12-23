@@ -10,21 +10,13 @@
 
 import { NotificationPayload } from "../../types/notification.types";
 import { formatDiff, truncateMessage } from "../../utils/format";
+import { branchLabel, fitEmbed, joinLinks, pathLabel, type DiscordEmbed } from "./discord-embed";
+import { inlineCode, link, plainText, pullCommand } from "./discord-markdown";
 
 const MAX_COMMITS_SHOWN = 5;
 const MAX_FILES_SHOWN = 6;
 const DISCORD_COLOR_GREEN = 0x2ea043; // GitHub green - "branch updated"
 const DISCORD_COLOR_RED = 0xf85149;   // GitHub red - "force push"
-
-interface DiscordEmbed {
-  title: string;
-  description: string;
-  color: number;
-  fields: Array<{ name: string; value: string; inline?: boolean }>;
-  footer: { text: string };
-  timestamp: string;
-  url: string;
-}
 
 export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
   const isForcePush = false; // Extend NotificationPayload if needed
@@ -35,7 +27,7 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
   const remainingCommits = payload.commits.length - shownCommits.length;
 
   const commitLines = shownCommits
-    .map((c) => `\`${c.shortSha}\` ${truncateMessage(c.message)}`)
+    .map((c) => `${inlineCode(c.shortSha)} ${plainText(truncateMessage(c.message))}`)
     .join("\n");
 
   const commitValue =
@@ -46,7 +38,7 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
   const remainingFiles = payload.changedFiles.length - shownFiles.length;
 
   const filesValue =
-    shownFiles.map((f) => `\`${f}\``).join("\n") +
+    shownFiles.map((f) => inlineCode(pathLabel(f))).join("\n") +
     (remainingFiles > 0 ? `\n*...and ${remainingFiles} more*` : "") ||
     "*No files changed*";
 
@@ -56,13 +48,10 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
       ? ` (line stats for ${payload.commitsWithStats} of ${payload.commits.length} commits)`
       : "";
 
-  // Pull command
-  const pullCommand = `\`\`\`bash\ngit pull origin ${payload.branch}\n\`\`\``;
-
-  return {
-    title: `${payload.branch.toUpperCase()} updated - ${payload.repoFullName}`,
+  return fitEmbed({
+    title: `${branchLabel(payload.branch).toUpperCase()} updated - ${payload.repoFullName}`,
     description:
-      `**${payload.commits.length} commit${payload.commits.length !== 1 ? "s" : ""}** pushed by **${payload.pusherName}** ` +
+      `**${payload.commits.length} commit${payload.commits.length !== 1 ? "s" : ""}** pushed by **${plainText(payload.pusherName)}** ` +
       `• ${formatDiff(payload.totalAdditions, payload.totalDeletions)} • ${payload.totalFilesChanged} file${payload.totalFilesChanged !== 1 ? "s" : ""} changed${statsNote}`,
     color,
     fields: [
@@ -78,17 +67,20 @@ export function buildPushEmbed(payload: NotificationPayload): DiscordEmbed {
       },
       {
         name: "Sync your repo before starting work",
-        value: pullCommand,
+        value: pullCommand(payload.branch),
         inline: false,
       },
       {
         name: "Links",
-        value: `[View Changes](${payload.compareUrl}) • [Repository](${payload.repoUrl})`,
+        value: joinLinks([
+          link("View Changes", payload.compareUrl),
+          link("Repository", payload.repoUrl),
+        ]),
         inline: false,
       },
     ],
     footer: { text: "Syncro • GitHub Notification Bot" },
     timestamp: payload.timestamp,
     url: payload.compareUrl,
-  };
+  });
 }

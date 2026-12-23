@@ -46,6 +46,8 @@ export interface WorkspaceItem {
   installation_count?: number;
   active_repo_count?: number;
   active_destination_count?: number;
+  /** Saved destinations, active or not: always the number of `DEST#` items. */
+  destination_count?: number;
   created_at: string;
 }
 
@@ -99,7 +101,7 @@ export interface InstallationItem {
   claimed_by: string;
   verified_via: "user_oauth";
   verified_at: string;
-  status: "active" | "deleted";
+  status: "active" | "paused" | "deleted";
   GSI1PK: string;
   created_at: string;
   updated_at: string;
@@ -177,6 +179,8 @@ export interface TenantDestinationItem {
   display_name: string;
   /** `pending_secret`: the URL is not stored yet; such a destination never receives notifications. */
   status: "pending_secret" | "active" | "inactive";
+  /** Set when Syncro turned the destination off by itself; removed on reactivation. */
+  inactive_reason?: "webhook_deleted";
   /** Absent while `pending_secret`. */
   secret_ref?: SecretRefAttribute;
   /** Non-secret Discord webhook ID, used to show a masked URL. */

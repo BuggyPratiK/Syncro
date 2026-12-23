@@ -18,8 +18,8 @@
  * permission tests for both roles are in place.
  */
 
-import { GetParameterCommand, PutParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
-import { getBaseEnv } from "../config/env";
+import { GetParameterCommand, PutParameterCommand, type SSMClient } from "@aws-sdk/client-ssm";
+import { createSsmClient } from "../config/ssm-client";
 import { SECRETS } from "../contracts/constants";
 import { ContractError } from "../contracts/errors";
 import { ID_PATTERNS } from "../contracts/ids";
@@ -43,7 +43,7 @@ export function isDestinationParamName(name: string): boolean {
 
 let defaultClient: SSMClient | undefined;
 function realClient(): SsmSender {
-  if (!defaultClient) defaultClient = new SSMClient({ region: getBaseEnv().AWS_REGION, maxAttempts: 2 });
+  if (!defaultClient) defaultClient = createSsmClient();
   return defaultClient as unknown as SsmSender;
 }
 
@@ -62,6 +62,9 @@ export function createDestinationSecretWriter(client: SsmSender = realClient()):
         if (!Number.isSafeInteger(out.Version) || (out.Version as number) < 1) throw new Error("No version returned");
         return { version: out.Version as number };
       } catch (error) {
+        // The name is new, so only an earlier attempt of this write, whose reply
+        // was lost, can have created it. A new parameter starts at version 1.
+        if (!overwrite && nameOf(error) === "ParameterAlreadyExists") return { version: 1 };
         const busy = nameOf(error) === "ThrottlingException";
         logger.warn("Destination secret write failed", { parameterName: name, reason: nameOf(error) || "error" });
         throw new ContractError(busy ? "secret_store_busy" : "secret_unavailable");
@@ -72,13 +75,21 @@ export function createDestinationSecretWriter(client: SsmSender = realClient()):
 
 // ─── Reader (webhook sender) ─────────────────────────────────────────────────
 
-/** The sender could not obtain the URL; nothing must be sent. */
+/** SSM answers that stay the same however often the read is repeated. */
+const PERMANENT_READ_ERRORS = new Set(["ParameterNotFound", "ParameterVersionNotFound", "UnexpectedParameterVersion"]);
+
+/**
+ * The sender could not obtain the URL; nothing must be sent. `temporary` says
+ * whether a later attempt may succeed (SSM busy, unreachable or refusing).
+ */
 export class DestinationSecretError extends Error {
   readonly code: SenderSecretFailure;
-  constructor(code: SenderSecretFailure) {
+  readonly temporary: boolean;
+  constructor(code: SenderSecretFailure, temporary = code === "secret_store_busy") {
     super(code);
     this.name = "DestinationSecretError";
     this.code = code;
+    this.temporary = temporary;
   }
 }
 
@@ -114,13 +125,15 @@ export function createDestinationSecretReader(
       try {
         const out = await client.send(new GetParameterCommand({ Name: cacheKey, WithDecryption: true }));
         const value = out.Parameter?.Value;
-        if (!value || out.Parameter?.Version !== ref.version) throw new Error("Unexpected parameter version");
+        if (!value || out.Parameter?.Version !== ref.version) {
+          throw Object.assign(new Error("Unexpected parameter version"), { name: "UnexpectedParameterVersion" });
+        }
         cache.set(cacheKey, { value, expiresAt: now() + SECRETS.destinationUrlCacheTtlSeconds * 1000 });
         return value;
       } catch (error) {
         const code: SenderSecretFailure = nameOf(error) === "ThrottlingException" ? "secret_store_busy" : "secret_unavailable";
         logger.error("Destination secret read failed", { parameterName: ref.name, reason: nameOf(error) || "error" });
-        throw new DestinationSecretError(code);
+        throw new DestinationSecretError(code, !PERMANENT_READ_ERRORS.has(nameOf(error)));
       }
     },
   };

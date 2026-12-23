@@ -29,7 +29,8 @@
  */
 
 import { createHash, randomUUID } from "crypto";
-import { BatchGetCommand, GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { consistentBatchGet } from "../batch-get";
 import { ddb } from "../client";
 import { tableName, tenantKeys, utcDayOf } from "../table";
 import { ContractError } from "../../contracts/errors";
@@ -294,7 +295,9 @@ export async function bootstrapUser(userId: string, idpIssuer: string): Promise<
  * The signed-in user's profile and workspaces (read-only; never creates
  * anything). A workspace is listed only when both the workspace and the
  * authoritative membership (`WS#<ws>/MEMBER#<uid>`) are active; the user-side
- * membership copy is used only to find candidate workspaces.
+ * membership copy is used only to find candidate workspaces. A suspended user
+ * gets their profile status and no workspaces. If a workspace cannot be read,
+ * the call fails rather than leaving that workspace out.
  */
 export async function getMe(userId: string): Promise<MeDto> {
   assertId("userId", userId);
@@ -312,21 +315,20 @@ export async function getMe(userId: string): Promise<MeDto> {
     ),
   ]);
   const profile = profileOut.Item as UserProfileItem | undefined;
-  const candidates = ((membershipsOut.Items ?? []) as UserMembershipItem[])
-    .filter((m) => m.status === "active")
-    .map((m) => m.workspace_id);
+  const candidates =
+    profile?.status === "active"
+      ? ((membershipsOut.Items ?? []) as UserMembershipItem[])
+          .filter((m) => m.status === "active")
+          .map((m) => m.workspace_id)
+      : [];
 
   const workspaces: WorkspaceMembershipDto[] = [];
   // BatchGet takes up to 100 keys: two per workspace.
   for (let i = 0; i < candidates.length; i += 50) {
     const chunk = candidates.slice(i, i + 50);
-    let pending = chunk.flatMap((ws) => [tenantKeys.workspace(ws), tenantKeys.workspaceMember(ws, userId)]);
-    const found: Array<Record<string, unknown>> = [];
-    for (let attempt = 0; attempt < 2 && pending.length > 0; attempt++) {
-      const out = await ddb.send(new BatchGetCommand({ RequestItems: { [table]: { Keys: pending, ConsistentRead: true } } }));
-      found.push(...((out.Responses?.[table] ?? []) as Array<Record<string, unknown>>));
-      pending = (out.UnprocessedKeys?.[table]?.Keys ?? []) as typeof pending;
-    }
+    const found = await consistentBatchGet(
+      chunk.flatMap((ws) => [tenantKeys.workspace(ws), tenantKeys.workspaceMember(ws, userId)]),
+    );
     for (const ws of chunk) {
       const meta = found.find((x) => x.PK === `WS#${ws}` && x.SK === "META") as WorkspaceItem | undefined;
       const member = found.find((x) => x.PK === `WS#${ws}` && x.SK === `MEMBER#${userId}`) as WorkspaceMemberItem | undefined;

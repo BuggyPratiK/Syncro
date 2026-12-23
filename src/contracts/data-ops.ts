@@ -9,7 +9,7 @@
  *   "not found", so one tenant can never learn about another tenant's data.
  */
 
-import type { DeliveryDto, InstallationAccountType, MeDto, Page } from "./dto";
+import type { DeliveryDto, DestinationInactiveReason, InstallationAccountType, InstallationStatus, MeDto, Page } from "./dto";
 import type { RateLimitBucket } from "./constants";
 import type { GitHubStateRejectReason } from "./errors";
 import type { Role } from "./roles";
@@ -25,7 +25,7 @@ declare const verifiedListingBrand: unique symbol;
 declare const verifiedRepoAssociationBrand: unique symbol;
 
 /**
- * Proof that `userId` is an active member of the active workspace
+ * Proof that the active user `userId` is an active member of the active workspace
  * `workspaceId`, established with a strongly consistent read. Only
  * `resolveWorkspaceContext` creates it, and every workspace-scoped operation
  * requires it.
@@ -93,7 +93,11 @@ export interface BootstrapResult {
 }
 
 export interface TenancyOps {
-  /** Reads the membership and the workspace consistently; anything not active → `null`. */
+  /**
+   * Reads the user's profile, the membership and the workspace consistently.
+   * Suspended user → refusal `profile_suspended`; anything else not active → `null`;
+   * a failed read throws.
+   */
   resolveWorkspaceContext(userId: string, workspaceId: string): Promise<WorkspaceContext | null>;
   /**
    * Creates the user's profile and first workspace (self-service signup).
@@ -171,7 +175,7 @@ export interface InstallationRecord {
   accountLogin: string;
   accountType: InstallationAccountType;
   claimedByGithubUserId: string;
-  status: "active" | "deleted";
+  status: InstallationStatus;
   verifiedAt: string;
   createdAt: string;
 }
@@ -241,6 +245,8 @@ export interface RepoOps {
    * Saves a 15-minute snapshot of the repositories GitHub listed for the user.
    * The installation must be claimed by this workspace and the GitHub account
    * must be the one linked to the workspace. No GitHub token is stored.
+   * Repositories the workspace registered under another installation (the App
+   * was reinstalled) are moved to this one and keep their settings.
    */
   saveVerifiedListing(ctx: WorkspaceContext, listing: VerifiedRepositoryListing): Promise<ListingSnapshot>;
   /** Returns `null` if the snapshot is unknown, expired or owned by another workspace. */
@@ -279,6 +285,7 @@ export interface DestinationRecord {
   provider: "discord";
   displayName: string;
   status: "pending_secret" | "active" | "inactive";
+  inactiveReason?: DestinationInactiveReason;
   webhookId: string;
   createdAt: string;
   updatedAt: string;
@@ -288,6 +295,9 @@ export interface DestinationRecord {
  * Write side (dashboard). Can only write parameters, never read them. The name
  * is always derived from the caller's workspace and the destination ID.
  * SSM throttling → `secret_store_busy`.
+ *
+ * Without `overwrite` the name must be newly generated: a parameter that already
+ * exists is then taken to be this same write, repeated after a lost reply.
  */
 export interface DestinationSecretWriter {
   put(name: string, value: string, opts: { overwrite: boolean }): Promise<{ version: number }>;
@@ -314,7 +324,8 @@ export interface DestinationOps {
    * destination never receives notifications.
    *
    * Refusals: `invalid_webhook_url`, `destination_limit_reached`,
-   * `destination_capacity_reached`, `secret_store_busy`, `secret_unavailable`.
+   * `destination_total_reached`, `destination_capacity_reached`,
+   * `secret_store_busy`, `secret_unavailable`.
    */
   createDestination(
     ctx: WorkspaceContext,

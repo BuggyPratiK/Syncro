@@ -69,4 +69,16 @@ describe("enrichPushEvent", () => {
     expect(summary.deliveryId).toBe("deliv-100");
     expect(summary.commits[0].shortSha).toBe("a81f23c");
   });
+
+  it.each([
+    ["all commits after a fast-forward merge", [false, false, false], [0, 1, 2]],
+    ["only the new commits when some were pushed before", [false, false, true], [2]],
+  ])("reports %s", async (_case, distinct, expected) => {
+    const commits = distinct.map((d, i) => ({ ...mockPayload.commits[0], id: `commit-${i}`, distinct: d }));
+    const enrich = jest.spyOn(githubService, "enrichCommits").mockResolvedValueOnce([]);
+
+    await enrichPushEvent({ ...mockPayload, commits }, 999, "deliv-101");
+
+    expect(enrich.mock.lastCall?.[3]).toEqual(expected.map((i) => commits[i]));
+  });
 });

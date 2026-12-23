@@ -10,17 +10,25 @@
  * destination-secret reader, under a name derived here from the repository's
  * workspace and destination; if it cannot be read, the notification is
  * recorded as failed and nothing is sent.
+ *
+ * A failure that may pass by itself (Discord or SSM busy or unreachable) is
+ * thrown as `TemporaryDispatchError`, so that the delivery is recorded as
+ * failed and can be processed again. A permanent failure is only recorded:
+ * processing the same delivery again would fail the same way. If the webhook
+ * was deleted in Discord, the destination is also deactivated: Discord restricts
+ * senders that keep calling deleted webhooks, and all workspaces share our
+ * addresses.
  */
 
 import { PushEventSummary, GitHubPullRequestPayload } from "../types/github.types";
-import { NotificationPayload } from "../types/notification.types";
+import { NotificationPayload, NotificationResult } from "../types/notification.types";
 import { DiscordProvider } from "./providers/discord.provider";
 import {
   createNotificationRecord,
   markNotificationSent,
   markNotificationFailed,
 } from "../db/operations/notification.ops";
-import { isDeliverableDestination } from "../db/operations/tenant-destination.ops";
+import { deactivateDeletedWebhook, isDeliverableDestination } from "../db/operations/tenant-destination.ops";
 import { getBaseEnv } from "../config/env";
 import { deriveDestinationParamName } from "../secrets/param-names";
 import {
@@ -28,9 +36,18 @@ import {
   createDestinationSecretReader,
 } from "../secrets/destination-secrets";
 import type { DestinationSecretReader } from "../contracts/data-ops";
+import type { TenantDestinationItem } from "../types/tenant.types";
 import type { WebhookTarget } from "../webhooks/resolve-target";
 import { logger } from "../utils/logger";
 import type { Deadline } from "../utils/deadline";
+
+/** Nothing was sent, but processing the same delivery again later may work. */
+export class TemporaryDispatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TemporaryDispatchError";
+  }
+}
 
 // Instantiate providers once per Lambda cold start (reused across warm invocations)
 const discordProvider = new DiscordProvider();
@@ -63,6 +80,9 @@ function buildPayload(summary: PushEventSummary): NotificationPayload {
   };
 }
 
+/** The name GitHub itself shows for deleted accounts. */
+const DELETED_ACCOUNT_NAME = "ghost";
+
 /**
  * Builds the generic NotificationPayload from a GitHub PR payload.
  */
@@ -71,13 +91,14 @@ export function buildPrPayload(
 ): NotificationPayload {
   const pr = payload.pull_request;
   const isMerged = pr.merged === true;
+  const authorName = pr.user?.login ?? DELETED_ACCOUNT_NAME;
 
   return {
     type: "pull_request",
     repoFullName: payload.repository.full_name,
     repoUrl: payload.repository.html_url,
     branch: pr.base.ref,
-    pusherName: pr.user.login,
+    pusherName: authorName,
     commits: [],
     totalAdditions: pr.additions ?? 0,
     totalDeletions: pr.deletions ?? 0,
@@ -91,8 +112,8 @@ export function buildPrPayload(
       title: pr.title,
       body: pr.body,
       url: pr.html_url,
-      authorName: pr.user.login,
-      authorAvatarUrl: pr.user.avatar_url,
+      authorName,
+      authorAvatarUrl: pr.user?.avatar_url,
       baseBranch: pr.base.ref,
       headBranch: pr.head.ref,
       merged: isMerged,
@@ -114,8 +135,25 @@ export function setDestinationSecretReaderForTests(testReader: DestinationSecret
   secretReader = testReader;
 }
 
+/** Never throws: if it fails, the next message to the same webhook tries again. */
+async function deactivate(destination: TenantDestinationItem): Promise<void> {
+  const context = { workspaceId: destination.workspace_id, destinationId: destination.destination_id };
+  try {
+    if (await deactivateDeletedWebhook(destination)) {
+      logger.warn("Destination deactivated: its webhook was deleted in Discord", context);
+    }
+  } catch (error) {
+    logger.error("Destination with a deleted webhook could not be deactivated", {
+      ...context,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 /**
  * Sends `payload` to the repository's destination, if it has a deliverable one.
+ *
+ * @throws {TemporaryDispatchError} if nothing was sent and a later attempt may succeed.
  */
 async function dispatchToTarget(
   repoId: string,
@@ -159,31 +197,15 @@ async function dispatchToTarget(
     const code = error instanceof DestinationSecretError ? error.code : "secret_unavailable";
     await markNotificationFailed(repoId, notificationId, code);
     logger.error("Destination webhook URL unavailable; nothing sent", { channel, repo: payload.repoFullName, destinationId, reason: code });
+    if (error instanceof DestinationSecretError && error.temporary) {
+      throw new TemporaryDispatchError("The Discord webhook URL could not be read (temporary problem)");
+    }
     return;
   }
 
+  let result: NotificationResult;
   try {
-    const result = await discordProvider.send(payload, targetUrl, { deadline });
-
-    if (result.success) {
-      await markNotificationSent(repoId, notificationId, result.messageId);
-      logger.info("Notification delivered", {
-        channel,
-        repo: payload.repoFullName,
-        destinationId,
-        retried: result.retried,
-        retryCount: result.retryCount,
-      });
-    } else {
-      await markNotificationFailed(repoId, notificationId, result.error ?? "Unknown error", result.retryCount);
-      logger.error("Notification delivery failed", {
-        channel,
-        repo: payload.repoFullName,
-        destinationId,
-        error: result.error,
-        retryCount: result.retryCount,
-      });
-    }
+    result = await discordProvider.send(payload, targetUrl, { deadline });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     await markNotificationFailed(repoId, notificationId, errorMessage);
@@ -193,7 +215,48 @@ async function dispatchToTarget(
       destinationId,
       error: errorMessage,
     });
+    return;
   }
+
+  if (!result.success) {
+    await markNotificationFailed(repoId, notificationId, result.error ?? "Unknown error", result.retryCount);
+    logger.error("Notification delivery failed", {
+      channel,
+      repo: payload.repoFullName,
+      destinationId,
+      error: result.error,
+      retryCount: result.retryCount,
+      temporary: result.temporary === true,
+    });
+    if (result.targetGone) await deactivate(destination);
+    if (result.temporary) {
+      // Shown to workspace members, so without the raw reply, which can be an HTML error page.
+      const status = result.statusCode ? `, status ${result.statusCode}` : "";
+      throw new TemporaryDispatchError(`Discord did not accept the message (temporary problem${status})`);
+    }
+    return;
+  }
+
+  try {
+    await markNotificationSent(repoId, notificationId, result.messageId);
+  } catch (error) {
+    // The message is in the channel. Failing here would lead to a second attempt
+    // that posts it again, so an outdated record is the smaller problem.
+    logger.error("Notification sent, but its record could not be updated", {
+      channel,
+      repo: payload.repoFullName,
+      destinationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return;
+  }
+  logger.info("Notification delivered", {
+    channel,
+    repo: payload.repoFullName,
+    destinationId,
+    retried: result.retried,
+    retryCount: result.retryCount,
+  });
 }
 
 /**

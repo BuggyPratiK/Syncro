@@ -58,8 +58,13 @@ export const DASHBOARD_DYNAMODB_ACTIONS = [
 /** Stage-wide throttle for all clients combined; API Gateway answers 429 above it. */
 export const DASHBOARD_STAGE_THROTTLE = { rateLimit: 20, burstLimit: 40 } as const;
 
-/** Tighter per-route throttle for routes that call GitHub or write secrets. */
-export const DASHBOARD_ROUTE_THROTTLE = { rateLimit: 2, burstLimit: 5 } as const;
+/**
+ * Tighter per-route throttle for routes that call GitHub or write secrets. It is
+ * shared by all clients and also counts requests without a valid token, so a low
+ * value would let anyone block sign-up for everyone. Per-user limits protect
+ * GitHub and SSM from a single user.
+ */
+export const DASHBOARD_ROUTE_THROTTLE = { rateLimit: 10, burstLimit: 20 } as const;
 
 type RouteMethod = "GET" | "POST" | "PATCH" | "PUT";
 const WS = "/api/workspaces/{workspaceId}";

@@ -2,10 +2,13 @@
  * DynamoDB operations for delivery deduplication and lifecycle items.
  */
 
+import { randomUUID } from "crypto";
 import { UpdateCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { ddb } from "../client";
+import { oldItem } from "../dynamo-errors";
 import { tableName, keys } from "../table";
+import { HISTORY_RETENTION_DAYS } from "../../contracts/constants";
 import { DeliveryItem } from "../../types/dynamodb.types";
 import { ttlInDays } from "../../utils/format";
 import { sanitizeErrorForStorage } from "../../utils/redact";
@@ -53,9 +56,14 @@ export const DEFAULT_LEASE_DURATION_MS = 60_000;
  * - Stale processing delivery: #status = :processing AND lease_expires_at < :nowEpochMs -> re-claimed
  *
  * Unclaimable states (returns false):
- * - Already "processed": guarantees deduplication against GitHub retries
+ * - Already "processed": guarantees deduplication when GitHub redelivers
  * - Already "ignored": guarantees deduplication for filtered/unsupported events
  * - Currently "processing" with an active, unexpired lease: prevents concurrent duplicate processors
+ *
+ * Each call writes its own random `claim_id`. If DynamoDB saves the claim but
+ * the reply is lost, the AWS SDK retries by itself and the condition then fails
+ * on our own claim. Finding our `claim_id` on the item tells that case apart
+ * from a real duplicate, which would otherwise silently drop the event.
  */
 export async function claimDelivery(
   deliveryId: string,
@@ -68,7 +76,8 @@ export async function claimDelivery(
   const nowIso = now.toISOString();
   const nowEpochMs = now.getTime();
   const leaseExpiresAt = nowEpochMs + leaseDurationMs;
-  const ttl = ttlInDays(30);
+  const ttl = ttlInDays(HISTORY_RETENTION_DAYS);
+  const claimId = randomUUID();
 
   try {
     await ddb.send(
@@ -77,7 +86,7 @@ export async function claimDelivery(
         Key: itemKeys,
         UpdateExpression:
           "SET #status = :processing, github_repo_id = :repoId, event_type = :eventType, " +
-          "last_attempt_at = :nowIso, lease_expires_at = :leaseExpires, " +
+          "last_attempt_at = :nowIso, lease_expires_at = :leaseExpires, claim_id = :claimId, " +
           "received_at = if_not_exists(received_at, :nowIso), #ttl = if_not_exists(#ttl, :ttl) " +
           "ADD attempt_count :inc",
         ConditionExpression:
@@ -92,24 +101,28 @@ export async function claimDelivery(
           ":eventType": eventType,
           ":nowIso": nowIso,
           ":leaseExpires": leaseExpiresAt,
+          ":claimId": claimId,
           ":nowEpochMs": nowEpochMs,
           ":failed": "failed",
           ":ttl": ttl,
           ":inc": 1,
         },
+        ReturnValuesOnConditionCheckFailure: "ALL_OLD",
       }),
     );
     return true; // Successfully claimed or re-claimed
   } catch (error) {
     if (error instanceof ConditionalCheckFailedException) {
-      return false; // Already processed, ignored, or active lease held by another processor
+      // Our own claim after a lost reply; otherwise already processed, ignored,
+      // or actively leased by another processor.
+      return oldItem(error.Item)?.claim_id === claimId;
     }
     throw error;
   }
 }
 
 /**
- * Marks a delivery as successfully processed.
+ * Marks a delivery as successfully processed, clearing the error of an earlier failed attempt.
  */
 export async function markDeliveryProcessed(deliveryId: string, stamp?: DeliveryStamp): Promise<void> {
   const itemKeys = keys.delivery(deliveryId);
@@ -118,7 +131,7 @@ export async function markDeliveryProcessed(deliveryId: string, stamp?: Delivery
     new UpdateCommand({
       TableName: tableName(),
       Key: itemKeys,
-      UpdateExpression: "SET #status = :status, processed_at = :processedAt" + s.set,
+      UpdateExpression: "SET #status = :status, processed_at = :processedAt" + s.set + " REMOVE error_message",
       ...(s.condition ? { ConditionExpression: s.condition } : {}),
       ExpressionAttributeNames: { "#status": "status" },
       ExpressionAttributeValues: {

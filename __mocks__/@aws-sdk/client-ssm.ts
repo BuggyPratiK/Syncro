@@ -12,6 +12,14 @@ export class PutParameterCommand {
   constructor(public readonly input: Record<string, unknown>) {}
 }
 
+export class DescribeParametersCommand {
+  constructor(public readonly input: Record<string, unknown>) {}
+}
+
+export class DeleteParametersCommand {
+  constructor(public readonly input: Record<string, unknown>) {}
+}
+
 export class SSMClient {
   constructor(_config?: unknown) {}
   send(_command: unknown): Promise<never> {

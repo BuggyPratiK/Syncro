@@ -372,6 +372,13 @@ function DestinationBlock({
         </p>
       ) : null}
 
+      {destination.inactiveReason === "webhook_deleted" ? (
+        <p className="mt-2 text-[13px] text-wa">
+          Turned off: this webhook no longer exists in Discord. Create a new one there, then choose
+          Reactivate and Replace URL.
+        </p>
+      ) : null}
+
       {canWrite && destination.status !== "pending_secret" ? (
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
           {active ? (

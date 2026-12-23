@@ -50,10 +50,13 @@ describe("getMe", () => {
     expect((await getMe(b.userId)).workspaces).toEqual([]);
   });
 
-  it("reports a suspended profile", async () => {
+  it("reports a suspended profile without its workspaces", async () => {
     const ctx = await newOwner();
     await setStatus({ PK: `USER#${ctx.userId}`, SK: "PROFILE" }, "suspended");
-    expect((await getMe(ctx.userId)).profile?.status).toBe("suspended");
+    await expect(getMe(ctx.userId)).resolves.toEqual({
+      profile: { status: "suspended", createdAt: expect.any(String) },
+      workspaces: [],
+    });
   });
 
   it("is read-only", async () => {

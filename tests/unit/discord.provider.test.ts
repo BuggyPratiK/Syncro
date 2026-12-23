@@ -59,6 +59,33 @@ describe("DiscordProvider", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("asks Discord to confirm the message and returns its ID", async () => {
+    const id = "1300000000000000001";
+    global.fetch = jest.fn().mockResolvedValueOnce(Response.json({ id, content: "" }));
+
+    const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
+
+    expect(global.fetch).toHaveBeenCalledWith(`${TARGET_URL}?wait=true`, expect.anything());
+    expect(result).toMatchObject({ success: true, messageId: id });
+  });
+
+  it.each([
+    ["is not JSON", () => new Response("<html>")],
+    ["has no usable ID", () => Response.json({ id: "not-an-id" })],
+    [
+      "breaks off",
+      () => new Response(new ReadableStream({ start: (c) => c.error(new Error("connection lost")) })),
+    ],
+  ])("does not send again when the reply to a saved message %s", async (_case, reply) => {
+    global.fetch = jest.fn().mockImplementation(async () => reply());
+
+    const result = await new DiscordProvider({ initialDelayMs: 1 }).send(mockPayload, TARGET_URL);
+
+    expect(result.success).toBe(true);
+    expect(result.messageId).toBeUndefined();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("handles rate limiting (429) by waiting and retrying once", async () => {
     const setTimeoutSpy = jest
       .spyOn(global, "setTimeout")
@@ -108,6 +135,7 @@ describe("DiscordProvider", () => {
     expect(result.success).toBe(false);
     expect(result.channel).toBe("discord");
     expect(result.error).toContain("Discord API error 500");
+    expect(result.temporary).toBe(true);
   });
 
   it("does not retry permanent client errors (400, 401, 404) and returns immediately", async () => {
@@ -125,7 +153,30 @@ describe("DiscordProvider", () => {
     expect(result.statusCode).toBe(400);
     expect(result.retried).toBe(false);
     expect(result.error).toContain("Discord API error 400: Bad Request: Invalid Embed");
+    expect(result.temporary).toBeUndefined();
     // Verified: Called ONLY ONCE — no retries for permanent errors!
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a deleted webhook", 404, '{"message": "Unknown Webhook", "code": 10015}', { gone: true }],
+    ["an invalid token", 401, '{"message": "Invalid Webhook Token", "code": 50027}', { gone: true }],
+    ["a rejected message", 400, '{"message": "Invalid Form Body", "code": 50035}', {}],
+    ["a malformed message", 400, '{"message": "400: Bad Request", "code": 0}', {}],
+    ["another refusal with a reason", 403, '{"message": "Missing Access", "code": 50001}', {}],
+    // Without a reason from Discord, nothing is known about the webhook or the message.
+    ["a general 404", 404, '{"message": "404: Not Found", "code": 0}', { temporary: true }],
+    ["a general 401", 401, '{"message": "401: Unauthorized", "code": 0}', { temporary: true }],
+    ["a 404 that is not from Discord", 404, "<html>Not Found</html>", { temporary: true }],
+    ["a block by a proxy", 403, "error code: 1020", { temporary: true }],
+  ] as Array<[string, number, string, { gone?: true; temporary?: true }]>)("tells what %s means", async (_label, status, body, expected) => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(body, { status }));
+
+    const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
+
+    expect(result.success).toBe(false);
+    expect(result.targetGone).toBe(expected.gone);
+    expect(result.temporary).toBe(expected.temporary);
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -205,7 +256,19 @@ describe("DiscordProvider", () => {
     expect(result.success).toBe(false);
     expect(result.statusCode).toBe(429);
     expect(result.error).toContain("exceeds max delay");
+    expect(result.temporary).toBe(true);
     // Did NOT sleep or retry
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("by default waits at most one second for a rate limit to pass", async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response("Rate limited", { status: 429, headers: { "retry-after": "1.1" } }),
+    );
+
+    const result = await new DiscordProvider().send(mockPayload, TARGET_URL);
+
+    expect(result).toMatchObject({ success: false, temporary: true, statusCode: 429 });
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -214,22 +277,23 @@ describe("DiscordProvider", () => {
       ok: false,
       status: 429,
       headers: {
-        get: (h: string) => (h.toLowerCase() === "retry-after" ? "2.5" : null), // 2500ms
+        get: (h: string) => (h.toLowerCase() === "retry-after" ? "0.8" : null), // 800ms
       },
       text: jest.fn().mockResolvedValue("Rate limited"),
     };
 
     global.fetch = jest.fn().mockResolvedValue(rateLimitResponse as any);
 
-    // Only 3000ms left in Lambda; 2500ms + 2000ms safety buffer > 3000ms
+    // Only 2500ms left in Lambda; 800ms + 2000ms safety buffer > 2500ms
     const provider = new DiscordProvider({
-      getRemainingTimeMs: () => 3000,
+      getRemainingTimeMs: () => 2500,
     });
     const result = await provider.send(mockPayload, TARGET_URL);
 
     expect(result.success).toBe(false);
     expect(result.statusCode).toBe(429);
     expect(result.error).toContain("exceeds execution budget");
+    expect(result.temporary).toBe(true);
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -306,8 +370,10 @@ describe("DiscordProvider", () => {
     const result = await provider.send(mockPayload, customRepoWebhook);
 
     expect(result.success).toBe(true);
-    expect(capturedUrl).toBe(customRepoWebhook);
+    expect(capturedUrl).toBe(`${customRepoWebhook}?wait=true`);
     expect(capturedOptions.redirect).toBe("error");
+    // GitHub text can contain "@everyone" or a user mention; none may ping.
+    expect(JSON.parse(capturedOptions.body).allowed_mentions).toEqual({ parse: [] });
   });
 
   it("rejects malicious or invalid webhook URLs with SSRF protection", async () => {

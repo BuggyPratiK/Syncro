@@ -6,7 +6,9 @@ import { PutCommand, UpdateCommand, GetCommand } from "@aws-sdk/lib-dynamodb";
 import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { ddb } from "../client";
 import { tableName, keys, buildNotificationId } from "../table";
+import { HISTORY_RETENTION_DAYS } from "../../contracts/constants";
 import { NotificationItem } from "../../types/dynamodb.types";
+import { ttlInDays } from "../../utils/format";
 import { sanitizeErrorForStorage } from "../../utils/redact";
 
 export interface NotificationRecordHandle {
@@ -48,6 +50,7 @@ export async function createNotificationRecord(
     status: "pending",
     created_at: now,
     retry_count: 0,
+    ttl: ttlInDays(HISTORY_RETENTION_DAYS),
   };
 
   try {
@@ -94,7 +97,7 @@ export async function createNotificationRecord(
 }
 
 /**
- * Marks a notification as successfully sent.
+ * Marks a notification as successfully sent, clearing the error of an earlier failed attempt.
  */
 export async function markNotificationSent(
   githubRepoId: string,
@@ -108,7 +111,8 @@ export async function markNotificationSent(
       Key: keys.notification(githubRepoId, notificationId),
       UpdateExpression:
         "SET #status = :status, sent_at = :sentAt, updated_at = :updatedAt" +
-        (messageId ? ", message_id = :messageId" : ""),
+        (messageId ? ", message_id = :messageId" : "") +
+        " REMOVE failed_at, error_message",
       ExpressionAttributeNames: { "#status": "status" },
       ExpressionAttributeValues: {
         ":status": "sent",

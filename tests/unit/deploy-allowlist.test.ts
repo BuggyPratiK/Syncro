@@ -43,6 +43,7 @@ describe("deploy env allowlist check", () => {
     ["an allowlisted key sourced from a secret", ["GITHUB_APP_ID: ${{ secrets.GH_APP_ID }}"], "must not be sourced from a GitHub Actions secret"],
     ["a PEM literal", ["SECRETS_EPOCH: -----BEGIN RSA PRIVATE KEY-----"], "looks like a secret"],
     ["a GitHub token literal", ["SECRETS_EPOCH: ghs_abcdefghijklmnopqrstuvwxyz0123"], "looks like a secret"],
+    ["a current GitHub installation token literal", ["SECRETS_EPOCH: ghs_123456_eyJhbGciOiJSUzI1NiJ9.payload.sig"], "looks like a secret"],
     ["a Discord webhook URL literal", ["CORS_ORIGIN: https://discord.com/api/webhooks/123/token"], "looks like a secret"],
   ])("rejects %s", (_label, envLines, message) => {
     expect(checkWorkflow(workflow(envLines)).join("\n")).toContain(message);

@@ -8,28 +8,26 @@
  */
 
 import { NotificationPayload } from "../../types/notification.types";
-import { formatDiff, truncateMessage } from "../../utils/format";
+import { clip, firstTextLine, formatDiff } from "../../utils/format";
+import {
+  branchLabel,
+  fitEmbed,
+  joinLinks,
+  type DiscordEmbed,
+  type DiscordEmbedField,
+} from "./discord-embed";
+import { inlineCode, link, plainText, pullCommand } from "./discord-markdown";
 
 const DISCORD_COLOR_GREEN = 0x2ea043;
 const DISCORD_COLOR_PURPLE = 0x8250df;
 const DISCORD_COLOR_RED = 0xf85149;
 const DISCORD_COLOR_GRAY = 0x6e7681;
 
-export interface DiscordEmbed {
-  title: string;
-  description: string;
-  color: number;
-  fields: Array<{ name: string; value: string; inline?: boolean }>;
-  footer: { text: string };
-  timestamp: string;
-  url: string;
-}
-
 export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   const pr = payload.pullRequest;
 
   if (!pr) {
-    return {
+    return fitEmbed({
       title: `Pull Request - ${payload.repoFullName}`,
       description: `Pull request activity in **${payload.repoFullName}**`,
       color: DISCORD_COLOR_GREEN,
@@ -37,7 +35,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
       footer: { text: "Syncro • GitHub Notification Bot" },
       timestamp: payload.timestamp,
       url: payload.repoUrl,
-    };
+    });
   }
 
   const isMerged = pr.merged === true;
@@ -48,7 +46,7 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
 
   if (isMerged) {
     color = DISCORD_COLOR_PURPLE;
-    actionTitle = `merged into ${pr.baseBranch}`;
+    actionTitle = `merged into ${branchLabel(pr.baseBranch)}`;
   } else if (pr.action === "closed") {
     color = DISCORD_COLOR_RED;
     actionTitle = "closed without merging";
@@ -60,10 +58,10 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
     actionTitle = "opened as draft";
   }
 
-  const fields: Array<{ name: string; value: string; inline?: boolean }> = [
+  const fields: DiscordEmbedField[] = [
     {
       name: "Branches",
-      value: `\`${pr.headBranch}\` ➔ \`${pr.baseBranch}\``,
+      value: `${inlineCode(pr.headBranch)} ➔ ${inlineCode(pr.baseBranch)}`,
       inline: true,
     },
     {
@@ -73,10 +71,12 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
     },
   ];
 
-  if (pr.body) {
+  // Discord rejects the whole message if any field is empty.
+  const summary = firstTextLine(pr.body ?? "");
+  if (summary) {
     fields.push({
       name: "Description",
-      value: truncateMessage(pr.body, 200),
+      value: plainText(clip(summary, 200)),
       inline: false,
     });
   }
@@ -84,31 +84,31 @@ export function buildPrEmbed(payload: NotificationPayload): DiscordEmbed {
   // Contributor action guidance
   if (isMerged) {
     fields.push({
-      name: `Sync your local branch with ${pr.baseBranch}`,
-      value: `\`\`\`bash\ngit pull origin ${pr.baseBranch}\n\`\`\``,
+      name: `Sync your local branch with ${branchLabel(pr.baseBranch)}`,
+      value: pullCommand(pr.baseBranch),
       inline: false,
     });
   } else if (pr.action === "opened" || pr.action === "reopened") {
     fields.push({
       name: "Review Required",
-      value: `Review the proposed changes before merging into \`${pr.baseBranch}\`.`,
+      value: `Review the proposed changes before merging into ${inlineCode(pr.baseBranch)}.`,
       inline: false,
     });
   }
 
   fields.push({
     name: "Links",
-    value: `[View Pull Request](${pr.url}) • [Repository](${payload.repoUrl})`,
+    value: joinLinks([link("View Pull Request", pr.url), link("Repository", payload.repoUrl)]),
     inline: false,
   });
 
-  return {
+  return fitEmbed({
     title: `PR #${pr.number} ${actionTitle} - ${payload.repoFullName}`,
-    description: `**${pr.title}**\nOpened by **${pr.authorName}**`,
+    description: `**${plainText(pr.title)}**\nOpened by **${plainText(pr.authorName)}**`,
     color,
     fields,
     footer: { text: "Syncro • GitHub Notification Bot" },
     timestamp: payload.timestamp,
     url: pr.url,
-  };
+  });
 }

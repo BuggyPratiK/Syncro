@@ -5,6 +5,7 @@
  */
 
 import { GitHubPushPayload, PushEventSummary } from "../types/github.types";
+import { announcedCommits } from "./announced-commits";
 import { enrichCommits } from "./github.service";
 import { branchFromRef, shortSha } from "../utils/format";
 import { logger } from "../utils/logger";
@@ -30,9 +31,8 @@ export async function enrichPushEvent(
     commitCount: payload.commits.length,
   });
 
-  // Only enrich the distinct commits (GitHub marks force-pushed non-distinct commits)
-  const distinctCommits = payload.commits.filter((c) => c.distinct);
-  const enriched = await enrichCommits(installationId, owner, repo, distinctCommits, deadline);
+  const commits = announcedCommits(payload.commits);
+  const enriched = await enrichCommits(installationId, owner, repo, commits, deadline);
 
   const totalAdditions = enriched.reduce((sum, c) => sum + c.additions, 0);
   const totalDeletions = enriched.reduce((sum, c) => sum + c.deletions, 0);

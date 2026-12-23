@@ -13,6 +13,7 @@ import { App } from "@octokit/app";
 import { getWebhookEnv } from "../config/env";
 import { getSenderSecrets } from "../config/secrets";
 import { RELAY } from "../contracts/constants";
+import { createInstallationClient, type InstallationOctokit } from "../github/installation-client";
 import { EnrichedCommit, GitHubCommit } from "../types/github.types";
 import { attemptTimeoutMs, type Deadline } from "../utils/deadline";
 import { logger } from "../utils/logger";
@@ -87,13 +88,14 @@ export async function enrichCommits(
 
   if (toEnrich.length === 0) return rest;
 
-  type InstallationOctokit = Awaited<ReturnType<App["getInstallationOctokit"]>>;
   let octokit: InstallationOctokit;
   try {
     const timeoutMs = attemptTimeoutMs(deadline, RELAY.githubRequestTimeoutMs, ENRICHMENT_RESERVE_MS);
     if (timeoutMs === 0) throw new EnrichmentTimeoutError();
-    const app = await getApp();
-    octokit = await withTimeout(app.getInstallationOctokit(installationId), timeoutMs);
+    octokit = await withTimeout(
+      getApp().then((app) => createInstallationClient(app, installationId)),
+      timeoutMs,
+    );
   } catch (error) {
     logger.warn("GitHub enrichment unavailable - using webhook data only", {
       error: error instanceof Error ? error.message : String(error),
@@ -110,12 +112,16 @@ export async function enrichCommits(
       continue;
     }
     try {
-      const response = await octokit.request("GET /repos/{owner}/{repo}/commits/{ref}", {
-        owner,
-        repo,
-        ref: commit.id,
-        request: { signal: AbortSignal.timeout(timeoutMs) },
-      });
+      // The outer limit also covers the token request and Octokit's own retries.
+      const response = await withTimeout(
+        octokit.request("GET /repos/{owner}/{repo}/commits/{ref}", {
+          owner,
+          repo,
+          ref: commit.id,
+          request: { signal: AbortSignal.timeout(timeoutMs) },
+        }),
+        timeoutMs,
+      );
 
       const data = response.data;
       const allChangedFiles: string[] = (data.files ?? [])

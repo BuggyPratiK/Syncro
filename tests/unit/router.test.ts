@@ -5,6 +5,7 @@ import { APIGatewayProxyEvent } from "aws-lambda";
 jest.mock("../../src/webhooks/handlers", () => ({
   handlePushEvent: jest.fn().mockResolvedValue(undefined),
   handlePullRequestEvent: jest.fn().mockResolvedValue(undefined),
+  handleInstallationEvent: jest.fn().mockResolvedValue(undefined),
 }));
 
 describe("routeWebhookEvent", () => {
@@ -55,6 +56,15 @@ describe("routeWebhookEvent", () => {
     expect(result.handled).toBe(true);
     expect(result.eventType).toBe("push");
     expect(handlers.handlePushEvent).toHaveBeenCalledWith(payload, "delivery-1", 9999, undefined);
+  });
+
+  it("dispatches installation events to handleInstallationEvent", async () => {
+    const payload = { action: "deleted", installation: { id: 9999 } };
+
+    const result = await routeWebhookEvent(createEvent({ "x-github-event": "installation" }), payload, "delivery-1");
+
+    expect(result).toEqual({ handled: true, eventType: "installation" });
+    expect(handlers.handleInstallationEvent).toHaveBeenCalledWith(payload, "delivery-1");
   });
 
   it("dispatches pull_request events to handlePullRequestEvent and returns handled: true", async () => {

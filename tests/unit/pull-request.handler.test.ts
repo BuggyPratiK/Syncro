@@ -1,11 +1,14 @@
 import { handlePullRequestEvent } from "../../src/webhooks/handlers/pull-request.handler";
+import * as eventLimit from "../../src/webhooks/event-limit";
 import * as resolver from "../../src/webhooks/resolve-target";
 import * as notificationEngine from "../../src/notifications/engine";
 import * as deliveryOps from "../../src/db/operations/delivery.ops";
+import { logger } from "../../src/utils/logger";
 import { GitHubPullRequestPayload } from "../../src/types/github.types";
 import type { TenantRepoConfigItem } from "../../src/types/tenant.types";
 
 jest.mock("../../src/webhooks/resolve-target");
+jest.mock("../../src/webhooks/event-limit");
 jest.mock("../../src/notifications/engine");
 jest.mock("../../src/db/operations/delivery.ops");
 
@@ -161,6 +164,22 @@ describe("handlePullRequestEvent", () => {
       undefined,
     );
     expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-pr-4", stamp);
+  });
+
+  it("sends nothing for an event above the workspace's limit, and marks it failed", async () => {
+    const log = jest.spyOn(logger, "error").mockImplementation();
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValue({ ok: true, target });
+    jest.spyOn(eventLimit, "consumeEventLimit").mockRejectedValueOnce(new Error("limit reached"));
+    const dispatch = jest.spyOn(notificationEngine, "dispatchPullRequestNotification").mockClear();
+
+    await expect(handlePullRequestEvent(basePrPayload, "deliv-pr-limit", 100)).rejects.toThrow("limit reached");
+
+    expect(eventLimit.consumeEventLimit).toHaveBeenCalledWith(target.repo.workspace_id);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(deliveryOps.markDeliveryFailed).toHaveBeenCalledWith("deliv-pr-limit", "limit reached", stamp);
+    // The operator finds the workspace to suspend in this line.
+    expect(log).toHaveBeenCalledWith("PR event processing failed", expect.objectContaining({ workspaceId: WS }));
+    log.mockRestore();
   });
 
   it("marks delivery failed (stamped) and rethrows when dispatching fails", async () => {

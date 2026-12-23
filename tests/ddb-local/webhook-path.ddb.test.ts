@@ -11,27 +11,29 @@ import { handler } from "../../src/handler";
 import { ddb } from "../../src/db/client";
 import { setParameterReaderForTests } from "../../src/config/secrets";
 import { setDestinationSecretReaderForTests } from "../../src/notifications/engine";
-import { claimInstallation } from "../../src/db/operations/installation.ops";
+import { claimInstallation, getInstallation } from "../../src/db/operations/installation.ops";
 import { saveVerifiedListing } from "../../src/db/operations/listing.ops";
 import { registerRepo, updateRepo } from "../../src/db/operations/tenant-repository.ops";
-import { createDestination } from "../../src/db/operations/tenant-destination.ops";
+import { createDestination, getDestination, replaceDestinationWebhook, updateDestination } from "../../src/db/operations/tenant-destination.ops";
 import {
   DeliveryChildrenIncompleteError,
   getDeliveryChildren,
   listDeliveries,
-  setCommitScanLimitsForTests,
+  setCommitReadLimitsForTests,
 } from "../../src/db/operations/history.ops";
 import { markDeliveryFailed, markDeliveryProcessed } from "../../src/db/operations/delivery.ops";
 import { DestinationSecretError } from "../../src/secrets/destination-secrets";
-import type { WorkspaceContext } from "../../src/contracts";
+import { HISTORY_RETENTION_DAYS, WORKSPACE_EVENT_LIMIT, type WorkspaceContext } from "../../src/contracts";
 import { VALID_WEBHOOK, fakeWriter, ghId, newOwner, openSignups, verifiedInstallation, verifiedListing } from "./fixtures";
-import { tableName, useTestTable } from "./harness";
+import { scanAll, tableName, useTestTable } from "./harness";
 
 useTestTable();
 
 const SECRET = "ddb-webhook-secret";
 const context = { awsRequestId: "ddb-req", getRemainingTimeInMillis: () => 15_000 } as unknown as Context;
 const sends: string[] = [];
+// Discord's ID of the saved message.
+const MESSAGE_ID = "1300000000000000001";
 let readerMode: "ok" | "secret_unavailable" = "ok";
 
 /** A workspace with a claimed installation, a destination and one registered repo. */
@@ -92,7 +94,7 @@ function pushBody(w: { repoId: string; installationId: string | number }, extra:
 }
 
 let deliveryCounter = 0;
-async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryCounter}`) {
+async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryCounter}`, eventType = "push") {
   const event = {
     httpMethod: "POST",
     path: "/webhooks/github",
@@ -100,7 +102,7 @@ async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryC
     isBase64Encoded: false,
     headers: {
       "x-hub-signature-256": `sha256=${createHmac("sha256", SECRET).update(body).digest("hex")}`,
-      "x-github-event": "push",
+      "x-github-event": eventType,
       "x-github-delivery": deliveryId,
     },
   } as unknown as APIGatewayProxyEvent;
@@ -111,6 +113,19 @@ async function deliver(body: string, deliveryId = `d-${Date.now()}-${++deliveryC
 async function delivery(id: string) {
   const out = await ddb.send(new GetCommand({ TableName: tableName(), Key: { PK: `DELIVERY#${id}`, SK: `DELIVERY#${id}` }, ConsistentRead: true }));
   return out.Item as Record<string, unknown> | undefined;
+}
+
+/**
+ * Lets DynamoDB apply the next request, then drops its reply, so the SDK
+ * retries a write that already succeeded.
+ */
+function loseNextReply(): jest.SpyInstance {
+  const { requestHandler } = ddb.config;
+  const send = requestHandler.handle.bind(requestHandler);
+  return jest.spyOn(requestHandler, "handle").mockImplementationOnce(async (request, options) => {
+    await send(request, options);
+    throw Object.assign(new Error("reply lost"), { name: "TimeoutError" });
+  });
 }
 
 beforeAll(async () => {
@@ -125,7 +140,7 @@ beforeAll(async () => {
   });
   global.fetch = jest.fn(async (url: unknown) => {
     sends.push(String(url));
-    return new Response(null, { status: 204 });
+    return Response.json({ id: MESSAGE_ID });
   }) as unknown as typeof fetch;
 });
 
@@ -140,7 +155,7 @@ describe("workspace delivery path", () => {
     const { status, deliveryId } = await deliver(pushBody(w));
 
     expect(status).toBe(200);
-    expect(sends).toEqual([VALID_WEBHOOK.replace(/\?.*$/, "")]);
+    expect(sends).toEqual([VALID_WEBHOOK.replace(/\?.*$/, "") + "?wait=true"]);
 
     const d = await delivery(deliveryId);
     expect(d).toMatchObject({
@@ -167,6 +182,21 @@ describe("workspace delivery path", () => {
     const second = await deliver(body, first.deliveryId);
     expect(second.status).toBe(200);
     expect(sends).toHaveLength(1);
+  });
+
+  it("still sends once when the claim is saved but its reply is lost", async () => {
+    const w = await world();
+    const handle = loseNextReply();
+
+    const { status, deliveryId } = await deliver(pushBody(w));
+
+    // The first two requests are the claim and the SDK's own retry of it.
+    const bodies = handle.mock.calls.slice(0, 2).map(([request]) => String(request.body));
+    expect(bodies[0]).toContain("claim_id");
+    expect(bodies[1]).toBe(bodies[0]);
+    expect(status).toBe(200);
+    expect(sends).toHaveLength(1);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "processed", attempt_count: 1 });
   });
 
   it("another workspace never sees the delivery or its children", async () => {
@@ -271,39 +301,237 @@ describe("workspace delivery path", () => {
     const children = await getDeliveryChildren(w.ctx, deliveryId);
     expect(children?.notifications).toEqual([expect.objectContaining({ status: "failed", errorMessage: "secret_unavailable" })]);
   });
+
+  it("after a temporary Discord failure, a redelivery sends the message once and clears the error", async () => {
+    const w = await world();
+    const body = pushBody(w);
+    const listed = async (id: string) => (await listDeliveries(w.ctx, { limit: 10 })).items.find((i) => i.deliveryId === id);
+    // A wait longer than one run may take, so the sender gives up at once.
+    (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "60" } }));
+
+    const { status, deliveryId } = await deliver(body);
+
+    expect(status).toBe(500);
+    expect(sends).toHaveLength(0);
+    expect(await listed(deliveryId)).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("temporary problem, status 429") });
+
+    expect((await deliver(body, deliveryId)).status).toBe(200);
+    expect((await deliver(body, deliveryId)).status).toBe(200);
+
+    expect(sends).toHaveLength(1);
+    const after = await listed(deliveryId);
+    expect(after).toMatchObject({ status: "processed" });
+    expect(after).not.toHaveProperty("errorMessage");
+    const [notification] = (await getDeliveryChildren(w.ctx, deliveryId))!.notifications;
+    expect(notification).toMatchObject({ status: "sent" });
+    expect(notification).not.toHaveProperty("errorMessage");
+  });
+
+  it("a permanent Discord failure is final: the delivery is processed and never sent again", async () => {
+    const w = await world();
+    const body = pushBody(w);
+    (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("Bad Request", { status: 400 }));
+
+    const { status, deliveryId } = await deliver(body);
+
+    expect(status).toBe(200);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
+    await deliver(body, deliveryId);
+    expect(sends).toHaveLength(0);
+  });
 });
 
-describe("delivery children: bounded commit scan", () => {
-  afterEach(() => setCommitScanLimitsForTests(undefined));
+describe("a webhook deleted in Discord", () => {
+  const gone = () => Response.json({ message: "Unknown Webhook", code: 10015 }, { status: 404 });
+  const activeDestinations = async (w: World) =>
+    (await scanAll()).find((i) => i.PK === `WS#${w.ctx.workspaceId}` && i.SK === "META")?.active_destination_count;
 
-  async function seedOtherCommits(repoId: string, ws: string, n: number) {
-    for (let i = 0; i < n; i++) {
-      await ddb.send(
-        new PutCommand({
-          TableName: tableName(),
-          Item: { PK: `REPO#${repoId}`, SK: `COMMIT#other${String(i).padStart(36, "0")}`, delivery_id: "other-delivery", workspace_id: ws, sha: `other${i}` },
-        }),
-      );
+  it("is called once: the destination is turned off with a reason and frees its slot", async () => {
+    const w = await world();
+    const fetchMock = global.fetch as jest.Mock;
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValueOnce(gone());
+
+    for (let i = 0; i < 3; i++) expect((await deliver(pushBody(w))).status).toBe(200);
+
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("https://discord.com/"))).toHaveLength(1);
+    expect(await getDestination(w.ctx, w.destinationId)).toMatchObject({ status: "inactive", inactiveReason: "webhook_deleted" });
+    expect(await activeDestinations(w)).toBe(0);
+  });
+
+  it("works again after reactivating and replacing the URL, and the reason is gone", async () => {
+    const w = await world();
+    (global.fetch as jest.Mock).mockResolvedValueOnce(gone());
+    await deliver(pushBody(w));
+
+    const reactivated = await updateDestination(w.ctx, w.destinationId, { isActive: true });
+    expect(reactivated).toMatchObject({ status: "active" });
+    expect(reactivated).not.toHaveProperty("inactiveReason");
+    expect(await activeDestinations(w)).toBe(1);
+
+    await deliver(pushBody(w));
+    expect(sends).toHaveLength(1);
+  });
+
+  it("does not turn off a destination whose URL was replaced while the message was on its way", async () => {
+    const w = await world();
+    (global.fetch as jest.Mock).mockImplementationOnce(async () => {
+      const writer = { put: async () => ({ version: 2 }) };
+      await replaceDestinationWebhook(w.ctx, w.destinationId, VALID_WEBHOOK, writer);
+      return gone();
+    });
+
+    await deliver(pushBody(w));
+
+    expect(await getDestination(w.ctx, w.destinationId)).toMatchObject({ status: "active" });
+    expect(await activeDestinations(w)).toBe(1);
+  });
+});
+
+describe("event limit per workspace", () => {
+  const minute = () => Math.floor(Date.now() / 60_000);
+  /** Sets the workspace's counters for this minute and the next, in case the test crosses into it. */
+  async function used(w: World, count: number) {
+    for (const window of [minute(), minute() + 1]) {
+      await ddb.send(new PutCommand({ TableName: tableName(), Item: { PK: `RATE#${w.ctx.workspaceId}`, SK: `events#${window}`, count, ttl: (window + 2) * 60 } }));
     }
   }
 
-  it("returns the complete list when the scan finishes within its bound", async () => {
-    const w = await world();
-    const { deliveryId } = await deliver(pushBody(w));
-    await seedOtherCommits(w.repoId, w.ctx.workspaceId, 4); // 5 commits in the partition
-    setCommitScanLimitsForTests({ pageSize: 2, maxPages: 3 }); // room for 6
+  it("sends the last event within the limit and fails the next one, which can be sent later", async () => {
+    const [busy, other] = [await world(), await world()];
+    await used(busy, WORKSPACE_EVENT_LIMIT - 1);
 
-    const children = await getDeliveryChildren(w.ctx, deliveryId);
-    expect(children?.commits.map((c) => c.sha)).toEqual(["b".repeat(40)]);
+    expect((await deliver(pushBody(busy))).status).toBe(200);
+    await used(busy, WORKSPACE_EVENT_LIMIT);
+    const body = pushBody(busy);
+    const { status, deliveryId } = await deliver(body);
+
+    expect(status).toBe(500);
+    expect(sends).toHaveLength(1);
+    const [listed] = (await listDeliveries(busy.ctx, { limit: 10 })).items.filter((i) => i.deliveryId === deliveryId);
+    expect(listed).toMatchObject({ status: "failed", errorMessage: "More than 60 events in one minute; this one is tried again later" });
+
+    // Another workspace is not affected.
+    expect((await deliver(pushBody(other))).status).toBe(200);
+    expect(sends).toHaveLength(2);
+
+    await used(busy, 0);
+    expect((await deliver(body, deliveryId)).status).toBe(200);
+    expect(sends).toHaveLength(3);
+  });
+
+  it("counts only events that would be sent", async () => {
+    const w = await world();
+    await deliver(pushBody(w, { ref: "refs/heads/feature/x" }));
+    expect((await scanAll()).filter((i) => i.PK === `RATE#${w.ctx.workspaceId}`)).toEqual([]);
+
+    await deliver(pushBody(w));
+    const counters = (await scanAll()).filter((i) => i.PK === `RATE#${w.ctx.workspaceId}`);
+    expect(counters).toEqual([expect.objectContaining({ count: 1, bucket: "events", ttl: expect.any(Number) })]);
+  });
+});
+
+describe("installation events", () => {
+  const installationEvent = (w: World, action: string) =>
+    deliver(JSON.stringify({ action, installation: { id: Number(w.installationId) } }), undefined, "installation");
+
+  it("removing the GitHub App ends the installation: later pushes are ignored", async () => {
+    const w = await world();
+
+    const { status, deliveryId } = await installationEvent(w, "deleted");
+
+    expect(status).toBe(200);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
+    expect(await getInstallation(w.ctx, w.installationId)).toMatchObject({ status: "deleted" });
+    const push = await deliver(pushBody(w));
+    expect(await delivery(push.deliveryId)).toMatchObject({ status: "ignored", error_message: "installation_not_active" });
+    expect(sends).toHaveLength(0);
+  });
+
+  it("reinstalling the GitHub App brings notifications back without adding the repository again", async () => {
+    const w = await world();
+    const githubUserId = (await getInstallation(w.ctx, w.installationId))!.claimedByGithubUserId;
+    await installationEvent(w, "deleted");
+
+    const reinstalled = { ...w, installationId: ghId() };
+    await claimInstallation(w.ctx, verifiedInstallation({ installationId: reinstalled.installationId, githubUserId }));
+    await saveVerifiedListing(
+      w.ctx,
+      verifiedListing({ installationId: reinstalled.installationId, githubUserId, repos: [{ repoId: w.repoId }] }),
+    );
+
+    await deliver(pushBody(reinstalled));
+    expect(sends).toHaveLength(1);
+    // Late events of the removed installation stay refused.
+    const late = await deliver(pushBody(w));
+    expect(await delivery(late.deliveryId)).toMatchObject({ status: "ignored", error_message: "installation_mismatch" });
+    expect(sends).toHaveLength(1);
+  });
+
+  it.each(["created", "suspend", "unsuspend", "new_permissions_accepted"])("%s changes nothing", async (action) => {
+    const w = await world();
+
+    const { status, deliveryId } = await installationEvent(w, action);
+
+    expect(status).toBe(200);
+    expect(await delivery(deliveryId)).toMatchObject({ status: "ignored", error_message: "event_not_supported" });
+    expect(await getInstallation(w.ctx, w.installationId)).toMatchObject({ status: "active" });
+  });
+});
+
+describe("delivery children", () => {
+  afterEach(() => setCommitReadLimitsForTests(undefined));
+
+  const commit = (sha: string) => {
+    const [template] = JSON.parse(pushBody({ repoId: "1", installationId: "1" })).commits;
+    return { ...template, id: sha.repeat(40) };
+  };
+  const shas = async (ctx: WorkspaceContext, deliveryId: string) =>
+    (await getDeliveryChildren(ctx, deliveryId))?.commits.map((c) => c.sha[0]);
+
+  it("keeps a commit in every delivery that contained it", async () => {
+    const w = await world();
+    const first = await deliver(pushBody(w, { commits: [commit("a"), commit("b")] }));
+    const second = await deliver(pushBody(w, { commits: [commit("b"), commit("c")] }));
+
+    expect(await shas(w.ctx, first.deliveryId)).toEqual(["a", "b"]);
+    expect(await shas(w.ctx, second.deliveryId)).toEqual(["b", "c"]);
+  });
+
+  it("reads one delivery's commits however many others the repository has", async () => {
+    const w = await world();
+    const { deliveryId } = await deliver(pushBody(w, { commits: [commit("b")] }));
+    await deliver(pushBody(w, { commits: ["c", "d", "e", "f"].map(commit) }));
+    setCommitReadLimitsForTests({ pageSize: 2, maxPages: 1 });
+
+    expect(await shas(w.ctx, deliveryId)).toEqual(["b"]);
   });
 
   it("fails closed instead of returning a partial list when commits remain after the last allowed page", async () => {
     const w = await world();
-    const { deliveryId } = await deliver(pushBody(w));
-    await seedOtherCommits(w.repoId, w.ctx.workspaceId, 4); // 5 commits in the partition
-    setCommitScanLimitsForTests({ pageSize: 2, maxPages: 2 }); // room for only 4
+    const { deliveryId } = await deliver(pushBody(w, { commits: ["a", "b", "c"].map(commit) }));
+    setCommitReadLimitsForTests({ pageSize: 1, maxPages: 2 });
 
     await expect(getDeliveryChildren(w.ctx, deliveryId)).rejects.toBeInstanceOf(DeliveryChildrenIncompleteError);
+  });
+
+  it("never store an email address from the push", async () => {
+    const w = await world();
+    const { deliveryId } = await deliver(pushBody(w));
+    expect(await shas(w.ctx, deliveryId)).toEqual(["b"]);
+    expect(JSON.stringify(await scanAll())).not.toContain("p@example.com");
+  });
+
+  it("expire together with their delivery", async () => {
+    const w = await world();
+    const { deliveryId } = await deliver(pushBody(w));
+
+    const expected = Math.floor(Date.now() / 1000) + HISTORY_RETENTION_DAYS * 24 * 60 * 60;
+    const children = (await scanAll()).filter((i) => i.delivery_id === deliveryId);
+    expect(children.map((i) => String(i.SK).split("#")[0]).sort()).toEqual(["COMMIT", "NOTIF"]);
+    for (const item of [await delivery(deliveryId), ...children]) {
+      expect(Math.abs(Number(item?.ttl) - expected)).toBeLessThan(60);
+    }
   });
 });
 

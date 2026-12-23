@@ -115,6 +115,7 @@ export const ERROR_MESSAGES: Readonly<Record<ClientErrorCode, string>> = {
 
   invalid_webhook_url: "That isn’t a valid Discord webhook URL. Copy it again from Discord and paste it here.",
   destination_limit_reached: `You’ve reached the limit of ${WORKSPACE_LIMITS.activeDestinations} active destinations. Deactivate one to add another.`,
+  destination_total_reached: `This workspace has the maximum of ${WORKSPACE_LIMITS.totalDestinations} saved destinations, including inactive ones. To use a new channel, replace the webhook URL of one you no longer need.`,
   destination_capacity_reached: "Syncro can’t add new destinations right now. Try again later.",
   destination_not_active: "This destination isn’t active, so it can’t be used or changed.",
   secret_store_busy: "Syncro is busy saving webhook URLs. Try again in a moment.",

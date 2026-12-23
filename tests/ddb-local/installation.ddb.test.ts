@@ -6,7 +6,14 @@
 
 import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb } from "../../src/db/client";
-import { claimInstallation, getInstallation, listInstallations } from "../../src/db/operations/installation.ops";
+import {
+  changeInstallationStatus,
+  claimInstallation,
+  getInstallation,
+  listInstallations,
+  markInstallationDeleted,
+  readInstallation,
+} from "../../src/db/operations/installation.ops";
 import { ContractError, type WorkspaceContext } from "../../src/contracts";
 import { asRole, ghId, newOwner, openSignups, verifiedInstallation } from "./fixtures";
 import { tableName, useTestTable } from "./harness";
@@ -114,15 +121,7 @@ describe("claimInstallation", () => {
     const [a, b] = [await newOwner(), await newOwner()];
     const iid = ghId();
     await claimInstallation(a, verifiedInstallation({ installationId: iid, githubUserId: ghId() }));
-    await ddb.send(
-      new UpdateCommand({
-        TableName: tableName(),
-        Key: { PK: `INSTALLATION#${iid}`, SK: "META" },
-        UpdateExpression: "SET #s = :d",
-        ExpressionAttributeNames: { "#s": "status" },
-        ExpressionAttributeValues: { ":d": "deleted" },
-      }),
-    );
+    await markInstallationDeleted(iid);
     const result = await claimInstallation(b, verifiedInstallation({ installationId: iid, githubUserId: ghId() }));
     expect(result.installation.workspaceId).toBe(b.workspaceId);
   });
@@ -160,6 +159,87 @@ describe("claimInstallation", () => {
       }),
     );
     expect(await code(claimInstallation(ctx, verifiedInstallation({ installationId: ghId(), githubUserId: ghId() })))).toBe("not_found");
+  });
+});
+
+describe("markInstallationDeleted", () => {
+  it("marks the installation and frees its place in the workspace's limit", async () => {
+    const ctx = await newOwner();
+    const gid = ghId();
+    const ids = [ghId(), ghId(), ghId()];
+    for (const iid of ids) await claimInstallation(ctx, verifiedInstallation({ installationId: iid, githubUserId: gid }));
+
+    expect(await markInstallationDeleted(ids[0])).toBe(ctx.workspaceId);
+
+    expect(await getInstallation(ctx, ids[0])).toMatchObject({ status: "deleted" });
+    expect(await getInstallation(ctx, ids[1])).toMatchObject({ status: "active" });
+    expect((await meta(ctx)).installation_count).toBe(2);
+    const next = await claimInstallation(ctx, verifiedInstallation({ installationId: ghId(), githubUserId: gid }));
+    expect(next.created).toBe(true);
+    expect((await meta(ctx)).installation_count).toBe(3);
+  });
+
+  it("counts a removal once, however often it is reported", async () => {
+    const ctx = await newOwner();
+    const iid = ghId();
+    await claimInstallation(ctx, verifiedInstallation({ installationId: iid, githubUserId: ghId() }));
+
+    const results = await Promise.all(Array.from({ length: 5 }, () => markInstallationDeleted(iid)));
+
+    expect(results.filter((r) => r !== null)).toEqual([ctx.workspaceId]);
+    expect(await markInstallationDeleted(iid)).toBeNull();
+    expect((await meta(ctx)).installation_count).toBe(0);
+  });
+
+  it("ignores an installation that nobody claimed", async () => {
+    const iid = ghId();
+    expect(await markInstallationDeleted(iid)).toBeNull();
+    const out = await ddb.send(new GetCommand({ TableName: tableName(), Key: { PK: `INSTALLATION#${iid}`, SK: "META" } }));
+    expect(out.Item).toBeUndefined();
+  });
+});
+
+describe("paused installations", () => {
+  async function paused() {
+    const ctx = await newOwner();
+    const v = { installationId: ghId(), githubUserId: ghId() };
+    await claimInstallation(ctx, verifiedInstallation(v));
+    expect(await changeInstallationStatus((await readInstallation(v.installationId))!, "paused")).toBe(true);
+    return { ctx, v };
+  }
+
+  it("a new claim by the same person resumes it without counting it twice", async () => {
+    const { ctx, v } = await paused();
+    const verified = verifiedInstallation({ ...v, verifiedAt: new Date(Date.now() - 1000).toISOString() });
+
+    const result = await claimInstallation(ctx, verified);
+
+    const expected = { status: "active", verifiedAt: verified.verifiedAt };
+    expect(result).toMatchObject({ created: false, installation: expected });
+    expect(await getInstallation(ctx, v.installationId)).toMatchObject(expected);
+    expect((await meta(ctx)).installation_count).toBe(1);
+  });
+
+  it("another person or workspace cannot take it over", async () => {
+    const { ctx, v } = await paused();
+    expect(await code(claimInstallation(ctx, verifiedInstallation({ ...v, githubUserId: ghId() })))).toBe("github_identity_mismatch");
+    expect(await code(claimInstallation(await newOwner(), verifiedInstallation({ ...v, githubUserId: ghId() })))).toBe("installation_claimed");
+    expect(await getInstallation(ctx, v.installationId)).toMatchObject({ status: "paused" });
+  });
+
+  it("removing the App frees its place too", async () => {
+    const { ctx, v } = await paused();
+    expect(await markInstallationDeleted(v.installationId)).toBe(ctx.workspaceId);
+    expect((await meta(ctx)).installation_count).toBe(0);
+  });
+
+  it("a decision based on outdated data changes nothing", async () => {
+    const { ctx, v } = await paused();
+    const outdated = (await readInstallation(v.installationId))!;
+    await claimInstallation(ctx, verifiedInstallation({ ...v, verifiedAt: new Date(Date.now() - 1000).toISOString() }));
+
+    expect(await changeInstallationStatus({ ...outdated, status: "active" }, "paused")).toBe(false);
+    expect(await getInstallation(ctx, v.installationId)).toMatchObject({ status: "active" });
   });
 });
 

@@ -23,10 +23,10 @@ export const keys = {
     SK: `DELIVERY#${deliveryId}`,
   }),
 
-  /** Commit record item */
-  commit: (githubRepoId: string | number, sha: string) => ({
+  /** Commit record item, kept per delivery: the same commit can arrive in several */
+  commit: (githubRepoId: string | number, deliveryId: string, sha: string) => ({
     PK: `REPO#${githubRepoId}`,
-    SK: `COMMIT#${sha}`,
+    SK: `COMMIT#${deliveryId}#${sha}`,
   }),
 
   /** Notification log item with deterministic notification ID */
@@ -148,6 +148,15 @@ export const tenantKeys = {
     return {
       PK: `RATE#${assertId("userId", userId)}`,
       SK: `${bucket}#${window}`,
+    };
+  },
+
+  /** `RATE#<ws>` / `events#<window>`: webhook events of one workspace, same window as above. */
+  workspaceEvents: (workspaceId: string, window: number) => {
+    if (!Number.isSafeInteger(window) || window < 0) throw new Error("Invalid rate-limit window");
+    return {
+      PK: `RATE#${assertId("workspaceId", workspaceId)}`,
+      SK: `events#${window}`,
     };
   },
 };

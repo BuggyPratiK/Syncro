@@ -28,6 +28,40 @@ import { buildPrEmbed } from "../templates/pr.template";
 
 const DISCORD_RATE_LIMIT_STATUS = 429;
 
+/**
+ * ID of the message Discord saved, or undefined if the reply has none. A 2xx
+ * status already means the message is saved, so an unreadable reply must not
+ * fail the send: a retry would post the same message twice.
+ */
+async function savedMessageId(response: Response): Promise<string | undefined> {
+  try {
+    const { id } = (await response.json()) as { id?: unknown };
+    return typeof id === "string" && /^\d{15,22}$/.test(id) ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Discord's error codes for "Unknown webhook" and "Invalid webhook token provided". */
+const WEBHOOK_GONE_CODES: ReadonlySet<number> = new Set([10015, 50027]);
+
+/**
+ * The specific reason Discord gives for refusing a request, if it gives one.
+ * Code 0 is a general error, and a reply in another format comes from something
+ * in between, such as a proxy. Neither says anything about the webhook or the
+ * message: during an outage, every webhook may be answered like that.
+ *
+ * Codes: https://docs.discord.com/developers/topics/opcodes-and-status-codes#json
+ */
+function refusalCode(body: string): number | undefined {
+  try {
+    const { code } = JSON.parse(body) as { code?: unknown };
+    return typeof code === "number" && code > 0 ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface DiscordRetryConfig {
   maxRetries?: number;
   maxRetryDelayMs?: number;
@@ -37,7 +71,9 @@ export interface DiscordRetryConfig {
 
 export const DEFAULT_DISCORD_RETRY_CONFIG: Required<Omit<DiscordRetryConfig, "getRemainingTimeMs">> = {
   maxRetries: 2,
-  maxRetryDelayMs: 3000, // Bounded to 3 seconds to protect Lambda execution budget
+  // A waiting run is one that nobody else can use. After a longer wait the
+  // message is sent by the recovery job instead.
+  maxRetryDelayMs: 1000,
   initialDelayMs: 500,
 };
 
@@ -81,7 +117,8 @@ export class DiscordProvider implements NotificationProvider {
       };
     }
 
-    const validWebhookUrl = validation.cleanedUrl;
+    // Without `wait`, Discord also answers with success when it fails to save the message.
+    const validWebhookUrl = `${validation.cleanedUrl}?wait=true`;
 
     const embed =
       payload.type === "pull_request"
@@ -113,20 +150,24 @@ export class DiscordProvider implements NotificationProvider {
         const response = await fetch(validWebhookUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ embeds: [embed] }),
+          // Text from GitHub must never ping anyone in the channel.
+          body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }),
           redirect: "error", // Prevent SSRF attacks via HTTP redirects
           signal: AbortSignal.timeout(timeoutMs),
         });
 
-        if (response.ok || response.status === 204) {
+        if (response.ok) {
+          const messageId = await savedMessageId(response);
           logger.info("Discord notification sent", {
             channel: this.channel,
             repo: payload.repoFullName,
             attempt,
+            messageId,
           });
           return {
             success: true,
             channel: this.channel,
+            messageId,
             retried: attempt > 0,
             retryCount: attempt,
             statusCode: response.status,
@@ -138,17 +179,24 @@ export class DiscordProvider implements NotificationProvider {
         const sanitizedErrorText = maskWebhookUrl(errorText);
         lastError = `Discord API error ${response.status}: ${sanitizedErrorText}`;
 
-        // 1. Permanent client errors (4xx other than 429) must NOT be retried
+        // 1. Client errors (4xx other than 429) must NOT be retried right away. They are
+        // permanent when Discord gives a reason, or calls the message itself malformed (400).
         if (response.status >= 400 && response.status < 500 && response.status !== DISCORD_RATE_LIMIT_STATUS) {
-          logger.warn("Discord permanent error — skipping retries", {
+          const code = refusalCode(errorText);
+          const permanent = code !== undefined || response.status === 400;
+          logger.warn("Discord refused the message — skipping retries", {
             channel: this.channel,
             status: response.status,
+            code,
+            permanent,
             repo: payload.repoFullName,
           });
           return {
             success: false,
             channel: this.channel,
             error: lastError,
+            ...(code !== undefined && WEBHOOK_GONE_CODES.has(code) ? { targetGone: true } : {}),
+            ...(permanent ? {} : { temporary: true }),
             retried: attempt > 0,
             retryCount: attempt,
             statusCode: response.status,
@@ -178,6 +226,7 @@ export class DiscordProvider implements NotificationProvider {
               success: false,
               channel: this.channel,
               error: `Discord rate limited: retry-after (${retryAfterMs}ms) exceeds max delay (${this.config.maxRetryDelayMs}ms)`,
+              temporary: true,
               retried: attempt > 0,
               retryCount: attempt,
               statusCode: 429,
@@ -197,6 +246,7 @@ export class DiscordProvider implements NotificationProvider {
                 success: false,
                 channel: this.channel,
                 error: `Discord rate limited: retry-after (${retryAfterMs}ms) exceeds execution budget (${remaining}ms)`,
+                temporary: true,
                 retried: attempt > 0,
                 retryCount: attempt,
                 statusCode: 429,
@@ -286,6 +336,8 @@ export class DiscordProvider implements NotificationProvider {
       success: false,
       channel: this.channel,
       error: lastError,
+      // Rate limits, server errors, network errors and lack of time end up here.
+      temporary: true,
       retried: true,
       retryCount: this.config.maxRetries,
       statusCode: lastStatusCode,

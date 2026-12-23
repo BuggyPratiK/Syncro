@@ -16,20 +16,28 @@ const REDACTED = "[REDACTED]";
  * messages, upstream response bodies, stack traces).
  */
 const SECRET_TEXT_PATTERNS: ReadonlyArray<[RegExp, string]> = [
-  // Discord webhook URL: keep the non-secret webhook ID, drop the token.
-  [/(discord(?:app)?\.com\/api\/webhooks\/\d+\/)[^\s"'>]+/gi, `$1${REDACTED}`],
+  // Discord webhook URL: keep the non-secret webhook ID, drop the token. Also
+  // matches a versioned path (/api/v10/) and slashes escaped by JSON (\/).
+  [
+    /(discord(?:app)?\.com\\?\/api\\?\/(?:v\d+\\?\/)?webhooks\\?\/\d+\\?\/)[^\s"'>]+/gi,
+    `$1${REDACTED}`,
+  ],
   // PEM private keys (whole block, or a truncated header onwards).
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, REDACTED],
-  // GitHub tokens: classic prefixes and fine-grained personal access tokens.
-  [/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, REDACTED],
+  // GitHub tokens. Installation tokens are `ghs_<app id>_<JWT>`, so dots,
+  // dashes and underscores belong to the token.
+  [/\bgh[pousr]_[A-Za-z0-9._-]{20,}/g, REDACTED],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, REDACTED],
   // Authorization header values.
   [/\b(Bearer|token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, `$1 ${REDACTED}`],
+  // JSON Web Tokens without a "Bearer" prefix. The first part has a length
+  // limit so that hostile text cannot make the search slow.
+  [/\beyJ[A-Za-z0-9_-]{10,1024}\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?/g, REDACTED],
   // AWS access key IDs.
   [/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, REDACTED],
 ];
 
-/** Object keys whose string values are always secrets. */
+/** Object keys whose text, list and object values are always secrets. */
 const SECRET_KEY_PATTERN = /secret|token|password|private_?key|authorization|oauth_?code/i;
 /** Object keys holding webhook URLs: masked rather than dropped, to keep the webhook ID. */
 const WEBHOOK_URL_KEY_PATTERN = /webhook_?url/i;
@@ -66,7 +74,8 @@ function redactValue(value: unknown, depth: number, seen: WeakSet<object>): unkn
 
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (SECRET_KEY_PATTERN.test(k) && typeof v === "string") {
+    // Numbers and booleans stay readable: they are counts and flags, not secrets.
+    if (SECRET_KEY_PATTERN.test(k) && (typeof v === "string" || (typeof v === "object" && v !== null))) {
       out[k] = REDACTED;
     } else if (WEBHOOK_URL_KEY_PATTERN.test(k) && typeof v === "string") {
       out[k] = maskWebhookUrl(redactText(v));

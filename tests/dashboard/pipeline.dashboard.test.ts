@@ -277,6 +277,15 @@ describe("workspace membership", () => {
     expect(userLevel.handlerFn.mock.calls[0][0].ctx).toBeNull();
   });
 
+  it.each(["repos.list", "destinations.create"] as const)("answers 500, not 404, when the membership cannot be read: %s", async (id) => {
+    const { handle, deps, handlerFn } = setup();
+    (deps.resolveWorkspaceContext as jest.Mock).mockRejectedValueOnce(new Error("table unavailable"));
+    const res = await handle(sampleEvent(id));
+    expect(res.statusCode).toBe(500);
+    expect(bodyOf(res)).toEqual({ error: "internal_error" });
+    expect(handlerFn).not.toHaveBeenCalled();
+  });
+
   it.each([
     `/api/workspaces/ws_not-a-uuid/repos`,
     `/api/workspaces/WS_11111111-1111-4111-8111-111111111111/repos`,

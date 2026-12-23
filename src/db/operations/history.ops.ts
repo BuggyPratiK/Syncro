@@ -24,24 +24,23 @@ import type { DeliverySummaryAttribute } from "../../types/tenant.types";
 import { sanitizeErrorForStorage } from "../../utils/redact";
 
 /**
- * Commits are stored per repository (not per delivery), so finding one
- * delivery's commits scans the repository's commit partition. The scan is
- * bounded: at most `maxPages` pages of `pageSize` items. If items remain after
- * that, the read fails closed with `DeliveryChildrenIncompleteError` rather
- * than returning a partial list.
+ * Reading one delivery's commits is bounded: at most `maxPages` pages of
+ * `pageSize` items, enough for the 2,048 commits GitHub sends at most. If items
+ * remain after that, the read fails closed with
+ * `DeliveryChildrenIncompleteError` rather than returning a partial list.
  */
-const commitScan = { pageSize: 500, maxPages: 5 };
+const commitRead = { pageSize: 500, maxPages: 5 };
 
-/** Test hook: shrink the commit scan bounds (undefined restores the defaults). */
-export function setCommitScanLimitsForTests(limits: { pageSize: number; maxPages: number } | undefined): void {
-  commitScan.pageSize = limits?.pageSize ?? 500;
-  commitScan.maxPages = limits?.maxPages ?? 5;
+/** Test hook: shrink the commit read bounds (undefined restores the defaults). */
+export function setCommitReadLimitsForTests(limits: { pageSize: number; maxPages: number } | undefined): void {
+  commitRead.pageSize = limits?.pageSize ?? 500;
+  commitRead.maxPages = limits?.maxPages ?? 5;
 }
 
-/** The delivery's commits could not all be read within the scan bound; nothing partial is returned. */
+/** The delivery's commits could not all be read within the bound; nothing partial is returned. */
 export class DeliveryChildrenIncompleteError extends Error {
   constructor() {
-    super("Delivery children exceed the commit scan limit");
+    super("Delivery children exceed the commit read limit");
     this.name = "DeliveryChildrenIncompleteError";
   }
 }
@@ -80,7 +79,8 @@ export async function listDeliveries(ctx: WorkspaceContext, page: PageRequest): 
   const startKey = decodeCursor(
     ctx.workspaceId,
     page.cursor,
-    (k) => k.GSI1PK === gsi && k.PK?.startsWith("DELIVERY#") && k.SK === k.PK && typeof k.created_at === "string",
+    "index",
+    (k) => k.GSI1PK === gsi && k.PK.startsWith("DELIVERY#") && k.SK === k.PK,
   );
   const out = await ddb.send(
     new QueryCommand({
@@ -158,14 +158,14 @@ export async function getDeliveryChildren(ctx: WorkspaceContext, deliveryId: str
   const commits: DeliveryChildren["commits"] = [];
   let startKey: Record<string, unknown> | undefined;
   for (let pageNo = 0; ; pageNo++) {
-    if (pageNo >= commitScan.maxPages) throw new DeliveryChildrenIncompleteError();
+    if (pageNo >= commitRead.maxPages) throw new DeliveryChildrenIncompleteError();
     const page = await ddb.send(
       new QueryCommand({
         TableName: tableName(),
         KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
-        FilterExpression: "delivery_id = :d AND workspace_id = :ws",
-        ExpressionAttributeValues: { ":pk": repoPk, ":prefix": "COMMIT#", ":d": deliveryId, ":ws": ctx.workspaceId },
-        Limit: commitScan.pageSize,
+        FilterExpression: "workspace_id = :ws",
+        ExpressionAttributeValues: { ":pk": repoPk, ":prefix": `COMMIT#${deliveryId}#`, ":ws": ctx.workspaceId },
+        Limit: commitRead.pageSize,
         ExclusiveStartKey: startKey,
       }),
     );

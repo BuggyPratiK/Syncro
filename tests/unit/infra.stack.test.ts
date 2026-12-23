@@ -27,10 +27,10 @@ function synth(props: Partial<SyncroStackProps> = {}) {
 
 type Statement = { Action: string | string[]; Resource?: unknown; Effect: string; Condition?: unknown };
 
-function allStatements(template: Template): Statement[] {
+function allStatements(template: Template, policyIdPrefix = ""): Statement[] {
   const policies = template.findResources("AWS::IAM::Policy");
-  return Object.values(policies).flatMap(
-    (p) => (p as { Properties: { PolicyDocument: { Statement: Statement[] } } }).Properties.PolicyDocument.Statement,
+  return Object.entries(policies).filter(([id]) => id.startsWith(policyIdPrefix)).flatMap(
+    ([, p]) => (p as { Properties: { PolicyDocument: { Statement: Statement[] } } }).Properties.PolicyDocument.Statement,
   );
 }
 
@@ -64,7 +64,7 @@ describe("SyncroStack", () => {
   });
 
   it("gives the sender ssm:GetParameter on exactly the two sender secrets and the destination pattern", () => {
-    const ssm = allStatements(template).filter((s) => actionsOf(s).some((a) => a.startsWith("ssm:")));
+    const ssm = allStatements(template, "SyncroHandler").filter((s) => actionsOf(s).some((a) => a.startsWith("ssm:")));
     expect(ssm).toHaveLength(1);
     expect(actionsOf(ssm[0])).toEqual(["ssm:GetParameter"]);
     const resources = JSON.stringify(ssm[0].Resource);
@@ -135,6 +135,21 @@ describe("SyncroStack", () => {
       .map((m) => (m as { Properties: { HttpMethod: string } }).Properties.HttpMethod)
       .filter((m) => m !== "OPTIONS");
     expect(methods.sort()).toEqual(["GET", "POST"]);
+  });
+
+  it("throttles every webhook API method at 2 requests per second with a burst of 20", () => {
+    const stages = Object.values(template.findResources("AWS::ApiGateway::Stage")) as Array<{
+      Properties: { MethodSettings: unknown[] };
+    }>;
+    expect(stages).toHaveLength(1);
+    expect(stages[0].Properties.MethodSettings).toEqual([
+      expect.objectContaining({
+        HttpMethod: "*",
+        ResourcePath: "/*",
+        ThrottlingRateLimit: 2,
+        ThrottlingBurstLimit: 20,
+      }),
+    ]);
   });
 });
 

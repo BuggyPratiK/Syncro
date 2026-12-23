@@ -277,6 +277,7 @@ export function createFixtureApi(options: FixtureOptions = {}): FixtureApi {
         ensureWorkspace(ws);
         const b = parse(createDestinationBodySchema, body);
         if (!looksLikeDiscordWebhook(b.webhookUrl)) refuse("invalid_webhook_url", 400);
+        if (destinations.length >= WORKSPACE_LIMITS.totalDestinations) refuse("destination_total_reached", 409);
         if (activeDestinationCount() >= WORKSPACE_LIMITS.activeDestinations) refuse("destination_limit_reached", 409);
         const webhookId = b.webhookUrl.split("/").at(-2) ?? "0";
         const dest: DestinationDto = {

@@ -74,6 +74,22 @@ describe("delivery history", () => {
 });
 
 describe("pagination bounds", () => {
+  it("answers 400, not 500, for an edited cursor on every list", async () => {
+    const w = await onboard(app, newUserId());
+    const ws = `WS#${w.workspaceId}`;
+    const lists = {
+      repos: { PK: "REPO#1", SK: "CONFIG", GSI1PK: `${ws}#REPO` },
+      installations: { PK: "INSTALLATION#1", SK: "META", GSI1PK: `${ws}#INSTALLATION` },
+      deliveries: { PK: "DELIVERY#1", SK: "DELIVERY#1", GSI1PK: `${ws}#DELIVERY` },
+      destinations: { PK: ws },
+    };
+    for (const [path, partialKey] of Object.entries(lists)) {
+      const cursor = Buffer.from(JSON.stringify({ w: w.workspaceId, k: partialKey })).toString("base64url");
+      const res = await call(app, w.uid, "GET", `${w.base}/${path}`, { query: { cursor } });
+      expect([path, res.status, res.body]).toEqual([path, 400, { error: "invalid_request" }]);
+    }
+  });
+
   it("accepts page sizes 1–50 and rejects anything else before reading", async () => {
     const w = await onboard(app, newUserId());
     for (const limit of ["1", "50"]) {
