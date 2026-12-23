@@ -11,7 +11,7 @@
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-6.0-blue?logo=typescript" alt="TypeScript"/></a>
   <a href="https://aws.amazon.com/"><img src="https://img.shields.io/badge/AWS-Serverless-orange?logo=amazon-aws" alt="AWS Serverless"/></a>
   <a href="https://aws.amazon.com/dynamodb/"><img src="https://img.shields.io/badge/Amazon-DynamoDB-4053D6?logo=amazon-dynamodb" alt="DynamoDB"/></a>
-  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"/></a>
 </p>
 
 ---
@@ -356,4 +356,4 @@ To work on the interface without Logto or the API, set `VITE_FIXTURES=true` in `
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Copyright (C) 2026 Pratik Mahajan. Syncro is licensed under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`): you may use, change and share it, but if you offer a changed version to others, including over a network, you must give its users the source code under the same license.
