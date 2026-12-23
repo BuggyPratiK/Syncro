@@ -318,6 +318,13 @@ export async function addMember(workspaceId: string, userId: string, role: "admi
   const { ddb } = await import("../../../src/db/client");
   const { tableName } = await import("../harness");
   const now = new Date().toISOString();
+  // Every real user has a profile from sign-up; without one, access is refused.
+  await ddb.send(
+    new PutCommand({
+      TableName: tableName(),
+      Item: { PK: `USER#${userId}`, SK: "PROFILE", user_id: userId, status: "active", created_at: now },
+    }),
+  );
   await ddb.send(
     new PutCommand({
       TableName: tableName(),

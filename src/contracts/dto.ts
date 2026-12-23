@@ -29,7 +29,7 @@ export interface MeDto {
     status: ProfileStatus;
     createdAt: string;
   };
-  /** Active memberships of active workspaces only. */
+  /** Active memberships of active workspaces only; empty for a suspended user. */
   workspaces: WorkspaceMembershipDto[];
 }
 

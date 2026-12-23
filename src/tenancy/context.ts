@@ -1,13 +1,16 @@
 /**
  * Workspace context: the proof, required by every workspace-scoped operation,
- * that a user is an active member of an active workspace.
+ * that an active user is an active member of an active workspace.
  *
  * `resolveWorkspaceContext` is the ONLY place a `WorkspaceContext` is created.
- * It reads the membership (`WS#<ws>/MEMBER#<uid>`) and the workspace
- * (`WS#<ws>/META`) together with a strongly consistent read, so a removal or
- * suspension takes effect on the very next request. Anything missing,
- * inactive, malformed or unreadable resolves to `null` (fail closed); callers
- * answer "not found" so workspace existence is never revealed.
+ * It reads the membership (`WS#<ws>/MEMBER#<uid>`), the workspace
+ * (`WS#<ws>/META`) and the user's profile together with a strongly consistent
+ * read, so a removal or suspension takes effect on the very next request.
+ * Anything missing, inactive, malformed or unreadable resolves to `null` (fail
+ * closed); callers answer "not found" so workspace existence is never revealed.
+ *
+ * A suspended user is refused with `profile_suspended` instead, whichever
+ * workspace they ask for: it tells them only about their own account.
  */
 
 import { BatchGetCommand } from "@aws-sdk/lib-dynamodb";
@@ -17,7 +20,7 @@ import { isValidId } from "../contracts/ids";
 import { ROLES, roleSatisfies, type Role } from "../contracts/roles";
 import { ContractError } from "../contracts/errors";
 import type { WorkspaceContext } from "../contracts/data-ops";
-import type { WorkspaceItem, WorkspaceMemberItem } from "../types/tenant.types";
+import type { UserProfileItem, WorkspaceItem, WorkspaceMemberItem } from "../types/tenant.types";
 import { logger } from "../utils/logger";
 
 type Key = { PK: string; SK: string };
@@ -50,10 +53,11 @@ export async function resolveWorkspaceContext(
 
   const memberKey = tenantKeys.workspaceMember(workspaceId, userId);
   const workspaceKey = tenantKeys.workspace(workspaceId);
+  const profileKey = tenantKeys.userProfile(userId);
 
   let items: Array<Record<string, unknown>> | null;
   try {
-    items = await consistentBatchGet([memberKey, workspaceKey]);
+    items = await consistentBatchGet([memberKey, workspaceKey, profileKey]);
   } catch (error) {
     logger.error("Workspace context read failed", {
       error: error instanceof Error ? error.name : "unknown",
@@ -64,7 +68,10 @@ export async function resolveWorkspaceContext(
 
   const member = items.find((i) => i.SK === memberKey.SK) as WorkspaceMemberItem | undefined;
   const workspace = items.find((i) => i.SK === workspaceKey.SK) as WorkspaceItem | undefined;
+  const profile = items.find((i) => i.SK === profileKey.SK) as UserProfileItem | undefined;
 
+  if (profile?.status === "suspended") throw new ContractError("profile_suspended");
+  if (!profile || profile.status !== "active" || profile.user_id !== userId) return null;
   if (!member || member.status !== "active" || member.user_id !== userId) return null;
   if (!workspace || workspace.status !== "active" || workspace.workspace_id !== workspaceId) return null;
   if (!(ROLES as readonly string[]).includes(member.role)) return null;

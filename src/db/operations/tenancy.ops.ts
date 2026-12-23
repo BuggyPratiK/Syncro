@@ -294,7 +294,8 @@ export async function bootstrapUser(userId: string, idpIssuer: string): Promise<
  * The signed-in user's profile and workspaces (read-only; never creates
  * anything). A workspace is listed only when both the workspace and the
  * authoritative membership (`WS#<ws>/MEMBER#<uid>`) are active; the user-side
- * membership copy is used only to find candidate workspaces.
+ * membership copy is used only to find candidate workspaces. A suspended user
+ * gets their profile status and no workspaces.
  */
 export async function getMe(userId: string): Promise<MeDto> {
   assertId("userId", userId);
@@ -312,9 +313,12 @@ export async function getMe(userId: string): Promise<MeDto> {
     ),
   ]);
   const profile = profileOut.Item as UserProfileItem | undefined;
-  const candidates = ((membershipsOut.Items ?? []) as UserMembershipItem[])
-    .filter((m) => m.status === "active")
-    .map((m) => m.workspace_id);
+  const candidates =
+    profile?.status === "active"
+      ? ((membershipsOut.Items ?? []) as UserMembershipItem[])
+          .filter((m) => m.status === "active")
+          .map((m) => m.workspace_id)
+      : [];
 
   const workspaces: WorkspaceMembershipDto[] = [];
   // BatchGet takes up to 100 keys: two per workspace.

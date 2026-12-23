@@ -65,6 +65,13 @@ describe("resolveWorkspaceContext", () => {
     await expect(resolveWorkspaceContext(BOB, bobWs)).resolves.toMatchObject({ role: "owner" });
   });
 
+  it("refuses a user as soon as they are suspended, and again resolves once reactivated", async () => {
+    await setStatus({ PK: `USER#${BOB}`, SK: "PROFILE" }, "suspended");
+    await expect(resolveWorkspaceContext(BOB, bobWs)).rejects.toMatchObject({ code: "profile_suspended" });
+    await setStatus({ PK: `USER#${BOB}`, SK: "PROFILE" }, "active");
+    await expect(resolveWorkspaceContext(BOB, bobWs)).resolves.toMatchObject({ role: "owner" });
+  });
+
   it("returns null as soon as the membership is removed", async () => {
     await setStatus({ PK: `WS#${aliceWs}`, SK: `MEMBER#${ALICE}` }, "removed");
     await expect(resolveWorkspaceContext(ALICE, aliceWs)).resolves.toBeNull();

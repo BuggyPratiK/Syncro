@@ -25,7 +25,7 @@ declare const verifiedListingBrand: unique symbol;
 declare const verifiedRepoAssociationBrand: unique symbol;
 
 /**
- * Proof that `userId` is an active member of the active workspace
+ * Proof that the active user `userId` is an active member of the active workspace
  * `workspaceId`, established with a strongly consistent read. Only
  * `resolveWorkspaceContext` creates it, and every workspace-scoped operation
  * requires it.
@@ -93,7 +93,10 @@ export interface BootstrapResult {
 }
 
 export interface TenancyOps {
-  /** Reads the membership and the workspace consistently; anything not active → `null`. */
+  /**
+   * Reads the user's profile, the membership and the workspace consistently.
+   * Suspended user → refusal `profile_suspended`; anything else not active → `null`.
+   */
   resolveWorkspaceContext(userId: string, workspaceId: string): Promise<WorkspaceContext | null>;
   /**
    * Creates the user's profile and first workspace (self-service signup).
