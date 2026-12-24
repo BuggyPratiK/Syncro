@@ -59,8 +59,10 @@ describe("the visitor's push", () => {
 
   it("shows what is typed as text, never as markup", async () => {
     const { user, container } = await open();
+    const images = container.querySelectorAll("img").length;
     await user.type(screen.getByLabelText("Try it with a commit of your own"), "<img src=x>{Enter}");
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelectorAll("img")).toHaveLength(images);
+    expect(container.querySelector('img[src="x"]')).toBeNull();
     expect(screen.getAllByText(/<img src=x>/).length).toBeGreaterThan(0);
   });
 

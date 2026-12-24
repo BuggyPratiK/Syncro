@@ -264,10 +264,13 @@ body {
 }
 .home > canvas {
   opacity: 0;
-  transition: opacity 1200ms ease;
+  transition: opacity 600ms ease;
 }
 .home[data-ready] > canvas {
   opacity: 1;
+}
+.home[data-ready="now"] > canvas {
+  transition: none;
 }
 .home .sr {
   position: absolute;
@@ -665,6 +668,49 @@ body {
 .home .hero > * {
   position: relative;
 }
+/*
+ * The scene's first frame, until the scene itself is there. The scene is framed by
+ * the height of its canvas, so a picture of the same height fits it at any width.
+ */
+.home .hero > .hero-first {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+  overflow: clip;
+  mask-image: linear-gradient(#000 92%, transparent);
+}
+.home .hero-first img {
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  max-width: none;
+  transform: translateX(-50%);
+  /* Very wide windows see past its sides. */
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.home[data-begun] .hero-first {
+  opacity: 0;
+  /* HANDOVER in film.ts */
+  transition: opacity 300ms ease;
+}
+.home[data-still] .hero-first {
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.home[data-shown] .hero-first {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home .hero-first img {
+    left: 0;
+    width: 100%;
+    transform: none;
+    mask-image: none;
+    object-fit: cover;
+    object-position: 68% 50%;
+  }
+}
 .home .hero > .hero-still {
   position: absolute;
   inset: 0;
@@ -675,6 +721,13 @@ body {
 .home[data-still] .hero-still {
   display: block;
   background-image: url("./still/hero-wide.webp");
+  /* The two pictures see the mark from different places, so the first has all but gone when this one comes up. */
+  animation: still-in 700ms ease 180ms backwards;
+}
+@keyframes still-in {
+  from {
+    opacity: 0;
+  }
 }
 @media (max-width: 799px) and (max-aspect-ratio: 13/10) {
   .home[data-still] .hero-still {
@@ -2823,6 +2876,9 @@ body {
     .hdr {
       position: absolute;
     }
+    .hero > .hero-first {
+      display: none;
+    }
     .hero > .hero-still {
       display: block;
       background-image: url("./still/hero-wide.webp");
@@ -2867,6 +2923,9 @@ body {
 .home[data-plain] {
   .hdr {
     position: absolute;
+  }
+  .hero > .hero-first {
+    display: none;
   }
   .hero > .hero-still {
     display: block;

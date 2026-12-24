@@ -70,6 +70,17 @@ export const TALL: Key[] = CAM.map(([t, az, el, d, foc, sx, , f], i) => [
   f,
 ]);
 
+/**
+ * The hero's camera before the opening moves it: its distance and shift. They do
+ * not depend on the window or the text, because still/first-wide.webp and
+ * first-tall.webp show this very frame until the scene can be drawn. A change here,
+ * to the first keys above, the light or the water needs new pictures.
+ */
+export const FIRST = {
+  wide: { dist: 17.3, sx: 0.5, sy: -0.33 },
+  phone: { dist: 24, sx: 0.05, sy: 0.2 },
+} as const;
+
 /** The stretch in which the clock runs, and can be dragged. */
 export const NIGHT = [6.2, 1 + FILM] as const;
 /** The time on the clock, in minutes. The film holds at 02:14 until the message is out. */

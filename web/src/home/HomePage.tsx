@@ -22,6 +22,10 @@ import { Brand, Btn } from "./parts";
 import { SAMPLE, type Push } from "./push";
 import { Setup } from "./Setup";
 import { Slip } from "./Slip";
+import firstTall from "./still/first-tall.webp";
+import firstWide from "./still/first-wide.webp";
+import heroTall from "./still/hero-tall.webp";
+import heroWide from "./still/hero-wide.webp";
 import { Twice } from "./Twice";
 
 /** One caption for each stop of the push. */
@@ -35,6 +39,24 @@ const CAPTIONS = [
 
 const PROMISE =
   "Every delivery is signed, or it’s stopped. If one arrives twice, the copy isn’t posted. And every one is written down, with the reason if it failed.";
+
+/** Upright phones, in the same terms as film.ts, which frames the scene for them. */
+const PHONE = ["(min-height: 500px)", "(max-aspect-ratio: 13/10)"].map((q) => `(max-width: 799px) and ${q}`);
+const STILL = "(prefers-reduced-motion: reduce)";
+
+/**
+ * The scene's first frame as a picture. Browsers need a second or more to get the
+ * scene ready on a first visit, and this holds its place until then. With reduced
+ * motion there is no opening, so the picture shows the scene after it.
+ */
+const First = () => (
+  <picture className="hero-first" aria-hidden="true">
+    <source media={PHONE.map((q) => `${STILL} and ${q}`).join(", ")} srcSet={heroTall} />
+    <source media={STILL} srcSet={heroWide} />
+    <source media={PHONE.join(", ")} srcSet={firstTall} />
+    <img src={firstWide} alt="" fetchPriority="high" />
+  </picture>
+);
 
 /**
  * Loads the film once the page is on screen, and hands it the visitor's pushes.
@@ -119,6 +141,7 @@ export function HomePage() {
       </header>
       <main id="main">
         <section className="hero" aria-labelledby="h">
+          <First />
           <div className="hero-still" aria-hidden="true" />
           <h1 id="h">
             <span className="line">

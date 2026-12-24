@@ -7,7 +7,7 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "../HomePage";
 import { startFilm, type Film } from "./film";
-import { FILM_SCREENS } from "./timeline";
+import { FILM_SCREENS, FIRST } from "./timeline";
 
 const SCREEN = 700;
 const FILM_TOP = SCREEN;
@@ -174,6 +174,41 @@ describe("film", () => {
     expect(root).toHaveAttribute("data-still");
     scrollTo(FILM_TOP + 1.5 * SCREEN);
     expect(root.querySelector(".stills > div")).toHaveAttribute("data-on");
+  });
+
+  it("takes over from its picture without a jump, and only then starts the opening", async () => {
+    film.stop();
+    root.removeAttribute("data-still");
+    const sent: Record<string, number[]> = {};
+    const known: Record<string, unknown> = {
+      getExtension: (name: string) => (name.startsWith("EXT_color") ? {} : null),
+      getParameter: () => "A graphics card",
+      getProgramParameter: () => true,
+      getAttachedShaders: () => [],
+      getUniformLocation: (_: unknown, name: string) => name,
+      uniform1f: (name: string, ...v: number[]) => (sent[name] = v),
+      uniform2f: (name: string, ...v: number[]) => (sent[name] = v),
+    };
+    const gl = new Proxy(known, { get: (t, k: string) => t[k] ?? (/^[A-Z0-9_]+$/.test(k) ? 0 : () => ({})) });
+    HTMLCanvasElement.prototype.getContext = (() => gl) as never;
+    film = startFilm(root, null);
+    // Someone who moves the pointer meanwhile sees the same first frame.
+    window.dispatchEvent(new MouseEvent("pointermove", { clientX: 300, clientY: 90 }));
+    for (let i = 0; i < 400 && !root.hasAttribute("data-begun"); i++) await vi.advanceTimersByTimeAsync(5);
+    expect(root).toHaveAttribute("data-ready", "now");
+    const { sx, sy } = FIRST.phone;
+    expect(sent.uShift).toEqual([expect.closeTo(sx), expect.closeTo(sy)]);
+    expect(sent.uProg).toEqual([0]);
+    expect(sent.uTime).toEqual([0]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sent.uShift).toEqual([expect.closeTo(sx), expect.closeTo(sy)]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent.uShift[1]).not.toBeCloseTo(sy);
+    expect(sent.uProg[0]).toBeGreaterThan(1);
+    // When the graphics card is taken away later, the picture of the beginning does not come back.
+    root.querySelector("canvas")!.dispatchEvent(new Event("webglcontextlost", { cancelable: true }));
+    expect(root).toHaveAttribute("data-still");
+    expect(root).toHaveAttribute("data-begun");
   });
 
   it("shows the message beside the text, under the menu, on a phone held sideways", () => {

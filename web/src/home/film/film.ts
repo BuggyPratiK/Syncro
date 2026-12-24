@@ -18,7 +18,7 @@ import { LENGTH, along, alongSoft, markField } from "./mark";
 import { clamp, docTop, followScroll, inOut, lerp, outQuint, play, prefersReduced, smooth, span, spline } from "./math";
 import { Scene, type Camera, type Vec3 } from "./scene";
 import { air, backdrop, behind, css, skyAt, sunHeight, wantsInk } from "./sky";
-import { CAM, FILM, FILM_SCREENS, LIGHT, MARK_UNTIL, NIGHT, OPEN, PACE, RISE, TALL, TIME, WORD_FROM } from "./timeline";
+import { CAM, FILM, FILM_SCREENS, FIRST, LIGHT, MARK_UNTIL, NIGHT, OPEN, PACE, RISE, TALL, TIME, WORD_FROM } from "./timeline";
 import { WORD_W, buildWord, type Word } from "./word";
 
 export interface Film {
@@ -68,6 +68,10 @@ const LOW = "(max-height: 499px) and (min-aspect-ratio: 13/10)";
 const MENU = 60;
 
 const TAKE = 3600;
+/** The picture of the first frame fades out over the scene in this time (home.css), and then the opening sets off. */
+const HANDOVER = 300;
+/** Sets off gently, because it starts from a picture that has been standing still. */
+const settling = (t: number) => (1 - t ** 1.7) ** 4;
 const PULSE_EVERY = 7500;
 const PULSE_RUN = 3600;
 /** The visitor's push: the slip flies to the stone, then rides the light across it. */
@@ -112,10 +116,12 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     needs: ["uMark"],
     onFirstFrame: () => {
       root.removeAttribute("data-still");
-      root.setAttribute("data-ready", "");
+      // Under the picture of the same frame it is simply there. Anywhere else on the page it fades in.
+      root.setAttribute("data-ready", scrollY < at.screen / 2 ? "now" : "");
+      root.setAttribute("data-begun", "");
       // Once it has faded in there is nothing left to stand in for.
       setTimeout(() => root.toggleAttribute("data-shown", scene.ok), 1500);
-      open();
+      setTimeout(open, HANDOVER);
     },
     onGone: () => {
       root.removeAttribute("data-ready");
@@ -216,7 +222,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
   let intro = () => undefined as void;
   // The opening waits for the first picture, so it is never half over before it can be seen.
   const open = () => {
-    if (st.take === 0) intro = play(TAKE, (t) => t, (t) => (st.take = t));
+    if (st.take === 0 && !gone) intro = play(TAKE, (t) => t, (t) => (st.take = t));
   };
   const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
   idle(() => {
@@ -389,8 +395,10 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
 
     const f = clamp(v[6]);
     const near = alongSoft(prog, 0.35, 1.1);
-    const settle = (1 - outQuint(take)) * (1 - smooth(span(tau, 0.4, 1)));
-    const lean = 1 - 0.65 * smooth(span(tau, 0.4, 1.2));
+    const settle = settling(take) * (1 - smooth(span(tau, 0.4, 1)));
+    const first = phone ? FIRST.phone : FIRST.wide;
+    // The first frame has to match its picture, wherever the pointer is.
+    const lean = (1 - 0.65 * smooth(span(tau, 0.4, 1.2))) * (1 - settle);
     const [vw, vh] = [innerWidth, at.screen];
     const { over } = at;
     const w = st.word;
@@ -404,10 +412,10 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       at: [near[0] * f, lerp(lerp(0.2, 0.35, f), 1, word), near[2] * f],
       az: v[0] - 22 * settle + st.mx * 3.2 * lean,
       el: v[1] + 12 * settle - st.my * 1.8 * lean,
-      dist: lerp(v[2] / narrower(), back, word) + 7 * settle,
+      dist: lerp(lerp(v[2] / narrower(), back, word), first.dist, settle),
       foc: v[3],
-      sx: aside(tau, v[4], word) - 2.4 * leave,
-      sy: v[5],
+      sx: lerp(aside(tau, v[4], word), first.sx, settle) - 2.4 * leave,
+      sy: lerp(v[5], first.sy, settle),
     };
     if (st.bridge < 1 && st.pose) {
       // Skipping ahead: the camera walks from where it stood in the hero into the night.
@@ -688,12 +696,14 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       if (st.ptr[2] < 0.02) [st.ptr[0], st.ptr[1]] = hit;
       [st.aim[0], st.aim[1]] = hit;
     }
-    st.aim[2] = over * lampOn;
+    // Until the first frame nothing stirs, so that it is the one in the picture.
+    const begun = root.hasAttribute("data-begun");
+    st.aim[2] = begun ? over * lampOn : 0;
     st.ptr = [ease(st.ptr[0], st.aim[0], dt, 90), ease(st.ptr[1], st.aim[1], dt, 90), ease(st.ptr[2], st.aim[2], dt, 160)];
 
     const moved = Math.abs(st.mx - st.tx) + Math.abs(st.my - st.ty) > 0.003;
     st.flow = ease(st.flow, open || moved ? 1 : 0, dt, open || moved ? 350 : 500);
-    st.water += dt * st.flow;
+    if (begun) st.water += dt * st.flow;
 
     // While the page travels the scroll paints every frame already.
     if (!document.hidden && !follow.running()) paint();
