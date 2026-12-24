@@ -187,6 +187,14 @@ describe("the counter", () => {
     expect([moving().length, pile()]).toEqual([0, 2]);
   });
 
+  it("lays a copy on the pile when its flight is cut short", async () => {
+    const { container } = await open();
+    fireEvent.click(screen.getByRole("button", { name: "Send the same push again" }));
+    fireEvent(container.querySelector(".copy:not(.copy-first)")!, new Event("animationcancel", { bubbles: true }));
+    expect(container.querySelector(".copy:not(.copy-first)")).toBeNull();
+    expect(container.querySelectorAll(".pile i")).toHaveLength(1);
+  });
+
   it("puts copies straight on the pile under reduced motion", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     const { container } = await open();

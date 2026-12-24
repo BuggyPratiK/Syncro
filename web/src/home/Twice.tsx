@@ -48,6 +48,9 @@ export function Twice({ push }: { push: Push }) {
   const again = useRef<SVGSVGElement>(null);
   const full = sent >= MOST;
   const pile = Math.min(PILE, sent - 1 - moving.length);
+  const land = (n: number) => (e: { target: EventTarget | null; currentTarget: EventTarget | null }) => {
+    if (e.target === e.currentTarget) setMoving((m) => m.filter((x) => x !== n));
+  };
   const send = () => {
     if (full) return;
     setSent(sent + 1);
@@ -75,7 +78,13 @@ export function Twice({ push }: { push: Push }) {
               key={n}
               className="copy"
               style={{ "--pile": Math.min(PILE, pile + i) } as CSSProperties}
-              onAnimationEnd={(e) => e.target === e.currentTarget && setMoving((m) => m.filter((x) => x !== n))}
+              onAnimationEnd={land(n)}
+              // Turning on reduced motion cuts the flight short. React has no prop for that event.
+              ref={(el) => {
+                const cut = land(n);
+                el?.addEventListener("animationcancel", cut);
+                return () => el?.removeEventListener("animationcancel", cut);
+              }}
             >
               <Paper push={push} />
               <b>Already claimed</b>
