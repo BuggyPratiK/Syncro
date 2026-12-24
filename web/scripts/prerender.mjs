@@ -13,7 +13,7 @@
  * Usage: node scripts/prerender.mjs (after `vite build`)
  */
 
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -59,6 +59,12 @@ export function fillPage(template, page, host) {
   return html;
 }
 
+/** Files the page names that `exists` does not know. The page is rendered by a second build, which could name them differently. */
+export function missingFiles(html, exists) {
+  const named = [...html.matchAll(/\s(?:src|srcset)="(\/[^"]+)"/gi)].map((m) => m[1]);
+  return [...new Set(named)].filter((path) => !exists(path));
+}
+
 const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
@@ -83,7 +89,10 @@ if (isMain) {
   });
   const { render } = await import(pathToFileURL(join(out, "prerender.mjs")).href);
   const file = join(web, "dist", "index.html");
-  writeFileSync(file, fillPage(readFileSync(file, "utf8"), render(), host));
+  const html = fillPage(readFileSync(file, "utf8"), render(), host);
+  const missing = missingFiles(html, (path) => existsSync(join(web, "dist", path)));
+  if (missing.length > 0) throw new Error(`the landing page names files the build does not have: ${missing.join(", ")}`);
+  writeFileSync(file, html);
   rmSync(out, { recursive: true, force: true });
   console.log("Landing page rendered into dist/index.html");
 }

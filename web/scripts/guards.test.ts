@@ -13,7 +13,7 @@ import { ESLint } from "eslint";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scan } from "./check-bundle.mjs";
 import { checkVercelConfig, parseCsp } from "./check-deploy-config.mjs";
-import { addressTags, fillPage, findInlineCode } from "./prerender.mjs";
+import { addressTags, fillPage, findInlineCode, missingFiles } from "./prerender.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -129,6 +129,12 @@ describe("landing page HTML", () => {
 
   it("fills the marked place and keeps the text as it is", () => {
     expect(fillPage(template, "<h1>A $& style b</h1>")).toContain('<div id="root"><h1>A $& style b</h1></div>');
+  });
+
+  it("notices a picture the build does not have", () => {
+    const html = '<source srcSet="/assets/a.webp"/><img src="/assets/b.webp"/><img src="/assets/b.webp"/><img src="data:x"/>';
+    expect(missingFiles(html, (path: string) => path === "/assets/a.webp")).toEqual(["/assets/b.webp"]);
+    expect(missingFiles(html, () => true)).toEqual([]);
   });
 
   it("fails without the marked place or without a heading", () => {
