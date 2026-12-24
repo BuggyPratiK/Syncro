@@ -13,8 +13,8 @@ export interface Push extends Commit {
 export const SAMPLE: Push = { n: 0, sha: "a1f3c9e", msg: "fix: stay signed in" };
 
 export const SAMPLE_REST: Commit[] = [
-  { sha: "7b2d410", msg: "test(auth): cover expired sessions" },
-  { sha: "c08e5f1", msg: "docs: note the new session timeout" },
+  { sha: "7b2d410", msg: "test: cover expired sessions" },
+  { sha: "c08e5f1", msg: "docs: note the new timeout" },
 ];
 
 /** A stand-in commit id: stable for the same text. */

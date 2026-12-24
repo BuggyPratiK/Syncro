@@ -695,7 +695,7 @@ body {
   contain-intrinsic-height: auto 1px;
 }
 .home .once[data-later] {
-  contain-intrinsic-height: auto 570px;
+  contain-intrinsic-height: auto 685px;
 }
 .home .promise[data-later] {
   contain-intrinsic-height: auto 1520px;
@@ -705,21 +705,21 @@ body {
 }
 @media (max-width: 1099px) {
   .home .once[data-later] {
-    contain-intrinsic-height: auto 1170px;
+    contain-intrinsic-height: auto 1215px;
   }
   .home .promise[data-later] {
-    contain-intrinsic-height: auto 1290px;
+    contain-intrinsic-height: auto 1220px;
   }
 }
 @media (max-width: 799px) {
   .home .morning[data-later] {
-    contain-intrinsic-height: auto 1180px;
+    contain-intrinsic-height: auto 1220px;
   }
   .home .once[data-later] {
-    contain-intrinsic-height: auto 1570px;
+    contain-intrinsic-height: auto 1730px;
   }
   .home .promise[data-later] {
-    contain-intrinsic-height: auto 1650px;
+    contain-intrinsic-height: auto 1810px;
   }
 }
 /* Film */
@@ -853,7 +853,7 @@ body {
   display: inline-block;
   vertical-align: -0.15em;
 }
-.home :is(.dial-hint, .notes b, .ftr .nav-a:not([aria-label])) > svg {
+.home :is(.dial-hint, .notes b, .step-note, .ftr .nav-a:not([aria-label])) > svg {
   margin-right: 7px;
 }
 .home .link > svg {
@@ -922,6 +922,28 @@ body {
   line-height: 1;
   opacity: 0;
   transition: color 400ms ease;
+}
+
+/* Under the captions, across from the clock. */
+.home .film-skip {
+  position: absolute;
+  left: var(--edge);
+  /* Level with the words under the clock. */
+  bottom: calc(clamp(36px, 7vh, 64px) - 14px);
+  border: 0;
+  padding-inline: 0;
+  background: none;
+  color: var(--tone);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: color 400ms ease;
+}
+.home .film-skip[data-on] {
+  visibility: visible;
+}
+.home .film-skip[data-ink] {
+  color: var(--ink);
 }
 
 /* Type this large is costly to redraw. Its own layers let the scroll move it without repainting. */
@@ -1059,6 +1081,18 @@ body {
   margin-top: 16px;
   color: var(--soft);
   font-size: 1.125rem;
+}
+.home .step-copy .step-note {
+  display: flex;
+  margin-top: 8px;
+  font-size: 0.9375rem;
+}
+.home .step-note > svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.home .once > .btn {
+  margin-top: clamp(32px, 6vh, 56px);
 }
 
 /* Small working screens. Paper on sky, square and flat, so they read as things on the page and not as cards. */
@@ -1256,8 +1290,8 @@ body {
 }
 .home .notes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 27rem));
-  gap: 32px clamp(32px, 6vw, 96px);
+  grid-template-columns: repeat(3, minmax(0, 25rem));
+  gap: 32px clamp(32px, 4vw, 64px);
   margin-top: 9vh;
   color: var(--soft);
 }
@@ -1272,6 +1306,9 @@ body {
 .home .notes b {
   display: block;
   color: var(--tone);
+}
+.home .notes a {
+  text-underline-offset: 3px;
 }
 
 .home .close {
@@ -1319,10 +1356,24 @@ body {
   justify-content: center;
   gap: 0 26px;
 }
+/* An icon alone is too narrow for a finger. The extra width reaches into the gaps, so nothing moves. */
+.home .ftr .nav-a[aria-label] {
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+.home .ftr .nav-a[aria-label]::after {
+  inset-inline: 12px;
+}
 
 /* ---- The visitor's push ---- */
-.home .hero-foot .btn {
+.home .hero-act {
+  display: flex;
+  align-items: center;
+  gap: 18px;
   margin-top: 24px;
+}
+.home .hero-foot .hero-act p {
+  font-size: 0.9375rem;
 }
 .home .try {
   margin-top: clamp(20px, 4vh, 36px);
@@ -1368,8 +1419,8 @@ body {
   padding: 0 20px;
   border: 0;
   border-radius: 2px;
-  background: rgb(244 241 234 / 0.16);
-  color: #fff;
+  background: #f4f1ea;
+  color: #14202e;
   font-weight: 600;
   cursor: pointer;
   transition: transform 150ms var(--out), background-color 150ms linear, color 150ms linear;
@@ -1385,8 +1436,7 @@ body {
     box-shadow: inset 0 0 0 2px #f4f1ea;
   }
   .home .field button:hover {
-    background: #f4f1ea;
-    color: #14202e;
+    background: #fff;
   }
 }
 .home .try-note {
@@ -1652,9 +1702,12 @@ body {
   font-weight: 600;
 }
 .home .mini-line {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
 }
 .home .mini code {
   padding: 1px 4px;
@@ -1755,6 +1808,7 @@ body {
   max-width: 30rem;
 }
 .home .asks > p:first-child {
+  text-wrap: balance;
   color: var(--soft);
 }
 .home .asks ul {
@@ -1762,7 +1816,10 @@ body {
 }
 .home .asks button {
   position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   width: 100%;
   padding: 11px 0 13px;
   border: 0;
@@ -1795,10 +1852,26 @@ body {
 .home .asks button:is([aria-pressed="true"], :focus-visible)::after {
   transform: none;
 }
+/* Beside the channel it points at the message; on a phone, where the answer opens below, down. */
+.home .asks svg {
+  flex: none;
+  margin-right: 2px;
+  transform: rotate(-90deg);
+  transition: transform 260ms var(--out);
+}
+.home .asks button[aria-pressed="true"] svg {
+  transform: translateX(4px) rotate(-90deg);
+}
 .home .ask-a {
   display: none;
 }
 @media (max-width: 799px) {
+  .home .asks svg {
+    transform: none;
+  }
+  .home .asks button[aria-pressed="true"] svg {
+    transform: rotate(180deg);
+  }
   .home .ask-a {
     display: grid;
     grid-template-rows: 0fr;
@@ -1822,6 +1895,9 @@ body {
 @media (hover: hover) {
   .home .asks button:hover::after {
     transform: none;
+  }
+  .home .asks button:hover svg {
+    transform: translateX(4px) rotate(-90deg);
   }
 }
 /* The answer is marked as Discord marks a line that mentions you; the rest of the message steps back. */
@@ -2406,8 +2482,18 @@ body {
     margin-top: 12px;
     font-size: 1.0625rem;
   }
+  /* As high as each other, with their last lines level. */
   .home .ui {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
     padding: 20px 22px 16px;
+  }
+  .home .ui-foot {
+    margin-top: auto;
+  }
+  .home .map {
+    margin-block: auto;
   }
   .home .ui-pick label {
     margin-inline: -22px;
@@ -2568,6 +2654,9 @@ body {
     --size: 9rem;
     bottom: 5vh;
   }
+  .home .film-skip {
+    bottom: calc(5vh - 14px);
+  }
   .home .sleep {
     top: 96px;
   }
@@ -2618,6 +2707,9 @@ body {
     --size: 8rem;
     bottom: 14px;
   }
+  .home .film-skip {
+    bottom: 0;
+  }
   .home .close-in {
     align-items: flex-start;
     padding-top: 72px;
@@ -2665,8 +2757,24 @@ body {
     font-size: 0.75rem;
   }
   .home .mini {
+    gap: 8px;
     padding-block: 10px 8px;
     font-size: 0.75rem;
+  }
+  .home .mini-av {
+    width: 26px;
+    height: 26px;
+  }
+  .home .mini-embed {
+    padding: 6px 8px 7px;
+  }
+  .home .mini code {
+    padding-inline: 3px;
+    font-size: 0.6875rem;
+  }
+  /* A long commit needs the room. */
+  .home .mini-embed:has(.post-code) .post-foot {
+    display: none;
   }
 }
 
@@ -2737,6 +2845,7 @@ body {
       margin-bottom: 8vh;
     }
     .dial,
+    .film-skip,
     .sleep,
     .slip,
     .try {
@@ -2781,6 +2890,7 @@ body {
     margin-bottom: 8vh;
   }
   .dial,
+  .film-skip,
   .sleep,
   .slip,
   .try {

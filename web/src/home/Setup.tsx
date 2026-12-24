@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DiscordLogoIcon, GithubLogoIcon, SplitIcon } from "../components/icons";
+import { DiscordLogoIcon, GithubLogoIcon, LockIcon, SplitIcon } from "../components/icons";
 import { Tick } from "./parts";
 
 const REPOS = ["web", "api", "docs"] as const;
@@ -26,7 +26,7 @@ export function Setup() {
             <GithubLogoIcon />
             Connect GitHub
           </h3>
-          <p>Install the Syncro app on the repositories you choose. It can’t see the others.</p>
+          <p>Install the Syncro app on the repositories you choose. It only reads them, and can’t see the others.</p>
         </div>
         <fieldset className="ui ui-pick">
           <legend>Only select repositories</legend>
@@ -76,6 +76,10 @@ export function Setup() {
             Pick what goes where
           </h3>
           <p>Point each repository at a channel. Watch every branch, or just one.</p>
+          <p className="step-note">
+            <LockIcon />
+            <span>Private repository? The whole channel can read its posts.</span>
+          </p>
         </div>
         <div className="ui ui-map" role="group" aria-label="Example: repositories matched to channels">
           <div className="map">

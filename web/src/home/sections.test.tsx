@@ -44,6 +44,12 @@ describe("the visitor's push", () => {
     expect(film.skip).toHaveBeenCalledTimes(1);
   });
 
+  it("is not needed to skip the night", async () => {
+    const { user } = await open();
+    await user.click(screen.getByRole("button", { name: "Skip to 09:00" }));
+    expect(film.skip).toHaveBeenCalledTimes(1);
+  });
+
   it("uses the sample when nothing is typed", async () => {
     const { user } = await open();
     await user.click(screen.getByRole("button", { name: "Push" }));

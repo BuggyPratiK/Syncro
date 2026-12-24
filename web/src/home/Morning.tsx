@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { CaretDownIcon } from "../components/icons";
 import { PATHS } from "../paths";
 import { PullPost, PushPost, type Lit } from "./messages";
 import { Btn, InView } from "./parts";
@@ -122,7 +123,9 @@ export function Morning({ push }: { push: Push }) {
         <Btn href={PATHS.signIn}>Set it up for your team</Btn>
       </div>
       <div className="asks">
-        <p id="asks-h">Nobody had to ask</p>
+        <p>
+          <span id="asks-h">Nobody had to ask.</span> Press a question to see why.
+        </p>
         <ul aria-labelledby="asks-h">
           {ASKS[on].asks.map(({ q, a }, i) => (
             <li key={q}>
@@ -134,6 +137,7 @@ export function Morning({ push }: { push: Push }) {
                 onPointerLeave={() => setOver(-1)}
               >
                 {q}
+                <CaretDownIcon size={18} />
               </button>
               {/* On a phone the lit line can be off screen. Screen readers hear the status below. */}
               <div className="ask-a" data-on={kept === i || undefined} aria-hidden="true">

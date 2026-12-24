@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { EnvelopeIcon, GithubLogoIcon, LockIcon, XLogoIcon } from "../components/icons";
+import { EnvelopeIcon, GithubLogoIcon, LockIcon, SkipForwardIcon, XLogoIcon } from "../components/icons";
 import { LINKS } from "../links";
 import { PATHS } from "../paths";
 import { Composer } from "./Composer";
@@ -34,7 +34,7 @@ const CAPTIONS = [
 ];
 
 const PROMISE =
-  "Every delivery is signed, or it’s stopped. Every push is posted once, even if it arrives twice. And every one is written down, with the reason if it failed.";
+  "Every delivery is signed, or it’s stopped. If one arrives twice, the copy isn’t posted. And every one is written down, with the reason if it failed.";
 
 /**
  * Loads the film once the page is on screen, and hands it the visitor's pushes.
@@ -130,7 +130,10 @@ export function HomePage() {
           </h1>
           <div className="hero-foot">
             <p>Syncro posts every GitHub push and pull request to your Discord. Whoever is up next already knows.</p>
-            <Btn href={PATHS.signIn}>Start setup</Btn>
+            <div className="hero-act">
+              <Btn href={PATHS.signIn}>Start setup</Btn>
+              <p>Free and open source</p>
+            </div>
             <Composer pushed={push} onPush={send} onSkip={skip} />
           </div>
         </section>
@@ -140,6 +143,10 @@ export function HomePage() {
             One push, from 02:14 to 09:00
           </h2>
           <div className="film-in">
+            <button type="button" className="link film-skip" onClick={skip}>
+              Skip to 09:00
+              <SkipForwardIcon size={14} />
+            </button>
             {CAPTIONS.map((c) => (
               <article className="cap" key={c.title}>
                 <h3>{c.title}</h3>
@@ -158,6 +165,7 @@ export function HomePage() {
         <section id="once" className="once" data-later="" aria-labelledby="once-h">
           <h2 id="once-h">You set it up once.</h2>
           <Setup />
+          <Btn href={PATHS.signIn}>Start setup</Btn>
         </section>
 
         <section id="promise" className="promise" data-later="" aria-labelledby="promise-h">
@@ -184,6 +192,10 @@ export function HomePage() {
                 Private repositories.
               </b> Everyone in the channel can read the commit messages, branch names and pull request titles you
               send there.
+            </p>
+            <p>
+              <b>Free and open source.</b> Syncro costs nothing to use. It only reads your repositories, and{" "}
+              <a href={LINKS.repository}>its code is on GitHub</a>.
             </p>
             <p>
               <b>Slack and Telegram.</b> Planned. Today Syncro posts to Discord only.

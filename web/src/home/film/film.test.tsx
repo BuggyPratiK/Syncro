@@ -98,6 +98,22 @@ describe("film", () => {
     expect(clock()).toMatch(/^09:00/);
   });
 
+  it("offers to skip the night while the captions are read", () => {
+    const offered = () => root.querySelector(".film-skip")!.hasAttribute("data-on");
+    expect(offered()).toBe(false);
+    for (const [screens, on] of [[0.5, true], [2, true], [4.6, false]] as const) {
+      scrollTo(FILM_TOP + screens * SCREEN);
+      expect(offered()).toBe(on);
+    }
+  });
+
+  it("goes straight to the morning when the night is already running", () => {
+    scrollTo(FILM_TOP + 4.6 * SCREEN);
+    film.skip();
+    expect(window.scrollTo).toHaveBeenLastCalledWith({ top: AFTER, behavior: "smooth" });
+    expect(document.activeElement?.id).toBe("morning-h");
+  });
+
   it("keeps the strip behind the menu for as long as text can pass under it", () => {
     const bar = () => root.querySelector(".hdr")!.hasAttribute("data-bar");
     const notesEnd = AFTER + 4950;

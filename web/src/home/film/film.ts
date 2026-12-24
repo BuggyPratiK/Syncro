@@ -98,6 +98,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
   const says = q("[data-moment]");
   const discs = Array.from(root.querySelectorAll<SVGCircleElement>(".arc circle"));
   const sleep = q(".sleep");
+  const skipper = q(".film-skip");
   const promise = q(".promise");
   const notes = q(".notes");
   const close = q(".close-in");
@@ -105,7 +106,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
   const words = Array.from(root.querySelectorAll<HTMLElement>("[data-w]"));
   const reels = Array.from(root.querySelectorAll<HTMLElement>("[data-wheel]"));
   const links = Array.from(root.querySelectorAll<HTMLElement>("[data-nav]"));
-  const leads = Array.from(root.querySelectorAll<HTMLElement>(".hero .btn, .morning .btn"));
+  const leads = Array.from(root.querySelectorAll<HTMLElement>(".hero .btn, .morning .btn, .once > .btn"));
   const stops = [".morning", ".once", ".promise", ".close"].map(q);
   const scene = new Scene(cv, [() => lake("mark"), () => lake("word")], {
     needs: ["uMark"],
@@ -129,8 +130,9 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     tau: 0,
     // The same place before reduced motion turns it into a still frame.
     raw: 0,
-    // Skipping to the morning: how far the hero has gone, and the camera's way from it into the night.
+    // Skipping to the morning: how far the slip has gone, then what else is on screen, and the camera's way from there into the night.
     away: 0,
+    leaving: 0,
     bridge: 1,
     pose: null as Camera | null,
     cam: null as Camera | null,
@@ -314,7 +316,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     at.promise = promise ? docTop(promise) : 0;
     at.notesEnd = notes ? docTop(notes) + notes.offsetHeight : 0;
     const foot = q(".hero-foot");
-    const button = q(".hero-foot > .btn");
+    const button = q(".hero-foot .btn");
     at.fit = at.fitDemo = null;
     if (at.form === "phone" && foot && button) {
       at.fit = fitStone(st.h1End - 2, docTop(foot) + 2);
@@ -558,7 +560,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       const a = 1 + i;
       const inn = span(tau, a + (i === 0 ? 0 : 0.04), a + 0.3);
       const out = span(tau, a + 0.78, a + 0.98);
-      const o = smooth(inn) * (1 - smooth(out));
+      const o = smooth(inn) * (1 - smooth(out)) * (1 - st.leaving);
       el.style.opacity = show(o);
       el.style.transform = `translate3d(0, ${((1 - outQuint(inn)) * 40 - smooth(out) * 24).toFixed(1)}px, 0)`;
     });
@@ -570,7 +572,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     });
     if (clock) {
       // Gone before the page carries it up under the menu.
-      const on = smooth(span(tau, 0.85, 1.15)) * (1 - smooth(span(st.y, over + vh * 0.06, over + vh * (phone ? 0.34 : 0.42)))) * smooth(st.bridge);
+      const on = smooth(span(tau, 0.85, 1.15)) * (1 - smooth(span(st.y, over + vh * 0.06, over + vh * (phone ? 0.34 : 0.42)))) * smooth(st.bridge) * (1 - st.leaving);
       // Full size for the whole stretch it can be dragged in, so it never changes under a hand.
       const grow = smooth(span(tau, 5.8, NIGHT[0]));
       clock.style.opacity = show(on);
@@ -594,6 +596,14 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       const o = smooth(span(tau, 5.98, NIGHT[0])) * (1 - smooth(span(tau, 7.9, 8.3))) * smooth(st.bridge);
       sleep.style.opacity = show(o);
       sleep.style.transform = `translate3d(0, ${((1 - o) * 16).toFixed(1)}px, 0)`;
+    }
+    if (skipper) {
+      // On a phone the clock needs its place once the night runs.
+      const end = phone ? 5.8 : 8.2;
+      const on = smooth(span(tau, 0.9, 1.2)) * (1 - smooth(span(tau, end, end + 0.3))) * smooth(st.bridge) * (1 - st.leaving);
+      skipper.style.opacity = on.toFixed(3);
+      skipper.toggleAttribute("data-on", on > 0.4);
+      ink(skipper, vw * 0.1, vh * 0.92);
     }
     if (promise && words.length) {
       const r = span(st.y, at.promise - vh * 0.45, at.promise + vh * 0.28) * (words.length + 6);
@@ -794,8 +804,9 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     const morning = stops[0];
     if (!film || !morning) return;
     const land = () => root.querySelector<HTMLElement>("#morning-h")?.focus({ preventScroll: true });
-    if (reduced) {
-      scrollTo({ top: docTop(morning), behavior: "instant" });
+    // With the night already running there is little left to play.
+    if (reduced || st.raw > NIGHT[0]) {
+      scrollTo({ top: docTop(morning), behavior: reduced ? "instant" : "smooth" });
       land();
       return;
     }
@@ -804,7 +815,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       stopLeave();
       stopNight();
       for (const t of ["wheel", "touchstart", "keydown", "pointerdown"]) removeEventListener(t, stopSkip);
-      st.away = 0;
+      st.away = st.leaving = 0;
       st.bridge = 1;
       st.held = false;
       follow.hold(false);
@@ -818,8 +829,12 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     const stopLeave = play(
       340,
       (t) => t,
-      (t) => (st.away = t),
+      (t) => {
+        st.away = st.leaving = t;
+        paint();
+      },
       () => {
+        st.leaving = 0;
         for (const t of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(t, stopSkip, { passive: true });
         st.pose = st.cam;
         st.bridge = 0;
