@@ -18,3 +18,5 @@ const page = (
 
 if (root.firstElementChild) hydrateRoot(root, page);
 else createRoot(root).render(page);
+// Tells public/boot.js that the page does not need its plain form.
+root.setAttribute("data-started", "");

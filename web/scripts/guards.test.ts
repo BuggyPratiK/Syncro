@@ -197,13 +197,31 @@ describe("search and sharing", () => {
 describe("boot script", () => {
   const code = readFileSync(join(import.meta.dirname, "..", "public", "boot.js"), "utf8");
 
+  /** Runs the committed file with stand-ins for the browser objects it uses. */
+  function run(scope: object) {
+    new Function("scope", `with (scope) { ${code} }`)(scope);
+  }
+
   function boot(storage: () => object) {
     const replace = vi.fn();
-    const scope = Object.defineProperty({ location: { replace } }, "localStorage", { get: storage });
-    // The committed file, run with stand-ins for the two browser objects it uses.
-    new Function("scope", `with (scope) { ${code} }`)(scope);
+    run(Object.defineProperty({ location: { replace }, addEventListener: vi.fn() }, "localStorage", { get: storage }));
     return replace;
   }
+
+  it.each([
+    ["makes the page readable when its script never started", false, ["data-plain", "data-static"]],
+    ["leaves a page that started as it is", true, []],
+  ])("%s", (_name, started, marks) => {
+    const page = { setAttribute: vi.fn() };
+    const root = { hasAttribute: (name: string) => started && name === "data-started", firstElementChild: page };
+    const addEventListener = vi.fn();
+    run({ localStorage: {}, location: {}, addEventListener, document: { getElementById: () => root } });
+    expect(page.setAttribute).not.toHaveBeenCalled();
+    const [event, onLoad] = addEventListener.mock.lastCall!;
+    expect(event).toBe("load");
+    onLoad();
+    expect(page.setAttribute.mock.calls.map(([name]) => name)).toEqual(marks);
+  });
 
   it("sends a visitor with a session to the app", () => {
     expect(boot(() => ({ "logto:app1:idToken": "x" }))).toHaveBeenCalledWith("/app");

@@ -2684,8 +2684,9 @@ body {
 }
 
 /*
- * No film: scripts are off, or its file did not load. The page then reads as a
+ * No film: scripts are off, or a file did not load. The page then reads as a
  * plain document: captions in a column, and daylight behind the dark type.
+ * data-plain: the film is missing. data-static: the page's own script is too.
  */
 @media (scripting: none) {
   .home {
@@ -2795,6 +2796,31 @@ body {
   }
   .ftr {
     margin-top: 0;
+  }
+}
+
+/* Nothing will scroll into view, and nothing answers a press. */
+.home[data-static] {
+  .pane-in,
+  .log li > *,
+  .pane-in:not([data-in]) #talk-0 .said {
+    opacity: 1;
+    transform: none;
+  }
+  .log li [data-glyph] {
+    scale: 1;
+  }
+  .twice .posted {
+    opacity: 1;
+  }
+  .twice .stage-gate {
+    opacity: 1;
+    transform: none;
+  }
+  .asks,
+  .tabs,
+  .twice-act {
+    display: none;
   }
 }
 
