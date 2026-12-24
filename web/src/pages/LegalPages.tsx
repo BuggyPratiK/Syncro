@@ -10,7 +10,7 @@ import { useDocumentTitle } from "../lib/use-document-title";
 import { LINKS } from "../links";
 
 const OPERATOR = "Pratik Mahajan";
-const UPDATED = { iso: "2026-12-23", text: "23 December 2026" };
+const UPDATED = { iso: "2026-12-24", text: "24 December 2026" };
 
 function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   useDocumentTitle(title);
@@ -116,7 +116,10 @@ export function PrivacyPage() {
         <List
           items={[
             ["History and logs", "30 days. Removing expired records can take a few days more."],
-            ["Account, repositories and channels", "until you ask for them to be deleted."],
+            [
+              "Account, repositories and channels",
+              "until you ask for them to be deleted. One exception: if your account was suspended for breaking the terms, its basic record stays (your Logto user ID, the ID of your workspace, the date it was created and the suspension), so that nobody can get around a suspension by signing up again.",
+            ],
             ["Messages in Discord", "they belong to your Discord server. Syncro cannot delete them for you."],
           ]}
         />
