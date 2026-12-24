@@ -80,8 +80,8 @@ describe("dragging", () => {
     expect(o.give).toHaveBeenLastCalledWith(0);
   });
 
-  it("runs on after a throw, slows down, and can be caught", () => {
-    const { el, o, fire, time } = setUp();
+  it.each(["wheel", "pointerdown", "keydown"])("runs on after a throw, slows down, and is caught by a %s anywhere", (what) => {
+    const { o, fire, time } = setUp();
     fire("pointerdown", 0, 0);
     fire("pointermove", 20, 20);
     fire("pointermove", 40, 40);
@@ -90,7 +90,7 @@ describe("dragging", () => {
     vi.advanceTimersByTime(100);
     const running = time();
     expect(running).toBeGreaterThan(released);
-    el.dispatchEvent(new Event("wheel", { bubbles: true }));
+    document.body.dispatchEvent(new Event(what, { bubbles: true }));
     vi.advanceTimersByTime(1000);
     expect(time()).toBe(running);
     expect(o.hold).toHaveBeenLastCalledWith(false);

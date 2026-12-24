@@ -133,7 +133,9 @@ export function makeDial(el: HTMLElement, track: Element, o: DialOptions): () =>
   el.addEventListener("keydown", key);
   el.addEventListener("focus", focus);
   addEventListener("wheel", catchIt, { passive: true });
-  addEventListener("touchstart", catchIt, { passive: true });
+  // Anywhere on the page: a link pressed during a throw must not be scrolled away from.
+  addEventListener("pointerdown", catchIt, { passive: true });
+  addEventListener("keydown", catchIt);
   return () => {
     cancelAnimationFrame(raf);
     el.removeEventListener("pointerdown", down);
@@ -143,6 +145,7 @@ export function makeDial(el: HTMLElement, track: Element, o: DialOptions): () =>
     el.removeEventListener("keydown", key);
     el.removeEventListener("focus", focus);
     removeEventListener("wheel", catchIt);
-    removeEventListener("touchstart", catchIt);
+    removeEventListener("pointerdown", catchIt);
+    removeEventListener("keydown", catchIt);
   };
 }
