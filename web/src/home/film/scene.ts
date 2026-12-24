@@ -160,8 +160,8 @@ export class Scene {
   /** One program per thing that can stand in the scene, and the one in use. */
   private scenes: (WebGLProgram | undefined)[] = [];
   private which = 0;
-  private resolve!: WebGLProgram;
-  private show!: WebGLProgram;
+  private resolve?: WebGLProgram;
+  private show?: WebGLProgram;
   private now!: WebGLTexture;
   private nowFb!: WebGLFramebuffer;
   private past: WebGLTexture[] = [];
@@ -185,6 +185,8 @@ export class Scene {
   private last = 0;
   private slow = 0;
   private cam: Camera = { at: [0, 0, 0], az: 0, el: 60, dist: 12, foc: 2, sx: 0, sy: 0 };
+  /** Whether it has been told what to show. A first frame from the camera above would be the wrong one. */
+  private told = false;
   private maps: Texture[] = [];
   private before?: { b: Basis; cam: Camera };
   private uniforms: Uniforms = {};
@@ -238,9 +240,16 @@ export class Scene {
     if (!this.ok || this.dead) return;
     this.loc.clear();
     this.scenes = [];
+    this.resolve = this.show = undefined;
     this.fresh = true;
     this.first = true;
-    this.build([() => RESOLVE, () => SHOW, ...this.frags]);
+    // The first thing to stand in the scene takes by far the longest, so nothing goes before it. The others wait for it.
+    this.build(this.frags[0], (p) => {
+      this.scenes[0] = p;
+      this.buildRest(1);
+    });
+    this.build(() => RESOLVE, (p) => (this.resolve = p));
+    this.build(() => SHOW, (p) => (this.show = p));
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -295,16 +304,24 @@ export class Scene {
     return false;
   }
 
+  private buildRest(i: number) {
+    if (i >= this.frags.length) return;
+    this.build(this.frags[i], (p) => {
+      this.scenes[i] = p;
+      this.buildRest(i + 1);
+    });
+  }
+
   /**
-   * Builds the programs one after the other without holding up the page:
-   * asking for a program's status makes the browser wait for it, so this asks
-   * only once the browser says it is done.
+   * Builds a program without holding up the page: asking for its status makes the
+   * browser wait for it, so this asks only once the browser says it is done.
    */
-  private build(frags: (() => string)[], i = 0) {
-    if (i >= frags.length || this.dead) return;
+  private build(frag: () => string, onDone: (p: WebGLProgram) => void) {
+    // One that failed has already ended it for all.
+    if (!this.ok || this.dead) return;
     const { gl, era } = this;
     const ext = gl.getExtension("KHR_parallel_shader_compile");
-    const p = this.start(frags[i]());
+    const p = this.start(frag());
     const poll = () => {
       if (this.dead || era !== this.era) return;
       if (ext && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)) {
@@ -315,11 +332,8 @@ export class Scene {
         this.stop();
         return;
       }
-      if (i === 0) this.resolve = p;
-      else if (i === 1) this.show = p;
-      else this.scenes[i - 2] = p;
+      onDone(p);
       this.wake();
-      this.build(frags, i + 1);
     };
     poll();
   }
@@ -382,6 +396,7 @@ export class Scene {
   set(cam: Camera, uniforms: Uniforms, cut = false, which = 0) {
     this.which = which;
     this.cam = cam;
+    this.told = true;
     this.uniforms = uniforms;
     this.rest = 0;
     if (cut) this.fresh = true;
@@ -430,7 +445,8 @@ export class Scene {
   private draw = (now: number) => {
     this.raf = 0;
     const scene = this.scenes[this.which];
-    if (!scene || !this.visible || document.hidden) return;
+    const { resolve: p, show } = this;
+    if (!this.told || !scene || !p || !show || !this.visible || document.hidden) return;
     if (!this.opts.needs.every((name) => this.maps.some((m) => m.name === name))) return;
     this.pace(now);
     if (!this.ok) return;
@@ -477,7 +493,6 @@ export class Scene {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     const next = 1 - this.flip;
-    const p = this.resolve;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.pastFb[next]);
     gl.viewport(0, 0, W, H);
     gl.useProgram(p);
@@ -508,7 +523,7 @@ export class Scene {
     this.before = { b, cam };
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.useProgram(this.show);
+    gl.useProgram(show);
     gl.bindTexture(gl.TEXTURE_2D, this.past[next]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

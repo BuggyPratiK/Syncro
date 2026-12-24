@@ -53,6 +53,32 @@ describe("scene", () => {
     expect(onGone).not.toHaveBeenCalled();
   });
 
+  it("draws only once all it needs is built, in whatever order that happens", () => {
+    const { gl, calls } = fakeGl();
+    const built = new Set<unknown>();
+    const programs: object[] = [];
+    calls.createProgram.mockImplementation(() => programs[programs.push({}) - 1]);
+    const slow = new Proxy(gl, {
+      get: (t, k: string) =>
+        k === "getExtension"
+          ? (name: string) => (name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: 2 } : (t[k] as (n: string) => unknown)(name))
+          : k === "getProgramParameter"
+            ? (p: unknown, what: number) => what !== 2 || built.has(p)
+            : t[k],
+    });
+    const { onFirstFrame } = open(slow);
+    // The thing in the scene and the two steps every picture goes through. What is not needed yet waits.
+    expect(programs).toHaveLength(3);
+    for (const p of [...programs]) {
+      vi.advanceTimersByTime(100);
+      expect(onFirstFrame).not.toHaveBeenCalled();
+      built.add(p);
+    }
+    vi.advanceTimersByTime(100);
+    expect(onFirstFrame).toHaveBeenCalledTimes(1);
+    expect(programs).toHaveLength(4);
+  });
+
   it("waits for the shapes it cannot do without", () => {
     const { scene, onFirstFrame } = open(fakeGl().gl, ["uMark"]);
     vi.advanceTimersByTime(100);
