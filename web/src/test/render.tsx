@@ -33,11 +33,14 @@ export function renderApp({
   api = createFixtureApi({ seeded: true }),
   auth = fakeAuth(),
   strict = false,
+  children,
 }: {
   path?: string;
   api?: DashboardApi;
   auth?: AuthState;
   strict?: boolean;
+  /** Rendered beside the app, inside the same router. */
+  children?: ReactNode;
 } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const tree: ReactNode = (
@@ -49,6 +52,7 @@ export function renderApp({
             <Routes>
               <Route path="*" element={<LocationProbe />} />
             </Routes>
+            {children}
           </MemoryRouter>
         </ApiProvider>
       </AuthProvider>

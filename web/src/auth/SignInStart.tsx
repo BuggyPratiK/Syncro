@@ -2,10 +2,10 @@
  * `/sign-in`: where the landing page's links lead. It opens the hosted sign-in
  * page at once, so signing in takes one click.
  *
- * Only a fresh visit does that. Someone who comes back here with the Back
- * button would otherwise be sent forward again and never get out, so they see
- * the sign-in page with its button. The same page appears if the hosted one
- * can't be opened.
+ * Only a fresh visit does that, and only once. Someone who comes back here with
+ * the Back button would otherwise be sent forward again and never get out, so
+ * they see the sign-in page with its button. The same page appears if the hosted
+ * one can't be opened.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -23,18 +23,24 @@ function isFreshVisit(): boolean {
   return !entry || (entry as PerformanceNavigationTiming).type === "navigate";
 }
 
-export function SignInStart() {
+/**
+ * `tried` is kept by the app, because this page forgets everything when the
+ * visitor opens Privacy or Terms, and the browser reports a return from there
+ * as the same visit.
+ */
+export function SignInStart({ tried, onTry }: { tried: boolean; onTry: () => void }) {
   const auth = useAuth();
   const { signIn } = auth;
-  const [automatic, setAutomatic] = useState(isFreshVisit);
+  const [automatic, setAutomatic] = useState(() => !tried && isFreshVisit());
   const started = useRef(false);
   const ready = automatic && !auth.isAuthenticated && !auth.isLoading && !auth.isSigningOut && !auth.sessionEnded;
 
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
+    onTry();
     signIn();
-  }, [ready, signIn]);
+  }, [ready, signIn, onTry]);
 
   useEffect(() => {
     const giveUp = window.setTimeout(() => setAutomatic(false), GIVE_UP_MS);

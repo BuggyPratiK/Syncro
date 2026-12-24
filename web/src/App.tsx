@@ -1,4 +1,4 @@
-import { lazy, Suspense, ViewTransition, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useState, ViewTransition, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useRepos } from "./api/queries";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -83,6 +83,8 @@ function NotFound() {
  * fallback.
  */
 export function App({ callback }: { callback: ReactNode }) {
+  const [signInTried, setSignInTried] = useState(false);
+  const onSignInTry = useCallback(() => setSignInTried(true), []);
   return (
     <Suspense fallback={null}>
       <ViewTransition default="none" update="route-fade">
@@ -91,7 +93,7 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route path={PATHS.terms} element={<TermsPage />} />
           <Route path={PATHS.callback} element={callback} />
 
-          <Route path={PATHS.signIn} element={<SignInStart />} />
+          <Route path={PATHS.signIn} element={<SignInStart tried={signInTried} onTry={onSignInTry} />} />
           {/* The server answers "/" with the landing page; this covers a navigation inside the app. */}
           <Route path={PATHS.home} element={<Navigate to={PATHS.app} replace />} />
 
