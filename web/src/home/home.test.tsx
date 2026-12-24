@@ -58,11 +58,24 @@ describe("landing page HTML", () => {
   });
 });
 
-it("becomes a plain page when the film cannot be loaded", async () => {
+it.each([
+  [
+    "loaded",
+    () => {
+      throw new Error("offline");
+    },
+  ],
+  [
+    "started",
+    () => ({
+      startFilm: () => {
+        throw new Error("no canvas");
+      },
+    }),
+  ],
+])("becomes a plain page when the film cannot be %s", async (_what, module) => {
   vi.resetModules();
-  vi.doMock("./film/film", () => {
-    throw new Error("offline");
-  });
+  vi.doMock("./film/film", module);
   const { HomePage: Page } = await import("./HomePage");
   const { container } = view(<Page />);
   await waitFor(() => expect(container.firstElementChild).toHaveAttribute("data-plain"));

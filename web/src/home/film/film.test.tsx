@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.stubGlobal("innerHeight", SCREEN);
   vi.stubGlobal("scrollY", 0);
   root = render(<HomePage />).container.firstElementChild as HTMLElement;
-  film = startFilm(root, false);
+  film = startFilm(root, null);
 });
 afterEach(() => {
   film.stop();
@@ -119,10 +119,45 @@ describe("film", () => {
     expect(slip.querySelectorAll("li[data-on]")).toHaveLength(4);
     vi.advanceTimersByTime(1500);
     expect(slip).toHaveAttribute("data-open");
-    // Read, folded back, and the hero is as it was.
-    vi.advanceTimersByTime(5000);
+    // Read, then folded back in view and not all at once.
+    const flap = () => Number(slip.querySelector<HTMLElement>(".leaf-flap")!.style.transform.match(/-?[\d.]+/)![0]);
+    const angles = new Set<number>();
+    for (let i = 0; i < 100; i++) {
+      vi.advanceTimersByTime(50);
+      angles.add(flap());
+    }
+    expect(angles.size).toBeGreaterThan(5);
     expect(root).not.toHaveAttribute("data-demo");
     expect(slip).not.toHaveAttribute("data-open");
+  });
+
+  it.each([
+    ["shows a push made before it was loaded", 0, true],
+    ["does not take a visitor who has scrolled on back up to such a push", FILM_TOP + SCREEN, false],
+  ])("%s", (_name, y, shown) => {
+    film.stop();
+    vi.stubGlobal("scrollY", y);
+    film = startFilm(root, new DOMRect(24, 560, 312, 50));
+    expect(root.hasAttribute("data-demo")).toBe(shown);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the pictures when the graphics card refuses the scene at once", () => {
+    film.stop();
+    root.removeAttribute("data-still");
+    const known: Record<string, unknown> = {
+      getExtension: (name: string) => (name.startsWith("EXT_color") ? {} : null),
+      getParameter: () => "A graphics card",
+      getProgramParameter: () => false,
+      getAttachedShaders: () => [],
+    };
+    const gl = new Proxy(known, { get: (t, k: string) => t[k] ?? (/^[A-Z0-9_]+$/.test(k) ? 0 : () => ({})) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    HTMLCanvasElement.prototype.getContext = (() => gl) as never;
+    film = startFilm(root, null);
+    expect(root).toHaveAttribute("data-still");
+    scrollTo(FILM_TOP + 1.5 * SCREEN);
+    expect(root.querySelector(".stills > div")).toHaveAttribute("data-on");
   });
 
   it("shows the message beside the text, under the menu, on a phone held sideways", () => {
@@ -133,7 +168,7 @@ describe("film", () => {
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(800);
     vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300);
     vi.stubGlobal("scrollY", 200);
-    film = startFilm(root, false);
+    film = startFilm(root, null);
     LAYOUT["film-in"] = [0, SCREEN];
     film.push(new DOMRect(24, 200, 352, 50));
     // The form is further down than the stone, and nothing has to make room.

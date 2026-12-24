@@ -50,13 +50,12 @@ function useFilm() {
     let gone = false;
     const page = root.current;
     if (!page) return;
-    Promise.all([import("./film/film"), layOutRest(page)]).then(
-      ([{ startFilm }]) => {
-        if (!gone && root.current) film.current = startFilm(root.current, field.current !== null);
-      },
-      // The file could not be loaded, for example because the connection dropped.
-      () => root.current?.setAttribute("data-plain", ""),
-    );
+    Promise.all([import("./film/film"), layOutRest(page)])
+      .then(([{ startFilm }]) => {
+        if (!gone && root.current) film.current = startFilm(root.current, field.current);
+      })
+      // The file could not be loaded, for example because the connection dropped, or the film could not start.
+      .catch(() => root.current?.setAttribute("data-plain", ""));
     return () => {
       gone = true;
       film.current?.stop();

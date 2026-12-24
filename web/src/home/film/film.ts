@@ -74,8 +74,8 @@ const PULSE_RUN = 3600;
 const RUN = 4400;
 const FLY = 0.17;
 
-/** pushed: whether the visitor has pushed already, before this was loaded. */
-export function startFilm(root: HTMLElement, pushed: boolean): Film {
+/** pushed: where the form was, if the visitor pushed before this was loaded. */
+export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
   const cv = root.querySelector("canvas");
   if (!cv) throw new Error("the landing page has no canvas");
   const reduced = prefersReduced();
@@ -120,7 +120,8 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
       root.removeAttribute("data-ready");
       root.removeAttribute("data-shown");
       root.setAttribute("data-still", "");
-      paint();
+      // The scene can give up while it is still being made, before there is anything to paint with.
+      queueMicrotask(() => paint());
     },
   });
   if (!scene.ok) root.setAttribute("data-still", "");
@@ -158,7 +159,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     // The visitor's push, 0 to 1, where its slip took off, and whether there has been one.
     run: 1,
     from: [0, 0] as [number, number],
-    sent: pushed,
+    sent: pushed !== null,
     // How far the slip has opened in the hero, after the visitor's push has been posted.
     open: pushed ? 1 : 0,
     stamped: 0,
@@ -748,7 +749,11 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
         }, () => {
           if (!phone) return;
           // Long enough to read it. Then it folds back, and the hero's text returns.
-          stopRun = play(3900, (t) => 1 - inOut(span(t, 0.86, 1)), (t) => (st.open = t), () => makeRoom(false));
+          stopRun = play(3900, (t) => 1 - inOut(span(t, 0.86, 1)), (t) => {
+            if (t === st.open) return;
+            st.open = t;
+            paint();
+          }, () => makeRoom(false));
         });
       },
     );
@@ -885,5 +890,7 @@ export function startFilm(root: HTMLElement, pushed: boolean): Film {
     ro.disconnect();
     scene.destroy();
   };
+  // Whoever has scrolled on meanwhile is not taken back up to see it.
+  if (pushed && scrollY < at.film / 2) push(pushed);
   return { push, skip, stop };
 }
