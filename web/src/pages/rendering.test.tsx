@@ -53,6 +53,7 @@ describe("destination turned off by Syncro", () => {
     ["says why when the webhook was deleted in Discord", { inactiveReason: "webhook_deleted" as const }, 1],
     ["gives no reason when a user turned it off", {}, 0],
   ])("%s", async (_label, extra, shown) => {
+    const errors = vi.spyOn(console, "error");
     const api = createFixtureApi({ seeded: true });
     const real = await api.listDestinations("ws_6f1c2d3e-4a5b-4c6d-8e7f-901234567890");
     vi.spyOn(api, "listDestinations").mockResolvedValue({
@@ -62,6 +63,8 @@ describe("destination turned off by Syncro", () => {
 
     expect(await screen.findByRole("button", { name: "Reactivate" })).toBeVisible();
     expect(screen.queryAllByText(/no longer exists in Discord/)).toHaveLength(shown);
+    // React reports marks that share a key here; it could then repeat or drop one.
+    expect(errors).not.toHaveBeenCalled();
   });
 });
 
