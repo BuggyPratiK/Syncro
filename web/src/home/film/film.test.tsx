@@ -25,6 +25,9 @@ const LAYOUT: Record<string, [number, number]> = {
 };
 const size = (el: Element) => LAYOUT[el.classList[0]] ?? [0, 0];
 
+/** Only the scene gets the card: the word is drawn on a 2D canvas, which jsdom does not have. */
+const graphicsCard = (gl: unknown) => ((kind: string) => (kind === "webgl2" ? gl : null)) as never;
+
 let film: Film;
 /** Tells the film that something on the page has changed size, as the browser would. */
 let resized: () => void;
@@ -169,7 +172,7 @@ describe("film", () => {
     };
     const gl = new Proxy(known, { get: (t, k: string) => t[k] ?? (/^[A-Z0-9_]+$/.test(k) ? 0 : () => ({})) });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    HTMLCanvasElement.prototype.getContext = (() => gl) as never;
+    HTMLCanvasElement.prototype.getContext = graphicsCard(gl);
     film = startFilm(root, null);
     expect(root).toHaveAttribute("data-still");
     scrollTo(FILM_TOP + 1.5 * SCREEN);
@@ -190,7 +193,7 @@ describe("film", () => {
       uniform2f: (name: string, ...v: number[]) => (sent[name] = v),
     };
     const gl = new Proxy(known, { get: (t, k: string) => t[k] ?? (/^[A-Z0-9_]+$/.test(k) ? 0 : () => ({})) });
-    HTMLCanvasElement.prototype.getContext = (() => gl) as never;
+    HTMLCanvasElement.prototype.getContext = graphicsCard(gl);
     film = startFilm(root, null);
     // Someone who moves the pointer meanwhile sees the same first frame.
     window.dispatchEvent(new MouseEvent("pointermove", { clientX: 300, clientY: 90 }));
