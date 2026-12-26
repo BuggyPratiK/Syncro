@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createFixtureApi, FIXTURE_WORKSPACE_ID } from "../dev/fixture-api";
 import { setListing } from "../github/listing-store";
 import { renderApp } from "../test/render";
+import type { InstallationStatus } from "@contracts";
 
 function listing(repos: Array<{ repoId: string; fullName: string; admin: boolean }>) {
   return {
@@ -53,5 +54,34 @@ describe("repository chooser", () => {
     await user.click(screen.getByRole("button", { name: "Add repository" }));
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
     expect(register.mock.calls[0][0]).toBe(FIXTURE_WORKSPACE_ID);
+  });
+});
+
+describe("the limit of GitHub installations", () => {
+  async function connectButton(statuses: InstallationStatus[]) {
+    const api = createFixtureApi({ seeded: true });
+    vi.spyOn(api, "listInstallations").mockResolvedValue({
+      items: statuses.map((status, i) => ({
+        installationId: `${2001 + i}`,
+        accountLogin: "octo-dev",
+        accountType: "User",
+        status,
+        claimedAt: new Date(0).toISOString(),
+      })),
+    });
+    renderApp({ path: "/repositories/add", api });
+    return screen.findByRole("button", { name: /^Connect/ });
+  }
+
+  it("does not count installations that were removed on GitHub", async () => {
+    expect(await connectButton(["deleted", "deleted", "deleted", "active"])).toBeEnabled();
+  });
+
+  it("lets someone who removed all of them connect again", async () => {
+    expect(await connectButton(["deleted", "deleted", "deleted"])).toBeEnabled();
+  });
+
+  it("counts paused ones, as the server does", async () => {
+    expect(await connectButton(["active", "active", "paused"])).toBeDisabled();
   });
 });

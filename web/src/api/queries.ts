@@ -54,10 +54,18 @@ export function useMe() {
 
 // Query definitions shared by the page hooks and by prefetching, so a
 // prefetched entry is exactly what the page would have loaded.
+/**
+ * The server also lists installations that were removed on GitHub. They no
+ * longer count toward the workspace's limit and cannot be used again, so no
+ * screen gets to see them.
+ */
 function installationsQuery(api: DashboardApi, ws: string) {
   return queryOptions<InstallationDto[]>({
     queryKey: queryKeys.installations(ws),
-    queryFn: () => fetchAllPages((p) => api.listInstallations(ws, p)),
+    queryFn: async () => {
+      const all = await fetchAllPages((p) => api.listInstallations(ws, p));
+      return all.filter((i) => i.status !== "deleted");
+    },
   });
 }
 
