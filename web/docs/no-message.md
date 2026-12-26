@@ -13,7 +13,7 @@ Syncro ignored the event, or never got it. Check these in order:
 1. **Is it something Syncro posts?** Only pushes and four kinds of pull request events are. See [what is posted and what is not](messages.md#posted-and-not-posted).
 2. **Is it the watched branch?** Open [Repositories](/repositories) and compare the branch. The name must match exactly, including capital letters. For a pull request, the branch it is merged *into* counts.
 3. **Is the repository listed, and is it Active?** Events of a paused repository are ignored.
-4. **Can the app still see the repository?** On GitHub, open **Settings**, **Applications**, **Installed GitHub Apps** and choose **Configure** next to Syncro. The repository must be selected there.
+4. **Can the app still see the repository?** On GitHub, open **Settings**, **Applications**, **Installed GitHub Apps** and choose **Configure** next to **Syncro Relay**. The repository must be selected there.
 5. **Was the app removed and installed again?** Then Syncro has to learn about the new installation. [Connect it again](github-problems.md#github-did-not-send-me-back). Your branch and channel settings are kept.
 6. **Does the repository belong to an organization?** The person who connected it must still be an owner. If not, [nothing is sent](github-app.md#on-an-organization).
 

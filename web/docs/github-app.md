@@ -4,7 +4,7 @@ description: Install the app on your account or organization, and pick the repos
 updated: 2026-12-26
 ---
 
-Syncro learns about pushes and pull requests through a GitHub app. You install it once per account or organization and decide which repositories it can see.
+Syncro learns about pushes and pull requests through a GitHub app called **Syncro Relay**. You install it once per account or organization and decide which repositories it can see.
 
 ## What the app can see
 
@@ -33,7 +33,7 @@ Syncro checks once a day that the person who connected an organization is still 
 Which repositories Syncro can **see** is decided on GitHub:
 
 1. On GitHub, click your picture and open **Settings**, **Applications**, **Installed GitHub Apps**. For an organization, open the organization’s **Settings**, then **GitHub Apps**.
-2. Choose **Configure** next to Syncro.
+2. Choose **Configure** next to **Syncro Relay**.
 3. Change the selection under **Repository access** and save.
 
    ![Repository access on GitHub: Only select repositories is chosen, with one repository in the list. The Save button is below it.](../public/docs-images/github-repository-access.webp)

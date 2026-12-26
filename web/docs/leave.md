@@ -24,7 +24,7 @@ Open [Destinations](/destinations) and choose **Deactivate**. Every repository t
 ## Uninstall the GitHub app
 
 1. On GitHub, click your picture and open **Settings**, **Applications**, **Installed GitHub Apps**. For an organization, open the organization’s **Settings**, then **GitHub Apps**.
-2. Choose **Configure** next to Syncro.
+2. Choose **Configure** next to **Syncro Relay**.
 3. Scroll down and choose **Uninstall**.
 
 GitHub stops sending events to Syncro. Your settings and the last 30 days of activity are kept, so that you can come back. [Connect GitHub again](github-app.md#on-your-own-account) to continue.
