@@ -42,7 +42,7 @@ Use your browser’s search (Ctrl+F, or Command+F on a Mac) to find the words yo
 - **This GitHub installation is already connected to another Syncro workspace.** \
   [Find out which one](github-problems.md#already-connected-to-another-workspace).
 - **This GitHub account is already linked to another Syncro workspace.** \
-  You probably signed in to Syncro with another Google account before. [What to do](github-problems.md#already-connected-to-another-workspace).
+  You probably signed in to Syncro with another email address or Google account before. [What to do](github-problems.md#already-connected-to-another-workspace).
 - **This workspace already has the maximum of 3 GitHub installations.** \
   Uninstall the app from an account or organization you no longer need.
 - **Your GitHub installation was updated. To add repositories, start from Repositories in Syncro.** \
