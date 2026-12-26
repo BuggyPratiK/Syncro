@@ -52,7 +52,7 @@ export function SignInStart() {
   if (auth.isAuthenticated) return <Navigate to={PATHS.app} replace />;
   if (!automatic || auth.sessionEnded) return <SignInPage />;
   return (
-    <div className="signin-backdrop">
+    <div className="signin-backdrop signin-wait">
       <AppLoader label="Opening sign-in…" />
     </div>
   );

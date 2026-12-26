@@ -8,6 +8,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import "../styles.css";
 import { HomePage } from "./HomePage";
 import "./home.css";
+import lake from "./still/lake.webp";
 
 const root = document.getElementById("root")!;
 const page = (
@@ -20,3 +21,8 @@ if (root.firstElementChild) hydrateRoot(root, page);
 else createRoot(root).render(page);
 // Tells public/boot.js that the page does not need its plain form.
 root.setAttribute("data-started", "");
+
+// The way to the sign-in page opens on this picture. Loaded ahead, it is there with the first paint.
+window.addEventListener("load", () => {
+  new Image().src = lake;
+});

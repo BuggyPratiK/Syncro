@@ -468,9 +468,8 @@
    * Signed-out backdrop (the way to the sign-in page, never the dashboard):
    * the landing page's first scene, the same in both themes, so that the lake
    * stays where it is from the landing page to the hosted sign-in page
-   * (branding/logto-sign-in.css). It is the landing page's own picture, which
-   * most visitors have already loaded. The colour tokens are set for text on
-   * the water.
+   * (branding/logto-sign-in.css). The colour tokens are set for text on the
+   * water.
    *
    * The second selector paints app.html's own mark, before the app's code has
    * loaded; public/theme.js sets the attribute.
@@ -492,7 +491,19 @@
       background: var(--bg) url("./home/still/hero-wide.webp") 60% 50% / cover no-repeat;
     }
   }
-  /* Wide screens: the loading mark waits where the hosted page has its form, clear of the scene's own mark. */
+  /*
+   * While the hosted page opens, the loading mark is the only mark: the same
+   * frame of the scene with nothing standing in the lake. Upright screens are
+   * too narrow for all of it and keep the moon, with its light clear of the mark.
+   */
+  .signin-wait,
+  :root[data-sign-in] body:has(#first-paint) {
+    background: var(--bg) url("./home/still/lake.webp") 83% 50% / cover no-repeat;
+    @media (min-aspect-ratio: 1) {
+      background-position: 60% 50%;
+    }
+  }
+  /* Wide screens: the loading mark waits where the hosted page has its form. */
   @media (min-width: 1100px) {
     .signin-backdrop > .loading-appear,
     :root[data-sign-in] #first-paint {
