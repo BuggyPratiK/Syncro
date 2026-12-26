@@ -3,23 +3,27 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import { useMe } from "../api/queries";
 import { PlainLayout } from "../components/Shell";
-import { ErrorLine, LoadingRows } from "../components/ui";
+import { ErrorLine } from "../components/ui";
 import { PATHS } from "../paths";
 
 const WorkspaceContext = createContext<WorkspaceMembershipDto | null>(null);
 
 /**
  * Resolves the signed-in user's workspace. Users without a profile or
- * workspace are sent to onboarding, which creates them.
+ * workspace are sent to onboarding, which creates them. `loading` stands in
+ * for the screen until the workspace is known; if it is the screen itself, that
+ * screen stays mounted when the workspace arrives.
  */
-export function WorkspaceGate({ children }: { children: ReactNode }) {
+export function WorkspaceGate({
+  children,
+  loading,
+}: {
+  children: ReactNode;
+  loading: ReactNode;
+}) {
   const me = useMe();
   if (me.isPending) {
-    return (
-      <PlainLayout>
-        <LoadingRows rows={3} />
-      </PlainLayout>
-    );
+    return <WorkspaceContext.Provider value={null}>{loading}</WorkspaceContext.Provider>;
   }
   if (me.isError) {
     return (
@@ -31,6 +35,11 @@ export function WorkspaceGate({ children }: { children: ReactNode }) {
   const membership = me.data.workspaces[0];
   if (!me.data.profile || !membership) return <Navigate to={PATHS.onboarding} replace />;
   return <WorkspaceContext.Provider value={membership}>{children}</WorkspaceContext.Provider>;
+}
+
+/** For the page frame, which is also drawn while the workspace is being read. */
+export function useOptionalWorkspace(): WorkspaceMembershipDto | null {
+  return useContext(WorkspaceContext);
 }
 
 export function useWorkspace(): WorkspaceMembershipDto {

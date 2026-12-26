@@ -2,8 +2,12 @@ import { useRef, ViewTransition, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
+import { ArrowLeftIcon } from "./icons";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { useWorkspace } from "../workspace/workspace-context";
+import { useOptionalWorkspace } from "../workspace/workspace-context";
+
+/** The mark's route, from the outlined node to the accent one. */
+export const SYNCRO_ROUTE = "M395 718.5H732.5V512H291.5V305.5H645";
 
 /**
  * Syncro mark: a squared-off "S" route joining an outlined node (bottom left)
@@ -15,7 +19,7 @@ export function SyncroMark({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="216 232 576 576" aria-hidden="true" focusable="false">
       <path
-        d="M645 305.5H291.5V512H732.5V718.5H395"
+        d={SYNCRO_ROUTE}
         fill="none"
         stroke="var(--ink)"
         strokeWidth="45"
@@ -58,15 +62,24 @@ function navClass({ isActive }: { isActive: boolean }): string {
 
 /**
  * Pointer-over and focus handlers that load a screen's data before the click.
- * Reads only; see usePrefetchScreen.
+ * Reads only; see usePrefetchScreen. They do nothing until the workspace is
+ * known: the frame is drawn before that.
  */
 function usePrefetchHandlers() {
-  const { workspaceId } = useWorkspace();
-  const prefetch = usePrefetchScreen(workspaceId);
+  const prefetch = usePrefetchScreen(useOptionalWorkspace()?.workspaceId);
   return (screen: (typeof NAV)[number]["screen"]) => ({
     onPointerEnter: () => prefetch(screen),
     onFocus: () => prefetch(screen),
   });
+}
+
+export function BackToRepositories() {
+  return (
+    <Link className="text-action tap-target back-action" to={PATHS.repositories}>
+      <ArrowLeftIcon size={16} />
+      <span>Back to Repositories</span>
+    </Link>
+  );
 }
 
 export function LegalLinks() {

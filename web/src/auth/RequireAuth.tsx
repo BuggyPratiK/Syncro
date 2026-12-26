@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
+import { AppLoader } from "../components/loading";
 import { PlainLayout } from "../components/Shell";
-import { LoadingRows } from "../components/ui";
 import { useDocumentTitle } from "../lib/use-document-title";
 import { useAuth } from "./auth-context";
 
@@ -19,13 +19,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       </PlainLayout>
     );
   }
-  if (auth.isLoading) {
-    return (
-      <PlainLayout>
-        <LoadingRows rows={2} />
-      </PlainLayout>
-    );
-  }
+  // Not the page frame: the visitor may turn out to be signed out.
+  if (auth.isLoading) return <AppLoader />;
   if (!auth.isAuthenticated) return <SignInPage />;
   return <>{children}</>;
 }

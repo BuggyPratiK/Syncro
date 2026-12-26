@@ -19,13 +19,16 @@ import { useDeliveries } from "../api/queries";
 import { Button } from "../components/Button";
 import { CopyButton } from "../components/CopyButton";
 import { ArrowClockwiseIcon } from "../components/icons";
+import { ActivitySkeleton, DeliveryListHead, ReservedAction } from "../components/loading";
 import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
-import { EmptyState, ErrorLine, LoadingRows, PageHeader, SuccessLine } from "../components/ui";
+import { EmptyState, ErrorLine, PageHeader, SuccessLine } from "../components/ui";
 import { copyText } from "../lib/clipboard";
+import { DELIVERY_GRID } from "../lib/delivery-grid";
 import { describeEvent, formatRelative, formatTime, formatUtc } from "../lib/format";
 import { turnOnce } from "../lib/motion";
 import { deliveryStatus } from "../lib/status";
+import { useLoading } from "../lib/use-loading";
 import { useNow } from "../lib/use-now";
 import { useWorkspace } from "../workspace/workspace-context";
 
@@ -33,9 +36,23 @@ import { useWorkspace } from "../workspace/workspace-context";
 const SHORT_ID = 8;
 const KEY_NOTE_MS = 1200;
 
+export function ActivityIntro() {
+  return (
+    <>
+      <p className="mt-2 text-[13px] text-mu">
+        GitHub events Syncro processed for your repositories, newest first. Events Syncro ignores
+        (for example on unwatched branches) aren’t listed.
+      </p>
+      {/* Phones have no room beside Refresh: the "Updated" line's slot. */}
+      <div aria-hidden="true" className="h-7 sm:hidden" />
+    </>
+  );
+}
+
 export function ActivityPage() {
   const { workspaceId } = useWorkspace();
   const deliveries = useDeliveries(workspaceId);
+  const { loading, arriving } = useLoading(deliveries.isPending);
   const now = useNow();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
@@ -95,15 +112,12 @@ export function ActivityPage() {
               Refresh
             </Button>
           </div>
+        ) : deliveries.isPending ? (
+          <ReservedAction label="Refresh" />
         ) : null
       }
     >
-      <p className="mt-2 text-[13px] text-mu">
-        GitHub events Syncro processed for your repositories, newest first. Events Syncro ignores
-        (for example on unwatched branches) aren’t listed.
-      </p>
-      {/* Phones have no room beside Refresh: the "Updated" line's slot. */}
-      <div aria-hidden="true" className="h-7 sm:hidden" />
+      <ActivityIntro />
       {refreshError ? (
         <div className="mt-3">
           <ErrorLine error={refreshError} onRetry={() => void refresh()} />
@@ -112,11 +126,11 @@ export function ActivityPage() {
     </PageHeader>
   );
 
-  if (deliveries.isPending) {
+  if (loading || deliveries.isPending) {
     return (
       <Shell>
         {header}
-        <LoadingRows />
+        <ActivitySkeleton />
       </Shell>
     );
   }
@@ -205,20 +219,12 @@ export function ActivityPage() {
   return (
     <Shell>
       {header}
-      <div
-        aria-hidden="true"
-        className="hidden gap-4 border-b border-ink py-2 md:grid md:grid-cols-[96px_80px_190px_1fr_130px]"
-      >
-        <span className="label md:col-span-2">Time / ID</span>
-        <span className="label">Repository</span>
-        <span className="label">Event</span>
-        <span className="label">Status</span>
-      </div>
+      <DeliveryListHead />
       <ol
         ref={listRef}
         aria-label="Deliveries"
         onKeyDown={onListKey}
-        className="border-t border-ink md:border-t-0"
+        className={`border-t border-ink md:border-t-0 ${arriving ? "arrive" : ""}`}
       >
         {items.map((d) => (
           <DeliveryRow
@@ -293,12 +299,7 @@ function DeliveryRow({
         aria-controls={detailsId}
         data-row-toggle={delivery.deliveryId}
         data-expanded={open || undefined}
-        className={[
-          "row-bar grid w-full grid-cols-[auto_1fr_auto] gap-x-2 gap-y-1 py-2.75 text-left active:bg-sf",
-          "[grid-template-areas:'event_event_time'_'id_repo_repo'_'status_status_status']",
-          "md:grid-cols-[96px_80px_190px_1fr_130px] md:gap-x-4",
-          "md:[grid-template-areas:'time_id_repo_event_status']",
-        ].join(" ")}
+        className={`row-bar active:bg-sf ${DELIVERY_GRID}`}
       >
         <time
           dateTime={delivery.receivedAt}

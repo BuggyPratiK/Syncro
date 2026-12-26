@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { queryKeys } from "../api/queries";
 import { createFixtureApi } from "../dev/fixture-api";
 import { renderApp } from "../test/render";
 
@@ -14,8 +15,11 @@ const READS = new Set([
 
 async function openAccount() {
   const api = createFixtureApi({ seeded: true });
-  renderApp({ path: "/account", api });
+  const { queryClient } = renderApp({ path: "/account", api });
   await screen.findByRole("heading", { name: "Account" });
+  // The page is drawn before the workspace is known; prefetching starts after.
+  await waitFor(() => expect(queryClient.getQueryData(queryKeys.me)).toBeDefined());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   return api;
 }
 

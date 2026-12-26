@@ -22,11 +22,11 @@ import {
 } from "../api/queries";
 import { Button } from "../components/Button";
 import { PlusIcon } from "../components/icons";
+import { PanelSkeleton, PickerListSkeleton } from "../components/loading";
 import { StatusMark } from "../components/StatusMark";
 import {
   ErrorLine,
   Field,
-  LoadingRows,
   RollingNumber,
   SectionHeader,
   Select,
@@ -53,7 +53,7 @@ export function RepoPicker({
   const listing = useListing();
   const installations = useInstallations(workspaceId);
 
-  if (installations.isPending) return <LoadingRows rows={3} />;
+  if (installations.isPending) return listing ? <PickerListSkeleton /> : <PanelSkeleton />;
   if (installations.isError) {
     return <ErrorLine error={installations.error} onRetry={() => void installations.refetch()} />;
   }
@@ -110,7 +110,7 @@ function ListingChooser({
   arrived: boolean;
 }) {
   const repos = useRepos(workspaceId);
-  if (repos.isPending) return <LoadingRows rows={4} />;
+  if (repos.isPending) return <PickerListSkeleton />;
   if (repos.isError) return <ErrorLine error={repos.error} onRetry={() => void repos.refetch()} />;
   const activeIds = new Set(repos.data.filter((r) => r.isActive).map((r) => r.repoId));
   return (

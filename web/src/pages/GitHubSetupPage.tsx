@@ -13,8 +13,9 @@ import { Link, useNavigate } from "react-router";
 import { ArrowLeftIcon } from "../components/icons";
 import { useApi } from "../api/api-context";
 import { queryKeys, useMe } from "../api/queries";
+import { GitHubCheck } from "../components/loading";
 import { PlainLayout } from "../components/Shell";
-import { ErrorLine, LoadingRows } from "../components/ui";
+import { ErrorLine } from "../components/ui";
 import { setListing } from "../github/listing-store";
 import { takeAuthorizeInstallation } from "../github/pending-authorize";
 import type { GitHubReturnState } from "../github/return-state";
@@ -152,7 +153,7 @@ export function GitHubSetupPage() {
           ) : noWorkspace ? (
             <ErrorLine message="Finish creating your workspace first." />
           ) : outcome.status === "working" ? (
-            <LoadingRows rows={1} />
+            <GitHubCheck />
           ) : outcome.status === "failed" ? (
             <ErrorLine error={outcome.error} />
           ) : (
