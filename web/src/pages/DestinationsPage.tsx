@@ -24,10 +24,11 @@ import { ApiError, describeError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
-import { Shell, Wordmark } from "../components/Shell";
+import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { PauseMark, PlusIcon, PulseMark } from "../components/icons";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
+import { Wordmark } from "../components/Wordmark";
 import {
   ConfirmDialog,
   DiscardChangesDialog,

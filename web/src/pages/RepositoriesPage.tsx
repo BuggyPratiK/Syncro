@@ -36,7 +36,7 @@ import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/querie
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { BellSlashMark, PlusIcon, PulseMark } from "../components/icons";
-import { Shell, Wordmark } from "../components/Shell";
+import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import {
   DiscardChangesDialog,
@@ -49,6 +49,7 @@ import {
   Select,
   SuccessLine,
 } from "../components/ui";
+import { Wordmark } from "../components/Wordmark";
 import { repoStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
