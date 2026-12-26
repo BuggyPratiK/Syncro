@@ -6,7 +6,7 @@
 
 const SLOT = "<!--home-->";
 const ADDRESS_SLOT = "<!--address-->";
-const DOCS_SLOT = "<!--docs-->";
+const PAGE_SLOT = "<!--page-->";
 const ABOUT_SLOT = "<!--about-->";
 /** public/share.jpg, in pixels. */
 const SHARE = { file: "share.jpg", width: 1200, height: 630, alt: "Syncro: a lit stone mark on a dark lake under the moon." };
@@ -52,13 +52,20 @@ function escapeHtml(text) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 }
 
-/** Puts a rendered docs page into the built template, with what search engines and link previews show about it. */
-export function fillDocs(template, { path, title, description, html: page }, host) {
-  for (const slot of [ABOUT_SLOT, DOCS_SLOT]) {
-    if (template.split(slot).length !== 2) throw new Error(`docs.html must contain ${slot} exactly once`);
+/**
+ * Puts a rendered static page into the built template, with what search engines and link previews show about it.
+ *
+ * @param {string} template
+ * @param {{ path: string, tab: string, title: string, description: string, html: string, hidden?: boolean }} page
+ * @param {string} [host]
+ */
+export function fillStatic(template, { path, tab, title, description, html: page, hidden }, host) {
+  for (const slot of [ABOUT_SLOT, PAGE_SLOT]) {
+    if (template.split(slot).length !== 2) throw new Error(`page.html must contain ${slot} exactly once`);
   }
   const about = [
-    `<title>${escapeHtml(title)} · Syncro docs</title>`,
+    ...(hidden ? [`<meta name="robots" content="noindex" />`] : []),
+    `<title>${escapeHtml(tab)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
     `<meta property="og:type" content="article" />`,
     `<meta property="og:site_name" content="Syncro" />`,
@@ -69,8 +76,8 @@ export function fillDocs(template, { path, title, description, html: page }, hos
   // Functions, so that "$" in the text is not read as a replacement pattern.
   const html = template
     .replace(ABOUT_SLOT, () => about)
-    .replace(ADDRESS_SLOT, () => addressTags(host, path))
-    .replace(DOCS_SLOT, () => page);
+    .replace(ADDRESS_SLOT, () => (hidden ? "" : addressTags(host, path)))
+    .replace(PAGE_SLOT, () => page);
   const inline = findInlineCode(html);
   if (inline.length > 0) throw new Error(`${path} contains code its security policy blocks: ${inline.join(", ")}`);
   return html;

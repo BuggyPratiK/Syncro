@@ -11,7 +11,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { DELIVERY_GRID } from "../lib/delivery-grid";
 import { staggerDelay } from "../lib/motion";
 import { useWaitElapsed } from "../lib/use-loading";
-import { PlainLayout, Shell } from "./Shell";
+import { PlainLayout } from "./PlainLayout";
+import { Shell } from "./Shell";
 import { PageHeader, SectionHeader } from "./ui";
 import { SYNCRO_ROUTE } from "./Wordmark";
 

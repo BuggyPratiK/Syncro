@@ -1,8 +1,9 @@
 /**
  * Second half of the production build: renders the landing page to HTML and
- * writes it into dist/index.html, and each docs page into a folder of its own
- * (dist/docs/<name>/index.html, served as /docs/<name>), so their text exists
- * without JavaScript.
+ * writes it into dist/index.html, and each static page (docs, privacy, terms)
+ * into a folder of its own (dist/docs/<name>/index.html, served as
+ * /docs/<name>), so their text exists without JavaScript. Vercel answers every
+ * unknown address with dist/404.html and the status 404.
  *
  * The build fails if a finished page contains inline code. The Content
  * Security Policy would block it, and only in production.
@@ -18,7 +19,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fillDocs, fillPage, missingFiles } from "./fill-page.mjs";
+import { fillPage, fillStatic, missingFiles } from "./fill-page.mjs";
 
 const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 if (process.env.VERCEL_ENV === "production" && !host) {
@@ -41,7 +42,7 @@ await build({
     rolldownOptions: { output: { entryFileNames: "[name].mjs" } },
   },
 });
-const { renderDocs, renderHome } = await import(pathToFileURL(join(out, "prerender.mjs")).href);
+const { renderHome, renderNotFound, renderSite } = await import(pathToFileURL(join(out, "prerender.mjs")).href);
 const write = (file, html) => {
   const missing = missingFiles(html, (path) => existsSync(join(dist, path)));
   if (missing.length > 0) throw new Error(`${file} names files the build does not have: ${missing.join(", ")}`);
@@ -51,11 +52,12 @@ const write = (file, html) => {
 
 write("index.html", fillPage(readFileSync(join(dist, "index.html"), "utf8"), renderHome(), host));
 
-const docs = renderDocs({ drafts: false });
-const template = readFileSync(join(dist, "docs.html"), "utf8");
-for (const page of docs) write(join(page.path, "index.html"), fillDocs(template, page, host));
+const site = renderSite({ drafts: false });
+const template = readFileSync(join(dist, "page.html"), "utf8");
+for (const page of site) write(join(page.path, "index.html"), fillStatic(template, page, host));
+write("404.html", fillStatic(template, renderNotFound(), host));
 // Only a template: left in place, it would be served as an empty page.
-rmSync(join(dist, "docs.html"));
+rmSync(join(dist, "page.html"));
 
 rmSync(out, { recursive: true, force: true });
-console.log(`Landing page and ${docs.length} docs page(s) rendered into dist`);
+console.log(`Landing page and ${site.length} static page(s) rendered into dist`);

@@ -5,15 +5,14 @@
  */
 
 import type { ReactNode } from "react";
-import { PlainLayout } from "../components/Shell";
-import { useDocumentTitle } from "../lib/use-document-title";
+import { PlainLayout } from "../components/PlainLayout";
 import { LINKS } from "../links";
+import { PATHS } from "../paths";
 
 const OPERATOR = "Pratik Mahajan";
 const UPDATED = { iso: "2026-12-24", text: "24 December 2026" };
 
 function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
-  useDocumentTitle(title);
   return (
     <PlainLayout>
       <article className="max-w-155 leading-relaxed">
@@ -205,7 +204,7 @@ export function TermsPage() {
       <Section title="Your content">
         <p>
           Your code, commits and messages stay yours. You allow Syncro to process them only as far as needed to provide the service.
-          The <a className="text-action" href="/privacy">privacy notice</a> says what is stored.
+          The <a className="text-action" href={PATHS.privacy}>privacy notice</a> says what is stored.
         </p>
       </Section>
       <Section title="The source code">

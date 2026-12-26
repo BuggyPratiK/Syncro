@@ -4,7 +4,27 @@
   "installCommand": "npm ci --prefix web",
   "buildCommand": "npm --prefix web run build:vercel",
   "outputDirectory": "web/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/app.html" }],
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "__VERCEL_APP_HOST__" }],
+      "destination": "https://__PRODUCTION_HOST__/:path*",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    { "source": "/app", "destination": "/app.html" },
+    { "source": "/sign-in", "destination": "/app.html" },
+    { "source": "/callback", "destination": "/app.html" },
+    { "source": "/github/setup", "destination": "/app.html" },
+    { "source": "/onboarding", "destination": "/app.html" },
+    { "source": "/repositories", "destination": "/app.html" },
+    { "source": "/repositories/add", "destination": "/app.html" },
+    { "source": "/activity", "destination": "/app.html" },
+    { "source": "/destinations", "destination": "/app.html" },
+    { "source": "/account", "destination": "/app.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

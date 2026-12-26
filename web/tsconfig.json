@@ -18,6 +18,8 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
+    // Node runs the build scripts and the Vite configuration itself, and needs the extension.
+    "allowImportingTsExtensions": true,
     "paths": {
       "@contracts": ["../src/contracts/index.ts"],
       "@contracts/*": ["../src/contracts/*"],

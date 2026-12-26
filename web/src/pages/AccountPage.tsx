@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useAuth } from "../auth/auth-context";
-import { LegalLinks, Shell } from "../components/Shell";
+import { SiteLinks } from "../components/PlainLayout";
+import { Shell } from "../components/Shell";
 import { PageHeader, SectionHeader } from "../components/ui";
 import { useThemePreference } from "../lib/theme";
 import type { ThemePreference } from "../lib/theme-store";
@@ -60,7 +61,7 @@ export function AccountPage() {
         </section>
 
         <div className="lg:hidden">
-          <LegalLinks />
+          <SiteLinks />
         </div>
       </div>
     </Shell>

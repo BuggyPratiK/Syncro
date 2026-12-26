@@ -1,10 +1,12 @@
 /**
  * Checks `vercel.json` before a build.
  *
- * Always: every address without a file of its own is served by the app's page
- * (`/` is the landing page), the security headers are present and both Content Security Policies
- * (production host, every other host) keep the required directives and never
- * allow inline or eval script, wildcards or other relaxations.
+ * Always: exactly the app's addresses are served by its page, so that any other
+ * address without a file is a real "not found"; every page has one address,
+ * without a slash at the end; the project's vercel.app address leads to the
+ * production host; the security headers are present; and both Content Security
+ * Policies (production host, every other host) keep the required directives and
+ * never allow inline or eval script, wildcards or other relaxations.
  *
  * On Vercel (`VERCEL_ENV` is set) it also fails the build while any
  * `__PLACEHOLDER__` remains, and when the policy for this deployment does not
@@ -16,6 +18,7 @@
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { APP_PATHS } from "../src/paths.ts";
 
 const REQUIRED = {
   "default-src": ["'self'"],
@@ -61,9 +64,11 @@ export function checkVercelConfig(config, env = {}) {
   const rules = config.headers ?? [];
 
   const rewrites = config.rewrites ?? [];
-  if (rewrites.length !== 1 || rewrites[0].source !== "/(.*)" || rewrites[0].destination !== "/app.html") {
-    problems.push("the only rewrite must send /(.*) to /app.html");
+  const sources = rewrites.map((r) => r.source);
+  if (sources.toSorted().join() !== APP_PATHS.toSorted().join() || rewrites.some((r) => r.destination !== "/app.html")) {
+    problems.push("the rewrites must send exactly the app's addresses (APP_PATHS in src/paths.ts) to /app.html");
   }
+  if (config.trailingSlash !== false) problems.push("trailingSlash must be false, or every page has two addresses");
 
   const all = rules.find((r) => r.source === "/(.*)" && !r.has && !r.missing);
   if (!all) problems.push("missing the header rule for every path");
@@ -104,6 +109,12 @@ export function checkVercelConfig(config, env = {}) {
     const prodHost = production.has.find((c) => c.type === "host").value;
     const otherHost = others.missing.find((c) => c.type === "host").value;
     if (prodHost !== otherHost) problems.push("the production and preview host conditions must name the same host");
+    const redirects = config.redirects ?? [];
+    const from = redirects[0]?.has?.find((c) => c.type === "host")?.value;
+    const toProduction = from && from !== prodHost && redirects[0].destination === `https://${prodHost}/:path*`;
+    // A site without a domain of its own lives at its vercel.app address, and has nothing to redirect.
+    const wanted = prodHost.endsWith(".vercel.app") ? redirects.length === 0 : redirects.length === 1 && toProduction;
+    if (!wanted) problems.push("the only redirect must send the vercel.app address to the production host");
   }
 
   if (env.VERCEL_ENV) {

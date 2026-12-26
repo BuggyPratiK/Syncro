@@ -1,4 +1,4 @@
-/** Build-time entry of the docs: every page as HTML, for scripts/prerender.mjs and the development server. */
+/** Build-time entry of the docs: every page as HTML, for ../site/prerender.tsx. */
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { DocsLayout } from "./DocsLayout";

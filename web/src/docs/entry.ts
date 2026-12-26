@@ -1,11 +1,12 @@
 /**
- * Browser script of the docs pages, which are complete without it. It runs the
+ * Browser script of the static pages, which are complete without it. It runs the
  * theme switch, hidden until this has set it to the theme on screen, and
  * scrolls the menu to the current page where the menu is taller than the screen.
+ *
+ * The styles are linked in page.html and not imported here: a page would show
+ * without them until this script has run.
  */
 
-import "../styles.css";
-import "./docs.css";
 import { applySavedTheme, isDark, setThemePreference, subscribeToSystemTheme, subscribeToTheme } from "../lib/theme-store";
 
 applySavedTheme();

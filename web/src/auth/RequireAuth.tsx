@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AppLoader } from "../components/loading";
-import { PlainLayout } from "../components/Shell";
+import { PlainLayout } from "../components/PlainLayout";
 import { useDocumentTitle } from "../lib/use-document-title";
 import { useAuth } from "./auth-context";
 

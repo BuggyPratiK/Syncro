@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router";
 import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
 import { ArrowLeftIcon } from "./icons";
+import { SiteLinks } from "./PlainLayout";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { Wordmark } from "./Wordmark";
 import { useOptionalWorkspace } from "../workspace/workspace-context";
@@ -37,19 +38,6 @@ export function BackToRepositories() {
       <ArrowLeftIcon size={16} />
       <span>Back to Repositories</span>
     </Link>
-  );
-}
-
-export function LegalLinks() {
-  return (
-    <p className="flex gap-3 text-[12px] text-mu">
-      <Link className="text-action" to={PATHS.privacy}>
-        Privacy
-      </Link>
-      <Link className="text-action" to={PATHS.terms}>
-        Terms
-      </Link>
-    </p>
   );
 }
 
@@ -95,7 +83,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="flex flex-col items-start gap-4">
           <ThemeSwitch />
-          <LegalLinks />
+          <SiteLinks />
         </div>
       </aside>
 
@@ -148,28 +136,6 @@ export function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-    </div>
-  );
-}
-
-/**
- * Minimal layout for pages outside the signed-in app (sign-in, onboarding,
- * legal, callbacks). `aside` sits in the wordmark bar: at the right on wide
- * screens, under the wordmark on phones.
- */
-export function PlainLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
-  return (
-    <div className="mx-auto flex min-h-screen max-w-245 flex-col px-5 py-6 sm:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-ink pb-4">
-        <a href={PATHS.home} aria-label="Syncro home" className="hit-area">
-          <Wordmark />
-        </a>
-        {aside ? <div className="w-full lg:w-auto">{aside}</div> : null}
-      </header>
-      <main className="flex-1 py-8">{children}</main>
-      <footer className="border-t border-ru pt-4">
-        <LegalLinks />
-      </footer>
     </div>
   );
 }

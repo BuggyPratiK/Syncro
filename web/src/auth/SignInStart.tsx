@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router";
-import { PlainLayout } from "../components/Shell";
+import { PlainLayout } from "../components/PlainLayout";
 import { PATHS } from "../paths";
 import { useAuth } from "./auth-context";
 import { SignInPage } from "./RequireAuth";
@@ -23,24 +23,18 @@ function isFreshVisit(): boolean {
   return !entry || (entry as PerformanceNavigationTiming).type === "navigate";
 }
 
-/**
- * `tried` is kept by the app, because this page forgets everything when the
- * visitor opens Privacy or Terms, and the browser reports a return from there
- * as the same visit.
- */
-export function SignInStart({ tried, onTry }: { tried: boolean; onTry: () => void }) {
+export function SignInStart() {
   const auth = useAuth();
   const { signIn } = auth;
-  const [automatic, setAutomatic] = useState(() => !tried && isFreshVisit());
+  const [automatic, setAutomatic] = useState(isFreshVisit);
   const started = useRef(false);
   const ready = automatic && !auth.isAuthenticated && !auth.isLoading && !auth.isSigningOut && !auth.sessionEnded;
 
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
-    onTry();
     signIn();
-  }, [ready, signIn, onTry]);
+  }, [ready, signIn]);
 
   useEffect(() => {
     const giveUp = window.setTimeout(() => setAutomatic(false), GIVE_UP_MS);

@@ -5,8 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Connect, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
-import { fillDocs } from "./scripts/fill-page.mjs";
-import type { RenderedPage } from "./src/docs/prerender";
+import { fillStatic } from "./scripts/fill-page.mjs";
+import { APP_PATHS } from "./src/paths.ts";
 
 // The API contract lives in the backend tree and is the only backend code the
 // web app may import (enforced by the lint configuration).
@@ -21,49 +21,54 @@ const wslWindowsDrive =
 const webDir = fileURLToPath(new URL(".", import.meta.url));
 
 /**
- * `/` is the landing page (index.html), the addresses of the docs are pages of
- * their own, and every other address is the dashboard app (app.html), as the
- * build output and the rewrite in vercel.json do in production. Requests for
+ * Answers addresses as the build output and vercel.json do in production: `/`
+ * is the landing page (index.html), static pages are pages of their own, the
+ * app's addresses get app.html and everything else is "not found". Requests for
  * files and Vite's own modules pass through.
  */
 function sitePages(): Plugin {
-  const docsAddress = (url: string) => {
-    const path = url.split("?")[0].replace(/\/$/, "");
-    return path === "/docs" || path.startsWith("/docs/") ? path : null;
-  };
-  const app: Connect.NextHandleFunction = (req, _res, next) => {
+  /** The address, if a browser is opening a page other than `/`. */
+  const pageAddress = (req: Connect.IncomingMessage) => {
     const path = (req.url ?? "/").split("?")[0];
     const wantsPage = req.headers.accept?.includes("text/html") ?? false;
-    if (wantsPage && path !== "/" && !path.startsWith("/@") && !/\.\w+$/.test(path)) req.url = "/app.html";
-    next();
+    return wantsPage && path !== "/" && !path.startsWith("/@") && !/\.\w+$/.test(path) ? path.replace(/\/$/, "") : null;
   };
   return {
     name: "syncro:site-pages",
     configureServer(server) {
       // Rendered on each request, drafts included, so an edited page shows after a reload.
       server.middlewares.use(async (req, res, next) => {
-        const path = docsAddress(req.url ?? "/");
+        const path = pageAddress(req);
         if (path === null) return next();
+        if (APP_PATHS.includes(path)) {
+          req.url = "/app.html";
+          return next();
+        }
         try {
-          const docs = (await server.ssrLoadModule("/src/docs/prerender.tsx")) as typeof import("./src/docs/prerender");
-          const page: RenderedPage | undefined = docs.renderDocs({ drafts: true }).find((p) => p.path === path);
-          if (!page) return next();
-          const template = readFileSync(`${webDir}docs.html`, "utf8");
+          const site = (await server.ssrLoadModule("/src/site/prerender.tsx")) as typeof import("./src/site/prerender");
+          const found = site.renderSite({ drafts: true }).find((page) => page.path === path);
+          const template = readFileSync(`${webDir}page.html`, "utf8");
+          res.statusCode = found ? 200 : 404;
           res.setHeader("Content-Type", "text/html");
-          res.end(await server.transformIndexHtml(path, fillDocs(template, page)));
+          res.end(await server.transformIndexHtml(path, fillStatic(template, found ?? site.renderNotFound())));
         } catch (error) {
           next(error);
         }
       });
-      server.middlewares.use(app);
     },
     configurePreviewServer(server) {
-      server.middlewares.use((req, _res, next) => {
-        const path = docsAddress(req.url ?? "/");
-        if (path !== null && existsSync(`${webDir}dist${path}/index.html`)) req.url = `${path}/index.html`;
+      server.middlewares.use((req, res, next) => {
+        const path = pageAddress(req);
+        if (path === null) return next();
+        if (APP_PATHS.includes(path)) req.url = "/app.html";
+        else if (existsSync(`${webDir}dist${path}/index.html`)) req.url = `${path}/index.html`;
+        else {
+          res.statusCode = 404;
+          res.setHeader("Content-Type", "text/html");
+          return res.end(readFileSync(`${webDir}dist/404.html`));
+        }
         next();
       });
-      server.middlewares.use(app);
     },
   };
 }
@@ -88,7 +93,7 @@ export default defineConfig({
     target: "es2022",
     sourcemap: false,
     rolldownOptions: {
-      input: ["index.html", "app.html", "docs.html"],
+      input: ["index.html", "app.html", "page.html"],
     },
   },
   test: {

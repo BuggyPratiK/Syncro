@@ -1,5 +1,5 @@
 import { useDocumentTitle } from "../lib/use-document-title";
-import { PlainLayout } from "./Shell";
+import { PlainLayout } from "./PlainLayout";
 
 /** Shown when the build is missing its public settings; lists names only. */
 export function ConfigMissing({ missing }: { missing: string[] }) {

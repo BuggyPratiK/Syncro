@@ -14,7 +14,7 @@ import { ArrowLeftIcon } from "../components/icons";
 import { useApi } from "../api/api-context";
 import { queryKeys, useMe } from "../api/queries";
 import { GitHubCheck } from "../components/loading";
-import { PlainLayout } from "../components/Shell";
+import { PlainLayout } from "../components/PlainLayout";
 import { ErrorLine } from "../components/ui";
 import { setListing } from "../github/listing-store";
 import { takeAuthorizeInstallation } from "../github/pending-authorize";
