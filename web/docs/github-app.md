@@ -34,6 +34,9 @@ Which repositories Syncro can **see** is decided on GitHub:
 
 1. On GitHub, click your picture and open **Settings**, **Applications**, **Installed GitHub Apps**. For an organization, open the organization’s **Settings**, then **GitHub Apps**.
 2. Choose **Configure** next to **Syncro Relay**.
+
+   ![The Installed GitHub Apps list on GitHub, with the Configure button next to Syncro Relay marked.](../public/docs-images/github-installed-apps.webp)
+
 3. Change the selection under **Repository access** and save.
 
    ![Repository access on GitHub: Only select repositories is chosen, with one repository in the list. The Save button is below it.](../public/docs-images/github-repository-access.webp)

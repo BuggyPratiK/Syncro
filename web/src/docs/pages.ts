@@ -60,6 +60,7 @@ export const PICTURES: Readonly<Record<string, { width: number; height: number }
   "discord-server-menu.webp": { width: 446, height: 421 },
   "discord-integrations.webp": { width: 1232, height: 964 },
   "discord-webhook.webp": { width: 876, height: 518 },
+  "github-installed-apps.webp": { width: 982, height: 305 },
   "github-repository-access.webp": { width: 1040, height: 520 },
 };
 /** How a page names a picture: as a path between the files, so that it also shows on GitHub. */
