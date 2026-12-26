@@ -266,6 +266,15 @@ describe("the theme", () => {
     expect(app).toContain('id="first-paint"');
   });
 
+  it("gives the hosted sign-in page the landing page's own picture, at an address that stays", () => {
+    const at = (...path: string[]) => readFileSync(join(process.cwd(), ...path));
+    expect(at("public", "sign-in.webp").equals(at("src", "home", "still", "hero-wide.webp"))).toBe(true);
+    const hosted = at("branding", "logto-sign-in.css").toString();
+    const files = [...hosted.matchAll(/url\("https:\/\/syncro\.pratikdev\.me\/([^"]+)"\)/g)].map((m) => m[1]!);
+    expect(files).toContain("sign-in.webp");
+    for (const file of files) expect(() => at("public", file)).not.toThrow();
+  });
+
   it("is changed by the switch, which is set before it is shown", async () => {
     localStorage.setItem("syncro.theme", "dark");
     show("x");

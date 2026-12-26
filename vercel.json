@@ -36,6 +36,10 @@
       ]
     },
     {
+      "source": "/fonts/(.*)",
+      "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
+    },
+    {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "syncro.pratikdev.me" }],
       "headers": [

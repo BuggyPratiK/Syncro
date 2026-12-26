@@ -466,11 +466,11 @@
 
   /*
    * Signed-out backdrop (the way to the sign-in page, never the dashboard):
-   * the landing page's night sky with the first light at its foot, the same in
-   * both themes, so that nothing flashes between the landing page and the
-   * hosted sign-in page (branding/logto-sign-in.css repeats these values). The
-   * colour tokens are set for text on that sky; muted text meets AA contrast
-   * even over the brightest part of the glow.
+   * the landing page's first scene, the same in both themes, so that the lake
+   * stays where it is from the landing page to the hosted sign-in page
+   * (branding/logto-sign-in.css). It is the landing page's own picture, which
+   * most visitors have already loaded. The colour tokens are set for text on
+   * the water.
    *
    * The second selector paints app.html's own mark, before the app's code has
    * loaded; public/theme.js sets the attribute.
@@ -478,20 +478,27 @@
   .signin-backdrop,
   :root[data-sign-in] body:has(#first-paint) {
     color-scheme: dark;
-    --bg: #0a162e;
+    --bg: #040a18;
     --ink: #ede6d8;
     --mu: #c9ccd4;
     --ru: #34435f;
     --ac: #f0795a;
     --on: #151310;
     color: var(--ink);
-    background-color: var(--bg);
-    background-image:
-      radial-gradient(
-        120% 60% at 50% 112% in oklab,
-        rgb(240 121 90 / 0.45), rgb(240 121 90 / 0.24) 32%, rgb(240 121 90 / 0.08) 62%, rgb(240 121 90 / 0)
-      ),
-      linear-gradient(in oklab, #030818, #0a162e 45%, #1c2d4a);
+    background:
+      url("./home/still/hero-tall.webp") 50% 300px / 100% auto no-repeat,
+      linear-gradient(#060d20, #19233f 300px, var(--bg) 300px);
+    @variant sm {
+      background: var(--bg) url("./home/still/hero-wide.webp") 60% 50% / cover no-repeat;
+    }
+  }
+  /* Wide screens: the loading mark waits where the hosted page has its form, clear of the scene's own mark. */
+  @media (min-width: 1100px) {
+    .signin-backdrop > .loading-appear,
+    :root[data-sign-in] #first-paint {
+      /* Centred over the 440px form: what is left of the row is padding. */
+      padding-right: calc(100% - 2 * (clamp(48px, 7vw, 136px) + 220px));
+    }
   }
   /* The space kept free for a scrollbar would show the theme's background as a stripe. */
   :root:has(.signin-backdrop),

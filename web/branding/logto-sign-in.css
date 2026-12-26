@@ -15,34 +15,50 @@
  * Logto's stylesheet can load after this one, so the few properties that
  * must win use !important.
  *
- * The night sky and the Paper and Ink colours are repeated here, because the
- * page cannot read Syncro's CSS variables. Keep them in step with
- * src/styles.css.
+ * The Paper and Ink colours are repeated here, because the page cannot read
+ * Syncro's CSS variables. Keep them in step with src/styles.css. The picture
+ * and the fonts come from the site (public/sign-in.webp, public/fonts);
+ * vercel.json lets other origins load the fonts. Without them the page falls
+ * back to a plain night colour and the system font.
  */
+
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://syncro.pratikdev.me/fonts/newsreader-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://syncro.pratikdev.me/fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("https://syncro.pratikdev.me/fonts/instrument-sans-latin-500-normal.woff2") format("woff2");
+}
 
 html[data-theme] body {
   /* Paper */
   --syncro-bg: #f3eee4;
-  --syncro-sf: #fbf8f2;
+  --syncro-ink: #1c1a17;
+  --syncro-sans: "Instrument Sans", system-ui, sans-serif;
+  background: #040a18 !important;
 }
 
 html[data-theme="dark"] body {
   /* Ink */
   --syncro-bg: #151310;
-  --syncro-sf: #1d1a16;
+  --syncro-ink: #ede6d8;
 }
 
-/* Desktop: the landing page's night, with the glow as the first light at its foot. */
+/* The landing page's first scene: the lake at night, with the Syncro mark standing in it. */
 html[data-theme] body.desktop {
   min-height: 100vh;
-  background-color: #0a162e !important;
-  background-image:
-    radial-gradient(
-      120% 60% at 50% 112% in oklab,
-      rgb(240 121 90 / 0.45), rgb(240 121 90 / 0.24) 32%, rgb(240 121 90 / 0.08) 62%, rgb(240 121 90 / 0)
-    ),
-    linear-gradient(in oklab, #030818, #0a162e 45%, #1c2d4a) !important;
-  background-attachment: fixed !important;
+  background: #040a18 url("https://syncro.pratikdev.me/sign-in.webp") 60% 50% / cover no-repeat fixed !important;
 }
 
 /* The scrolling layer over the body must stay see-through. */
@@ -50,27 +66,63 @@ html[data-theme] body.desktop {
   background: transparent !important;
 }
 
-/* Desktop card: Syncro's surface colour, lifted off the sky by a neutral shadow. */
+/* The same surface as the screens that follow. */
+#app main[class*="main"] {
+  background: var(--syncro-bg) !important;
+  box-shadow: none !important;
+}
 body.desktop #app main[class*="main"] {
-  background: var(--syncro-sf) !important;
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.35) !important;
+  width: 440px !important;
+  min-height: 0 !important;
+  padding: 24px 40px !important;
+  border-radius: 3px !important;
+}
+
+/* Wide screens: the form stands where the landing page has its headline, clear of the mark. */
+@media (min-width: 1100px) {
+  body.desktop #app main[class*="main"] {
+    align-self: flex-start;
+    margin-left: clamp(48px, 7vw, 136px) !important;
+  }
 }
 
 /*
- * Phones have no card. The same night ends in a sunrise that turns into the
- * plain page colour before the form starts, so there is no edge. It belongs to
- * the form's layer and scrolls away with it when the keyboard is open.
+ * Phones: the whole scene as a picture above the form. It scrolls with the
+ * form, and is lower when the on-screen keyboard leaves little room.
  */
-html[data-theme] body.mobile {
-  --syncro-sunrise: #6d4a58 60%, #c9826c 74%, #f2cbb5 88%;
-  background: var(--syncro-bg) !important;
+body.mobile {
+  --syncro-picture: min(60vw, 280px);
 }
-html[data-theme="dark"] body.mobile {
-  --syncro-sunrise: #4a3a48 60%, #6b4238 74%, #36241d 88%;
+@media (max-height: 600px) {
+  body.mobile {
+    --syncro-picture: 96px;
+  }
 }
 body.mobile #app main[class*="main"] {
-  padding-top: 136px !important;
-  background:
-    linear-gradient(in oklab, #030818, #0a162e 26%, #1c2d4a 44%, var(--syncro-sunrise), var(--syncro-bg))
-    top / 100% 156px no-repeat !important;
+  position: relative;
+  padding-top: calc(var(--syncro-picture) + 12px) !important;
+}
+body.mobile #app main[class*="main"]::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--syncro-picture);
+  background: #040a18 url("https://syncro.pratikdev.me/sign-in.webp") 50% 72% / cover no-repeat;
+  content: "";
+}
+
+/* Syncro's type and shapes: a serif title at the left edge, sans text, crisp corners. */
+#app :is(main, input, button, a, label, span, div) {
+  font-family: var(--syncro-sans) !important;
+}
+#app div[class$="header"],
+#app div[class*="branding-header"] {
+  align-items: flex-start !important;
+}
+#app div[class$="headline"] {
+  color: var(--syncro-ink);
+  font: 400 30px / 36px "Newsreader", Georgia, serif !important;
+  text-align: left !important;
+}
+#app :is(input, button[class*="_button"], fieldset) {
+  border-radius: 3px !important;
 }
