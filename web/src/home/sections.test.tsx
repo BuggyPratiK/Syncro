@@ -232,13 +232,14 @@ describe("links", () => {
     }
   });
 
-  it("lead from the footer to the project, its maker and the legal pages", async () => {
+  it("lead from the footer to the docs, the project, its maker and the legal pages", async () => {
     await open();
     const footer = within(screen.getByRole("navigation", { name: "Footer" }));
     const hrefs = Object.fromEntries(footer.getAllByRole("link").map((a) => [a.getAttribute("aria-label") ?? a.textContent, a.getAttribute("href")]));
     expect(hrefs).toEqual({
       "How it works": "#night",
       Setup: "#once",
+      Docs: "/docs",
       GitHub: LINKS.repository,
       "BuggyPratiK on X": LINKS.x,
       Contact: LINKS.contact,

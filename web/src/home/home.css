@@ -2781,7 +2781,7 @@ body {
   }
   .home .ftr nav {
     justify-content: flex-start;
-    max-width: 50vw;
+    max-width: 56vw;
     gap: 0 12px;
     font-size: 0.875rem;
   }
