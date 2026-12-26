@@ -77,19 +77,20 @@ export async function handlePushEvent(
     // Enrich commit data from GitHub API
     const summary = await enrichPushEvent(payload, installationId, deliveryId, deadline);
 
-    await dispatchPushNotification(summary, target, deadline);
+    const notSentReason = await dispatchPushNotification(summary, target, deadline);
 
-    await markDeliveryProcessed(deliveryId, stamp);
+    await markDeliveryProcessed(deliveryId, stamp, notSentReason);
 
     // Last, so that a commit that cannot be stored never holds back the
     // notification or makes a finished delivery look failed.
     await saveCommits(repoId, deliveryId, branch, summary.commits, target.repo.workspace_id, deadline);
 
-    logger.info("Push event processed successfully", {
+    logger.info(notSentReason ? "Push event finished without a message" : "Push event processed successfully", {
       workspaceId: stamp.workspaceId,
       repo: payload.repository.full_name,
       branch,
       commits: summary.commits.length,
+      reason: notSentReason,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);

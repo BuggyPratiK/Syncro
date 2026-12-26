@@ -73,15 +73,16 @@ export async function handlePullRequestEvent(
   try {
     await consumeEventLimit(target.repo.workspace_id);
 
-    await dispatchPullRequestNotification(payload, target, deliveryId, deadline);
+    const notSentReason = await dispatchPullRequestNotification(payload, target, deliveryId, deadline);
 
-    await markDeliveryProcessed(deliveryId, stamp);
+    await markDeliveryProcessed(deliveryId, stamp, notSentReason);
 
-    logger.info("PR event processed successfully", {
+    logger.info(notSentReason ? "PR event finished without a message" : "PR event processed successfully", {
       workspaceId: stamp.workspaceId,
       repo: payload.repository.full_name,
       number: payload.pull_request.number,
       action,
+      reason: notSentReason,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);

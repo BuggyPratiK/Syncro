@@ -149,6 +149,11 @@ beforeEach(() => {
   readerMode = "ok";
 });
 
+/** The delivery as the Activity screen receives it. */
+async function listed(w: World, deliveryId: string) {
+  return (await listDeliveries(w.ctx, { limit: 10 })).items.find((i) => i.deliveryId === deliveryId);
+}
+
 describe("workspace delivery path", () => {
   it("sends once, stamps the delivery into the workspace's history, and tags children", async () => {
     const w = await world();
@@ -269,12 +274,16 @@ describe("workspace delivery path", () => {
     expect(sends).toHaveLength(0);
   });
 
-  it("a repo without a destination is processed and stamped with zero targets", async () => {
+  it("a repo without a destination is processed and stamped with zero targets, and listed as not sent", async () => {
     const w = await world({ withDestination: false });
     const { deliveryId } = await deliver(pushBody(w));
     expect(sends).toHaveLength(0);
     expect(await delivery(deliveryId)).toMatchObject({ status: "processed", workspace_id: w.ctx.workspaceId });
     expect((await getDeliveryChildren(w.ctx, deliveryId))?.notifications).toEqual([]);
+    expect(await listed(w, deliveryId)).toMatchObject({
+      status: "failed",
+      errorMessage: "Not sent: this repository has no Discord destination",
+    });
   });
 
   it("a destination still pending its secret is never a target", async () => {
@@ -292,7 +301,7 @@ describe("workspace delivery path", () => {
     expect(sends).toHaveLength(0);
   });
 
-  it("when the URL cannot be read, records the notification as failed and sends nothing", async () => {
+  it("when the URL cannot be read, records the notification as failed, says so and sends nothing", async () => {
     const w = await world();
     readerMode = "secret_unavailable";
     const { deliveryId } = await deliver(pushBody(w));
@@ -300,12 +309,15 @@ describe("workspace delivery path", () => {
     expect(sends).toHaveLength(0);
     const children = await getDeliveryChildren(w.ctx, deliveryId);
     expect(children?.notifications).toEqual([expect.objectContaining({ status: "failed", errorMessage: "secret_unavailable" })]);
+    expect(await listed(w, deliveryId)).toMatchObject({
+      status: "failed",
+      errorMessage: "Not sent: the saved webhook URL could not be read",
+    });
   });
 
   it("after a temporary Discord failure, a redelivery sends the message once and clears the error", async () => {
     const w = await world();
     const body = pushBody(w);
-    const listed = async (id: string) => (await listDeliveries(w.ctx, { limit: 10 })).items.find((i) => i.deliveryId === id);
     // A wait longer than one run may take, so the sender gives up at once.
     (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "60" } }));
 
@@ -313,13 +325,13 @@ describe("workspace delivery path", () => {
 
     expect(status).toBe(500);
     expect(sends).toHaveLength(0);
-    expect(await listed(deliveryId)).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("temporary problem, status 429") });
+    expect(await listed(w, deliveryId)).toMatchObject({ status: "failed", errorMessage: expect.stringContaining("temporary problem, status 429") });
 
     expect((await deliver(body, deliveryId)).status).toBe(200);
     expect((await deliver(body, deliveryId)).status).toBe(200);
 
     expect(sends).toHaveLength(1);
-    const after = await listed(deliveryId);
+    const after = await listed(w, deliveryId);
     expect(after).toMatchObject({ status: "processed" });
     expect(after).not.toHaveProperty("errorMessage");
     const [notification] = (await getDeliveryChildren(w.ctx, deliveryId))!.notifications;
@@ -327,7 +339,7 @@ describe("workspace delivery path", () => {
     expect(notification).not.toHaveProperty("errorMessage");
   });
 
-  it("a permanent Discord failure is final: the delivery is processed and never sent again", async () => {
+  it("a permanent Discord failure is final: the delivery is processed, never sent again and listed with its reason", async () => {
     const w = await world();
     const body = pushBody(w);
     (global.fetch as jest.Mock).mockResolvedValueOnce(new Response("Bad Request", { status: 400 }));
@@ -338,6 +350,10 @@ describe("workspace delivery path", () => {
     expect(await delivery(deliveryId)).toMatchObject({ status: "processed" });
     await deliver(body, deliveryId);
     expect(sends).toHaveLength(0);
+    expect(await listed(w, deliveryId)).toMatchObject({
+      status: "failed",
+      errorMessage: "Not sent: Discord refused the message (status 400)",
+    });
   });
 });
 
@@ -352,7 +368,17 @@ describe("a webhook deleted in Discord", () => {
     fetchMock.mockClear();
     fetchMock.mockResolvedValueOnce(gone());
 
-    for (let i = 0; i < 3; i++) expect((await deliver(pushBody(w))).status).toBe(200);
+    const deliveries = [];
+    for (let i = 0; i < 3; i++) deliveries.push(await deliver(pushBody(w)));
+
+    expect(deliveries.map((d) => d.status)).toEqual([200, 200, 200]);
+    // The first is refused by Discord, the others never get that far. All three say so.
+    for (const { deliveryId } of deliveries) {
+      expect(await listed(w, deliveryId)).toMatchObject({
+        status: "failed",
+        errorMessage: "Not sent: the webhook no longer exists in Discord",
+      });
+    }
 
     expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith("https://discord.com/"))).toHaveLength(1);
     expect(await getDestination(w.ctx, w.destinationId)).toMatchObject({ status: "inactive", inactiveReason: "webhook_deleted" });
