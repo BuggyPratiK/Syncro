@@ -8,6 +8,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  GITHUB_ONBOARDING,
+  HISTORY_RETENTION_DAYS,
+  RATE_LIMITS,
+  RELAY,
+  REQUEST_LIMITS,
+  WORKSPACE_EVENT_LIMIT,
+  WORKSPACE_LIMITS,
+} from "@contracts";
 import { LINKS } from "../links";
 import { DocsLayout } from "./DocsLayout";
 import { MENU } from "./menu";
@@ -50,6 +59,42 @@ describe("the pages", () => {
       expect(page.html).not.toContain("Not written yet");
       for (const draft of drafts) expect(page.html).not.toMatch(new RegExp(`href="${draft.path}["#]`));
     }
+  });
+});
+
+describe("what the pages say about the app", () => {
+  const text = (name: string) => readFileSync(join(import.meta.dirname, `../../docs/${name}.md`), "utf8");
+
+  it("gives the limits the app enforces", () => {
+    const page = text("limits");
+    const limits: [string, number][] = [
+      ["Active repositories", WORKSPACE_LIMITS.activeRepos],
+      ["Active destinations", WORKSPACE_LIMITS.activeDestinations],
+      ["Saved destinations, including inactive ones", WORKSPACE_LIMITS.totalDestinations],
+      ["GitHub accounts and organizations", WORKSPACE_LIMITS.installations],
+      ["Events per minute", WORKSPACE_EVENT_LIMIT],
+      ["Changes you can make per minute", RATE_LIMITS.write],
+      ["GitHub actions per minute, such as loading the repository list", RATE_LIMITS.github],
+      ["Days that Activity goes back", HISTORY_RETENTION_DAYS],
+      ["Commits with line counts", RELAY.enrichmentCap],
+    ];
+    for (const [name, value] of limits) expect(page).toContain(`| ${name} | ${value} |`);
+  });
+
+  it("repeats those numbers correctly on other pages", () => {
+    const { activeRepos, activeDestinations, totalDestinations, installations } = WORKSPACE_LIMITS;
+    expect(text("repositories")).toContain(`[limit of ${activeRepos}]`);
+    expect(text("destinations")).toContain(`the ${activeDestinations} active destinations, but it does count toward the ${totalDestinations} saved`);
+    expect(text("destinations")).toContain(`up to ${REQUEST_LIMITS.displayNameMax} characters`);
+    expect(text("github-app")).toContain(`can have ${installations} installations`);
+    expect(text("retries")).toContain(`more than ${WORKSPACE_EVENT_LIMIT} events in one minute`);
+    expect(text("fair-use")).toContain(`[${WORKSPACE_EVENT_LIMIT} per minute]`);
+    expect(text("activity")).toContain(`${HISTORY_RETENTION_DAYS} days.`);
+    expect(text("github-problems")).toContain(`once and for ${GITHUB_ONBOARDING.stateTtlSeconds / 60} minutes`);
+    for (const page of ["github-problems", "repositories", "errors"]) {
+      expect(text(page)).toContain(`valid for ${GITHUB_ONBOARDING.listingTtlSeconds / 60} minutes`);
+    }
+    expect(text("errors")).toContain(`1 to ${REQUEST_LIMITS.branchMax} characters`);
   });
 });
 
