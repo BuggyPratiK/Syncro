@@ -27,7 +27,7 @@ GitHub Actions needs these settings:
 | Where | Name | Purpose |
 |---|---|---|
 | Repository variable | `SECRETS_EPOCH` | Any value; change it to make running Lambda containers re-read secrets after a rotation |
-| Repository variable | `DASHBOARD_ENABLED` | `true` deploys the dashboard API. Leave it out to keep it off. Turning it off later deletes the API, and turning it on again gives it a new address |
+| Repository variable | `DASHBOARD_ENABLED` | `true` deploys the dashboard API. Leave it out to keep it off. Turning it off later deletes the API, and turning it on again gives it a new address, which then belongs in `vercel.json` and in `VITE_API_BASE` in Vercel |
 | `production` environment variable | `TENANT_CUTOVER_READY` | Must be `confirmed` before the Deploy workflow will run (see [Deploy](#deploy)) |
 | `production` environment secret | `AWS_ACCOUNT_ID` | The AWS account to deploy to. Not sensitive, but as a secret it stays out of the public log |
 
