@@ -9,7 +9,6 @@ declare global {
   interface ImportMetaEnv {
     readonly VITE_LOGTO_ENDPOINT?: string;
     readonly VITE_LOGTO_APP_ID?: string;
-    readonly VITE_API_RESOURCE?: string;
     readonly VITE_API_BASE?: string;
     readonly VITE_FIXTURES?: string;
     readonly VITE_FIXTURES_SAMPLE?: string;
@@ -29,7 +28,6 @@ const httpsOrLocalUrl = z
 const configSchema = z.object({
   logtoEndpoint: httpsOrLocalUrl,
   logtoAppId: z.string().min(1),
-  apiResource: z.string().min(1),
   apiBase: httpsOrLocalUrl,
 });
 
@@ -40,7 +38,6 @@ export type ConfigResult = { ok: true; config: AppConfig } | { ok: false; missin
 const ENV_NAMES: Record<keyof AppConfig, string> = {
   logtoEndpoint: "VITE_LOGTO_ENDPOINT",
   logtoAppId: "VITE_LOGTO_APP_ID",
-  apiResource: "VITE_API_RESOURCE",
   apiBase: "VITE_API_BASE",
 };
 
@@ -48,7 +45,6 @@ export function readConfig(env: ImportMetaEnv = import.meta.env): ConfigResult {
   const parsed = configSchema.safeParse({
     logtoEndpoint: env.VITE_LOGTO_ENDPOINT,
     logtoAppId: env.VITE_LOGTO_APP_ID,
-    apiResource: env.VITE_API_RESOURCE,
     apiBase: env.VITE_API_BASE,
   });
   if (parsed.success) return { ok: true, config: parsed.data };

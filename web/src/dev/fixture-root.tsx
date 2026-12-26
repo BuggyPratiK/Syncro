@@ -40,7 +40,7 @@ export function FixtureRoot() {
       signIn: () => setSignedIn(true),
       signOut: () => setSignedIn(false),
       endSession: () => setSignedIn(false),
-      getAccessToken: async () => (signedIn ? "fixture-token" : null),
+      getIdToken: async () => (signedIn ? "fixture-token" : null),
     }),
     [signedIn],
   );

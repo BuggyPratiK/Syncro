@@ -17,7 +17,7 @@ export function HttpApiProvider({ baseUrl, children }: { baseUrl: string; childr
     () =>
       createHttpClient({
         baseUrl,
-        getAccessToken: () => auth.getAccessToken(),
+        getIdToken: () => auth.getIdToken(),
         // Never redirect from a request: show the sign-in page and let the user choose.
         onSignInRequired: () => auth.endSession(),
       }),

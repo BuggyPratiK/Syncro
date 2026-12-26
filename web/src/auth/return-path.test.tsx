@@ -72,7 +72,7 @@ describe("signing in", () => {
       return <button onClick={signIn}>Sign in</button>;
     }
     render(
-      <LogtoAuth config={{ logtoEndpoint: "https://t.logto.app", logtoAppId: "a", apiResource: "r", apiBase: "https://api" }}>
+      <LogtoAuth config={{ logtoEndpoint: "https://t.logto.app", logtoAppId: "a", apiBase: "https://api" }}>
         <Button />
       </LogtoAuth>,
     );

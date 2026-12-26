@@ -1,8 +1,8 @@
 /**
  * HTTP client for the dashboard API.
  *
- * - A fresh access token is requested from the auth layer for every request
- *   and sent only as `Authorization: Bearer`; this module never stores it.
+ * - A current ID token is requested from the auth layer for every request and
+ *   sent only as `Authorization: Bearer`; this module never stores it.
  * - No token (signed out or session expired) sends the user to sign-in.
  *   A 500 is never treated as a sign-out: the API answers 500 when the
  *   identity provider's signing keys are unreachable.
@@ -16,8 +16,8 @@ import type { DashboardApi, PageParams } from "./types";
 
 export interface HttpClientOptions {
   baseUrl: string;
-  /** Returns a current access token for the API resource, or null when there is none. */
-  getAccessToken: () => Promise<string | null | undefined>;
+  /** Returns a current ID token, or null when there is none. */
+  getIdToken: () => Promise<string | null | undefined>;
   /** Called when the user must sign in again (no token, or 401). */
   onSignInRequired: () => void;
   fetch?: typeof fetch;
@@ -66,7 +66,7 @@ export function createHttpClient(options: HttpClientOptions): DashboardApi {
 
     let token: string | null | undefined;
     try {
-      token = await options.getAccessToken();
+      token = await options.getIdToken();
     } catch {
       token = null;
     }
