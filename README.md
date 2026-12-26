@@ -172,9 +172,9 @@ You need an AWS account and a GitHub App with these permissions, subscribed to *
 | Metadata | Read | Repository names and access |
 | Organization members | Read | Checking who administers an organization |
 
-Repositories are added through the dashboard, so a deployment is useful only with `DASHBOARD_ENABLED=true` and a [Logto](https://logto.io) tenant for sign-in. The Deploy workflow does not pass the dashboard's settings yet.
+Repositories are added through the dashboard, so a deployment is useful only with `DASHBOARD_ENABLED=true` and a [Logto](https://logto.io) tenant for sign-in. The settings for this deployment are in `.github/workflows/deploy.yml`; replace them with your own.
 
-[Operating Syncro](docs/operations.md) covers secrets, deploys, alarms, failed webhooks, abuse and deleting a customer's data.
+[Operating Syncro](docs/operations.md) covers secrets, access for deployments, alarms, failed webhooks, abuse and deleting a customer's data.
 
 ## License
 

@@ -4,6 +4,7 @@ For whoever runs a Syncro deployment: secrets, deploys, and what to do when some
 
 - [Secrets and settings](#secrets-and-settings)
 - [Deploy](#deploy)
+- [Deploy access](#deploy-access)
 - [Request floods](#request-floods)
 - [Failed webhooks](#failed-webhooks)
 - [Lost organization access](#lost-organization-access)
@@ -19,14 +20,18 @@ Secrets are never stored in the repository, the workflow or the Lambda environme
 |---|---|
 | `/syncro/prod/sender/github-app-private-key` | The GitHub App private key (PEM) |
 | `/syncro/prod/sender/github-webhook-secret` | The GitHub App webhook secret |
+| `/syncro/prod/dashboard/github-oauth-client-secret` | The GitHub App client secret; needed only for the dashboard |
 
-Set these **non-secret** variables on the GitHub Actions `production` environment:
+GitHub Actions needs these settings:
 
-| Variable | Purpose |
-|---|---|
-| `GH_APP_ID` | The GitHub App's numeric ID |
-| `SECRETS_EPOCH` | Any value; change it to make running Lambda containers re-read secrets after a rotation |
-| `TENANT_CUTOVER_READY` | Must be `confirmed` before the Deploy workflow will run (see [Deploy](#deploy)) |
+| Where | Name | Purpose |
+|---|---|---|
+| Repository variable | `SECRETS_EPOCH` | Any value; change it to make running Lambda containers re-read secrets after a rotation |
+| Repository variable | `DASHBOARD_ENABLED` | `true` deploys the dashboard API. Leave it out to keep it off. Turning it off later deletes the API, and turning it on again gives it a new address |
+| `production` environment variable | `TENANT_CUTOVER_READY` | Must be `confirmed` before the Deploy workflow will run (see [Deploy](#deploy)) |
+| `production` environment secret | `AWS_ACCOUNT_ID` | The AWS account to deploy to. Not sensitive, but as a secret it stays out of the public log |
+
+Changing a repository variable has no effect until the next deploy. To apply it without a merge, re-run **all** jobs of the newest Deploy run; the deploy job alone would publish the stack as it was built before. The other settings (GitHub App, Logto tenant, dashboard address) are public identifiers and are written in `.github/workflows/deploy.yml`.
 
 ## Deploy
 
@@ -35,12 +40,14 @@ Production deploys happen **only** through the GitHub Actions **Deploy** workflo
 1. Open a pull request to `main`. The pull request must pass the `Lint, Type-Check, Test` check and be reviewed before merge.
 2. Merging into `main` starts a Deploy run. The run waits for approval on the `production` environment.
 3. Approve only a run whose commit is the current head of `main`.
-4. After the deploy, verify the deployed commit and its result before merging anything else.
+4. After the deploy, the run checks that the APIs answer and that the webhook function can read its secrets. Wait for its result before merging anything else. A failed check does not undo the deploy.
 
 **Safeguards in the workflow:**
+- **Separate jobs.** Everything that runs package code (build, tests, bundling) runs in a job that cannot sign in to AWS. The deploy job only publishes what that job built.
+- **No stored AWS key.** The deploy job signs in for one hour with a token from GitHub and can change only what Syncro consists of (see [Deploy access](#deploy-access)).
 - **Serialized deploys.** Runs share the `syncro-production-deploy` concurrency group. A running deploy is never cancelled. At most one run is pending, and a newer run replaces an older pending one.
 - **Stale-commit guard.** The run fails if its commit is no longer the head of `main`. It checks twice: before AWS credentials are configured, and again immediately before `cdk deploy`.
-- **Deploy env allowlist.** Only allowlisted, non-secret values may reach `cdk deploy`; the check also runs in CI.
+- **Workflow guard.** Only allowlisted, non-secret values may reach the stack, the only GitHub secret in use is the account ID, and every action is pinned to a commit. The check also runs in CI.
 - **Tenant cutover gate.** Repositories that are not workspace-owned are ignored by the webhook path. The Deploy run refuses to start unless `TENANT_CUTOVER_READY` is `confirmed`, so a release can never silently stop notifications for existing repositories.
 
 The guard is a point-in-time check, **not a lock**. `main` can still move after the last check or while `cdk deploy` runs. **Do not merge into `main` while a Deploy run is waiting, pending or running.**
@@ -73,14 +80,33 @@ npm run cdk:diff   # output can include Lambda environment values: keep it local
 - no Deploy run is waiting, pending or running;
 - evidence of what was done is recorded, without secret values.
 
-> These are operating rules, not IAM enforcement. An AWS administrator can still bypass the workflow technically. A least-privilege deployment identity with OIDC is planned future hardening.
+> These are operating rules, not IAM enforcement. The workflow itself is limited, but an AWS administrator can still bypass it.
 
-The stack outputs, including your live API Gateway webhook endpoint, appear in the Deploy run log:
-```text
-Outputs:
-SyncroStack.WebhookUrl = https://<api-id>.execute-api.<region>.amazonaws.com/v1/webhooks/github
-SyncroStack.HealthUrl = https://<api-id>.execute-api.<region>.amazonaws.com/v1/health
+The public log hides the API addresses. Read them from the stack's outputs instead: `WebhookUrl` goes into the GitHub App settings, and `DashboardUrl…` is the address the web app calls.
+
+```bash
+aws cloudformation describe-stacks --stack-name SyncroStack --query "Stacks[0].Outputs[].[OutputKey,OutputValue]" --output table
 ```
+
+## Deploy access
+
+`infra/deploy-identity.yaml` defines what GitHub Actions may do in the AWS account. The workflow cannot change it, so an administrator applies it by hand, in the region Syncro runs in:
+
+| Resource | Purpose |
+|---|---|
+| Role `syncro-github-deploy` | What the deploy job signs in as. Only the `production` environment of this repository can use it, and only on `main` |
+| Policy `syncro-deploy-execution` | The only things a deploy may create or change. It cannot delete the table, read its data or touch other parts of the account |
+| Policy `syncro-permissions-boundary` | The most that any function's role can do. A deploy can create only roles that carry it |
+
+**Set it up** once, in an account where `cdk bootstrap` has already been run:
+
+1. In the CloudFormation console, create a stack named `syncro-deploy-identity` from `infra/deploy-identity.yaml`. For another repository, change the `GitHubRepository` parameter: `gh api repos/<owner>/<name>/actions/oidc/customization/sub` shows whether GitHub includes the IDs for it.
+2. Add the `AWS_ACCOUNT_ID` secret to the `production` environment and run a deploy.
+3. Once that deploy has succeeded, update the `CDKToolkit` stack with its current template and set `CloudFormationExecutionPolicies` to the `ExecutionPolicyArn` output of `syncro-deploy-identity`. Until then, CloudFormation still deploys with administrator access.
+
+**When a change needs more,** such as a new kind of AWS resource or a new permission for a function, `tests/unit/deploy-identity.test.ts` fails. Extend the template by exactly what is needed, and update the `syncro-deploy-identity` stack before merging. Never widen a limit just to get a deploy through.
+
+If a deploy fails with "not authorized", nothing is lost: CloudFormation returns to the previous version. If it cannot, clear `CloudFormationExecutionPolicies` for the repair and set it again afterwards.
 
 ## Request floods
 
