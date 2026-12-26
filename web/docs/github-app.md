@@ -36,6 +36,8 @@ Which repositories Syncro can **see** is decided on GitHub:
 2. Choose **Configure** next to Syncro.
 3. Change the selection under **Repository access** and save.
 
+   ![Repository access on GitHub: Only select repositories is chosen, with one repository in the list. The Save button is below it.](../public/docs-images/github-repository-access.webp)
+
 Which of them **post to Discord** is decided in Syncro. After you add one on GitHub, [add it in Syncro](repositories.md#add-repositories) too.
 
 ## Connect a second account

@@ -15,11 +15,21 @@ updated: 2026-12-26
 
 ## Create the webhook
 
+The numbers in the pictures are the numbers of the steps. Open a picture to see it at full size.
+
 1. In Discord, click the server’s name at the top left and choose **Server Settings**.
+
+   ![The menu under the server’s name in Discord, with Server Settings marked.](../public/docs-images/discord-server-menu.webp)
+
 2. Open **Integrations**, then **Webhooks**.
+
+   ![Discord’s server settings: Integrations is marked in the menu on the left, and Webhooks at the top of the page.](../public/docs-images/discord-integrations.webp)
+
 3. Click **New Webhook**, then click the webhook that appears in the list. If the server has no webhook yet, the button may say **Create Webhook**.
 4. Give it a name, such as *Syncro*, and choose the channel for the messages. This name and the webhook’s picture appear above every message. You can [use the Syncro logo](#choose-a-picture) or your own.
 5. Click **Copy Webhook URL**. If Discord says that you have unsaved changes, save them.
+
+   ![A webhook named Syncro in Discord. New Webhook, the name and channel, and Copy Webhook URL are marked.](../public/docs-images/discord-webhook.webp)
 
 ## Choose a picture
 
