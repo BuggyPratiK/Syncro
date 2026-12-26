@@ -13,8 +13,9 @@
  *
  * A failure that may pass by itself (Discord or SSM busy or unreachable) is
  * thrown as `TemporaryDispatchError`, so that the delivery is recorded as
- * failed and can be processed again. A permanent failure is only recorded:
- * processing the same delivery again would fail the same way. If the webhook
+ * failed and can be processed again. After a permanent failure the reason is
+ * returned instead: processing the same delivery again would fail the same way,
+ * but the workspace must see in its history that nothing was sent. If the webhook
  * was deleted in Discord, the destination is also deactivated: Discord restricts
  * senders that keep calling deleted webhooks, and all workspaces share our
  * addresses.
@@ -47,6 +48,26 @@ export class TemporaryDispatchError extends Error {
     super(message);
     this.name = "TemporaryDispatchError";
   }
+}
+
+/** Discord's error code for a webhook in a forum or media channel, which needs a thread name. */
+const FORUM_CHANNEL_CODE = 220001;
+
+/** Why a destination that cannot receive messages gets none. Shown to workspace members. */
+function undeliverableReason(destination: TenantDestinationItem | undefined): string {
+  if (!destination) return "Not sent: this repository has no Discord destination";
+  if (destination.status !== "inactive") return "Not sent: the setup of the Discord destination is incomplete";
+  return destination.inactive_reason === "webhook_deleted"
+    ? "Not sent: the webhook no longer exists in Discord"
+    : "Not sent: the Discord destination is inactive";
+}
+
+/** Why Discord refused a message for good. Shown to workspace members, so without the raw reply. */
+function refusalReason({ targetGone, code, statusCode }: NotificationResult): string {
+  if (targetGone) return "Not sent: the webhook no longer exists in Discord";
+  if (code === FORUM_CHANNEL_CODE) return "Not sent: the webhook belongs to a forum channel, and Syncro can only post to text channels";
+  const details = [statusCode && `status ${statusCode}`, code && `code ${code}`].filter(Boolean).join(", ");
+  return `Not sent: Discord refused the message${details ? ` (${details})` : ""}`;
 }
 
 // Instantiate providers once per Lambda cold start (reused across warm invocations)
@@ -153,6 +174,8 @@ async function deactivate(destination: TenantDestinationItem): Promise<void> {
 /**
  * Sends `payload` to the repository's destination, if it has a deliverable one.
  *
+ * @returns why nothing was sent and a later attempt would not help, or
+ *   `undefined` if the message is in the channel.
  * @throws {TemporaryDispatchError} if nothing was sent and a later attempt may succeed.
  */
 async function dispatchToTarget(
@@ -161,7 +184,7 @@ async function dispatchToTarget(
   payload: NotificationPayload,
   target: WebhookTarget,
   deadline?: Deadline,
-): Promise<void> {
+): Promise<string | undefined> {
   const { repo, destination } = target;
   if (!destination || !isDeliverableDestination(destination)) {
     logger.warn("No deliverable destination for repo; nothing sent", {
@@ -169,7 +192,7 @@ async function dispatchToTarget(
       destinationId: repo.discord_destination_id,
       status: destination?.status,
     });
-    return;
+    return undeliverableReason(destination);
   }
 
   const channel = discordProvider.channel;
@@ -185,7 +208,7 @@ async function dispatchToTarget(
   // A retry of the same GitHub delivery must not post the same message twice.
   if (alreadySent) {
     logger.info("Notification already sent by an earlier attempt, skipping", { channel, repo: payload.repoFullName, destinationId });
-    return;
+    return undefined;
   }
 
   // Read the webhook URL only under the name derived from the repository's own workspace.
@@ -200,7 +223,7 @@ async function dispatchToTarget(
     if (error instanceof DestinationSecretError && error.temporary) {
       throw new TemporaryDispatchError("The Discord webhook URL could not be read (temporary problem)");
     }
-    return;
+    return "Not sent: the saved webhook URL could not be read";
   }
 
   let result: NotificationResult;
@@ -215,7 +238,7 @@ async function dispatchToTarget(
       destinationId,
       error: errorMessage,
     });
-    return;
+    return "Not sent: something went wrong while sending the message";
   }
 
   if (!result.success) {
@@ -234,7 +257,7 @@ async function dispatchToTarget(
       const status = result.statusCode ? `, status ${result.statusCode}` : "";
       throw new TemporaryDispatchError(`Discord did not accept the message (temporary problem${status})`);
     }
-    return;
+    return refusalReason(result);
   }
 
   try {
@@ -248,7 +271,7 @@ async function dispatchToTarget(
       destinationId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return;
+    return undefined;
   }
   logger.info("Notification delivered", {
     channel,
@@ -257,30 +280,33 @@ async function dispatchToTarget(
     retried: result.retried,
     retryCount: result.retryCount,
   });
+  return undefined;
 }
 
 /**
  * Sends notifications for a push event to the repository's destination.
+ * Returns why nothing was sent, if that is final (see `dispatchToTarget`).
  */
 export async function dispatchPushNotification(
   summary: PushEventSummary,
   target: WebhookTarget,
   deadline?: Deadline,
-): Promise<void> {
+): Promise<string | undefined> {
   const payload = buildPayload(summary);
-  await dispatchToTarget(summary.repoId, summary.deliveryId, payload, target, deadline);
+  return dispatchToTarget(summary.repoId, summary.deliveryId, payload, target, deadline);
 }
 
 /**
  * Sends notifications for a pull request event to the repository's destination.
+ * Returns why nothing was sent, if that is final (see `dispatchToTarget`).
  */
 export async function dispatchPullRequestNotification(
   payload: GitHubPullRequestPayload,
   target: WebhookTarget,
   deliveryId: string,
   deadline?: Deadline,
-): Promise<void> {
+): Promise<string | undefined> {
   const notifPayload = buildPrPayload(payload);
   const repoId = String(payload.repository.id);
-  await dispatchToTarget(repoId, deliveryId, notifPayload, target, deadline);
+  return dispatchToTarget(repoId, deliveryId, notifPayload, target, deadline);
 }
