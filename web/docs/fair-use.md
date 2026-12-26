@@ -28,6 +28,6 @@ You must be 18 or older to use Syncro.
 1. **Too much at once** only slows you down. Events above [60 per minute](limits.md#limits-of-a-workspace) are sent later.
 2. **Breaking the rules** can get an account suspended. Its notifications stop, it can’t be opened, and events from that time are not sent later. A suspended person can’t start again with a new account.
 
-If you think a suspension is a mistake, [write to us](mailto:pratikmahajan2435@gmail.com) and explain what happened.
+If you think a suspension is a mistake, [write to us](mailto:syncro-relay-support@googlegroups.com) and explain what happened.
 
 Did someone else break these rules? [Report it](report.md).

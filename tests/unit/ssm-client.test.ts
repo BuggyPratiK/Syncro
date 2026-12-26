@@ -34,7 +34,6 @@ describe("SSM client time limits", () => {
     Object.assign(process.env, {
       LOGTO_ISSUER: "https://tenant.logto.app/oidc",
       LOGTO_JWKS_URI: "https://tenant.logto.app/oidc/jwks",
-      API_AUDIENCE: "https://api.syncro.test",
       LOGTO_SPA_CLIENT_ID: "spaclientid01",
       CORS_ORIGIN: "https://syncro.vercel.app",
       GITHUB_APP_CLIENT_ID: "Iv23liTestClient01",

@@ -1,10 +1,10 @@
 /**
  * Automatic off switch for the public webhook API.
  *
- * A CloudWatch alarm runs this function when requests stay far above normal
- * for hours. It sets the stage's throttle to zero, so API Gateway refuses every
- * request itself and a flood stops running up costs. Nothing is deleted, and an
- * operator turns the API back on by restoring the limits (see docs/operations.md).
+ * A CloudWatch alarm runs this function during a request flood. It sets the
+ * stage's throttle to zero, so API Gateway refuses every request itself and a
+ * flood stops running up costs. Nothing is deleted, and an operator turns the
+ * API back on by restoring the limits (see docs/operations.md).
  *
  * The result is checked: if API Gateway did not store the zero limits, the
  * function fails, is retried by Lambda, and the operator is notified.
@@ -12,11 +12,7 @@
 
 import { APIGatewayClient, UpdateStageCommand } from "@aws-sdk/client-api-gateway";
 import { logger } from "../utils/logger";
-
-/** The part of CloudWatch's alarm event that is used here. */
-export interface AlarmEvent {
-  alarmData?: { alarmName?: string; state?: { value?: string } };
-}
+import { isActiveAlarm, type AlarmEvent } from "./alarm-event";
 
 /** Method settings key that covers every route of the stage. */
 const ALL_ROUTES = "*/*";
@@ -33,11 +29,7 @@ function apiGateway(): APIGatewayClient {
 }
 
 export async function handler(event: AlarmEvent): Promise<void> {
-  const alarmName = event.alarmData?.alarmName;
-  if (event.alarmData?.state?.value !== "ALARM") {
-    logger.warn("Off switch called without an active alarm; nothing changed", { alarmName });
-    return;
-  }
+  if (!isActiveAlarm(event)) return;
 
   const restApiId = process.env.REST_API_ID;
   const stageName = process.env.STAGE_NAME;
@@ -58,5 +50,5 @@ export async function handler(event: AlarmEvent): Promise<void> {
   if (settings?.throttlingRateLimit !== 0 || settings.throttlingBurstLimit !== 0) {
     throw new Error("The webhook API limits were not set to zero");
   }
-  logger.error("Webhook API shut off after a request flood", { alarmName, stageName });
+  logger.error("Webhook API shut off after a request flood", { alarmName: event.alarmData?.alarmName, stageName });
 }

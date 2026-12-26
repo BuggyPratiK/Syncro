@@ -10,7 +10,7 @@ import { LINKS } from "../links";
 import { PATHS } from "../paths";
 
 const OPERATOR = "Pratik Mahajan";
-const UPDATED = { iso: "2026-12-24", text: "24 December 2026" };
+const UPDATED = { iso: "2026-12-26", text: "26 December 2026" };
 
 function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   return (
@@ -72,7 +72,7 @@ export function PrivacyPage() {
           items={[
             [
               "Your sign-in",
-              "you sign in with Google through Logto. Google gives Logto your name, email address and profile picture, and Logto keeps them. Syncro’s own database holds only your Logto user ID.",
+              "you sign in through Logto, with your email address and a password or with Google. Logto keeps your email address and your password in a form that cannot be read back. If you use Google, it gives Logto your name, email address and profile picture, and Logto keeps them. Syncro never sees your password, and its own database holds only your Logto user ID.",
             ],
             [
               "Your GitHub connection",
@@ -94,8 +94,9 @@ export function PrivacyPage() {
           running it safely.
         </p>
         <p>
-          Your data is not sold, not used for advertising and not used to train AI models. What Google shares is used only to sign
-          you in. No decisions about you are made automatically, except that limits can slow down or block unusual use.
+          Your data is not sold, not used for advertising and not used to train AI models. Your email address and what Google shares
+          are used only for your account: to sign you in and to reach you about it. No decisions about you are made automatically,
+          except that limits can slow down or block unusual use.
         </p>
       </Section>
       <Section title="What your Discord channel sees">
@@ -127,8 +128,8 @@ export function PrivacyPage() {
         <List
           items={[
             ["Amazon Web Services", "runs Syncro and stores its data in Sydney, Australia."],
-            ["Logto", "handles sign-in."],
-            ["Google", "confirms who you are when you sign in."],
+            ["Logto", "handles sign-in and sends the emails with sign-up and password codes."],
+            ["Google", "confirms who you are if you sign in with it, and carries the email you send to the address above."],
             ["Vercel", "serves this website and sees your IP address when you visit it."],
             ["GitHub", "sends the events."],
             ["Discord", "receives the messages."],
@@ -142,7 +143,7 @@ export function PrivacyPage() {
       <Section title="Cookies and browser storage">
         <p>
           Syncro uses no tracking and no analytics. Your browser keeps what it needs to stay signed in and your light or dark
-          setting. Logto and Google use their own cookies while you sign in.
+          setting. Logto, and Google if you sign in with it, use their own cookies while you sign in.
         </p>
       </Section>
       <Section title="Your rights">
@@ -186,7 +187,7 @@ export function TermsPage() {
       <Section title="Your account">
         <p>
           You must be 18 or older. Connect only repositories and channels you are allowed to connect, and make sure that everyone in
-          a channel may see what is posted there, above all from private repositories. Keep your Google and GitHub accounts safe.
+          a channel may see what is posted there, above all from private repositories. Keep your password and your Google and GitHub accounts safe.
         </p>
       </Section>
       <Section title="Fair use">

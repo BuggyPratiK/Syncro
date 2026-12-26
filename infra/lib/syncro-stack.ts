@@ -18,6 +18,7 @@ import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as logs from "aws-cdk-lib/aws-logs";
 import { Construct } from "constructs";
 import { DashboardApi, type DashboardApiProps } from "./dashboard";
+import { DashboardFloodGuard } from "./dashboard-flood-guard";
 import { WebhookFloodGuard } from "./webhook-flood-guard";
 import { WebhookRecovery } from "./webhook-recovery";
 
@@ -40,6 +41,19 @@ export const DESTINATION_PARAM_PATTERN = `${SSM_PARAM_PREFIX}/ws/*/dest/*/discor
  */
 export const WEBHOOK_STAGE_THROTTLE = { rateLimit: 2, burstLimit: 20 } as const;
 
+/**
+ * Managed policy that caps every role in the stack. It is created outside this
+ * stack (`infra/deploy-identity.yaml`), and deployments can only create roles
+ * that carry it. A permission outside the cap needs a change there first.
+ */
+export const PERMISSIONS_BOUNDARY_NAME = "syncro-permissions-boundary";
+
+/**
+ * DynamoDB actions the webhook function's code uses. Its transactions only
+ * contain updates. Deliberately absent: reading many items at once and deleting.
+ */
+export const WEBHOOK_DYNAMODB_ACTIONS = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"] as const;
+
 export interface SyncroStackProps extends cdk.StackProps {
   /** The Syncro GitHub App's numeric ID (not a secret). */
   githubAppId: string;
@@ -55,7 +69,12 @@ export class SyncroStack extends cdk.Stack {
   public readonly table: dynamodb.Table;
 
   constructor(scope: Construct, id: string, props: SyncroStackProps) {
-    super(scope, id, props);
+    // Termination protection keeps the stack, and with it the webhook address, from being deleted by mistake.
+    super(scope, id, { terminationProtection: true, ...props });
+
+    iam.PermissionsBoundary.of(this).apply(
+      iam.ManagedPolicy.fromManagedPolicyName(this, "PermissionsBoundary", PERMISSIONS_BOUNDARY_NAME),
+    );
 
     // Fail the synth loudly rather than deploy a function that cannot start.
     if (!/^[1-9][0-9]{0,18}$/.test(props.githubAppId)) {
@@ -123,8 +142,17 @@ export class SyncroStack extends cdk.Stack {
       },
     });
 
-    // Grant Lambda read/write access to DynamoDB table
-    table.grantReadWriteData(fn);
+    table.grant(fn, ...WEBHOOK_DYNAMODB_ACTIONS);
+    // Old global destination items (which held plaintext URLs) are never touchable.
+    fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        sid: "DenyLegacyDestinationItems",
+        effect: iam.Effect.DENY,
+        actions: ["dynamodb:*"],
+        resources: [table.tableArn, `${table.tableArn}/index/*`],
+        conditions: { "ForAnyValue:StringLike": { "dynamodb:LeadingKeys": ["DESTINATION#*"] } },
+      }),
+    );
 
     // SSM: read-only, and only the sender's two secrets plus destination URLs.
     // No ssm:PutParameter: this function can never write a secret.
@@ -191,13 +219,14 @@ export class SyncroStack extends cdk.Stack {
     });
 
     if (props.dashboard) {
-      new DashboardApi(this, "Dashboard", {
+      const dashboard = new DashboardApi(this, "Dashboard", {
         ...props.dashboard,
         table,
         githubAppId: props.githubAppId,
         logLevel: props.logLevel,
         secretsEpoch: props.secretsEpoch,
       });
+      new DashboardFloodGuard(this, "DashboardFloodGuard", { api: dashboard.api, alerts: floodGuard.alerts });
     }
 
     // Stack Outputs

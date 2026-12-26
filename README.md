@@ -53,7 +53,7 @@ For each webhook, the handler:
 
 Two scheduled jobs support it: one asks GitHub every 10 minutes to resend webhooks that failed, the other checks organization access every day. The dashboard has [an API of its own](#dashboard-api).
 
-Nothing runs while nothing happens, so little traffic costs close to nothing. It is not guaranteed to be free: AWS bills requests once an account's free credits are used up. An alarm [switches the webhook API off](docs/operations.md#request-floods) during a flood.
+Nothing runs while nothing happens, so little traffic costs close to nothing. It is not guaranteed to be free: AWS bills requests once an account's free credits are used up. Alarms [switch the public APIs off](docs/operations.md#request-floods) during a flood.
 
 <details>
 <summary><strong>Database keys</strong> (one DynamoDB table)</summary>
@@ -138,7 +138,7 @@ The local runner (`npm run dev:dashboard`) serves the real dashboard API on `htt
 npm run local:dynamo
 
 # Terminal 2: dashboard API (CORS origin http://localhost:5173 by default)
-export LOGTO_ISSUER=... LOGTO_JWKS_URI=... API_AUDIENCE=... LOGTO_SPA_CLIENT_ID=...
+export LOGTO_ISSUER=... LOGTO_JWKS_URI=... LOGTO_SPA_CLIENT_ID=...
 export GITHUB_APP_ID=... GITHUB_APP_CLIENT_ID=... GITHUB_APP_SLUG=...
 export DEV_GITHUB_OAUTH_CLIENT_SECRET=...   # needed only for GitHub claim and repository listing
 npm run dev:dashboard -- --open-signups     # --open-signups sets signup mode to open on the local table
@@ -154,7 +154,7 @@ npm --prefix web run dev
 The CDK stack creates the dashboard API, an HTTP API with its own Lambda (`syncro-dashboard-api`), only when `DASHBOARD_ENABLED=true`.
 
 - **Routes:** the route table in `src/contracts/routes.ts` is the single source of truth (profile and workspace creation, GitHub App installation and repository listing, repositories, Discord destinations, delivery history). Anything else answers 404.
-- **Authentication:** every request carries a Logto access token for the dashboard API resource (`Authorization: Bearer <token>`). Workspace routes require membership of the workspace in the path; write routes require the owner role.
+- **Authentication:** every request carries the ID token that Logto issued to the web app (`Authorization: Bearer <token>`). The API accepts it only from its own Logto tenant and application. Workspace routes require membership of the workspace in the path; write routes require the owner role.
 - **Responses:** success is `200` with a JSON body. Errors are `{ "error": "<code>" }`, with codes and statuses defined in `src/contracts/errors.ts`; `invalid_request` adds the invalid field paths, and `429 rate_limited` carries `Retry-After`.
 - **Safeguards:** request bodies are limited to 16 KB, writes have per-user rate limits, and each workspace may have up to 25 active repositories, 10 active destinations and 20 saved ones.
 - **Webhook URLs are write-only:** they are stored in SSM Parameter Store and only ever returned in masked form.
@@ -172,9 +172,9 @@ You need an AWS account and a GitHub App with these permissions, subscribed to *
 | Metadata | Read | Repository names and access |
 | Organization members | Read | Checking who administers an organization |
 
-Repositories are added through the dashboard, so a deployment is useful only with `DASHBOARD_ENABLED=true` and a [Logto](https://logto.io) tenant for sign-in. The Deploy workflow does not pass the dashboard's settings yet.
+Repositories are added through the dashboard, so a deployment is useful only with `DASHBOARD_ENABLED=true` and a [Logto](https://logto.io) tenant for sign-in. The settings for this deployment are in `.github/workflows/deploy.yml`; replace them with your own.
 
-[Operating Syncro](docs/operations.md) covers secrets, deploys, alarms, failed webhooks, abuse and deleting a customer's data.
+[Operating Syncro](docs/operations.md) covers secrets, access for deployments, alarms, failed webhooks, abuse and deleting a customer's data.
 
 ## License
 

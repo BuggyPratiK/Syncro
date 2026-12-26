@@ -99,9 +99,6 @@
   --wa: #8a5b0c;
   --er: #a52a12;
 
-  /* Strength of the vermilion glow on the signed-out backdrop. */
-  --glow: 12%;
-
   /*
    * Motion durations, mirrored in src/lib/motion.ts (a test keeps the two in
    * step). Components use these and the --ease-* curves below, never raw
@@ -132,7 +129,6 @@
     --ok: #6fbf8a;
     --wa: #dda94a;
     --er: #f28d72;
-    --glow: 24%;
   }
 }
 
@@ -148,7 +144,6 @@
   --ok: #6fbf8a;
   --wa: #dda94a;
   --er: #f28d72;
-  --glow: 24%;
 }
 
 /*
@@ -470,30 +465,56 @@
   }
 
   /*
-   * Signed-out backdrop (sign-in screen only, never the dashboard): the page
-   * background deepening into a vermilion glow. The stops follow an eased
-   * falloff, each pre-mixed in oklab, so the glow fades out with no visible
-   * edge and stays a clean warm red instead of brown. --glow sets the
-   * strength per theme; at its peak muted text on it still meets AA contrast.
+   * Signed-out backdrop (the way to the sign-in page, never the dashboard):
+   * the landing page's first scene, the same in both themes, so that the lake
+   * stays where it is from the landing page to the hosted sign-in page
+   * (branding/logto-sign-in.css). The colour tokens are set for text on the
+   * water.
    *
-   * Wide screens: the glow rises from the bottom edge. Phones: it hangs from
-   * the top, behind the title, because the on-screen keyboard covers the
-   * bottom half while someone signs in.
+   * The second selector paints app.html's own mark, before the app's code has
+   * loaded; public/theme.js sets the attribute.
    */
-  .signin-backdrop {
-    --glow-stops:
-      color-mix(in oklab, var(--ac) var(--glow), var(--bg)) 0%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.86), var(--bg)) 12%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.66), var(--bg)) 25%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.43), var(--bg)) 40%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.23), var(--bg)) 56%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.09), var(--bg)) 72%,
-      color-mix(in oklab, var(--ac) calc(var(--glow) * 0.025), var(--bg)) 86%, var(--bg) 100%;
-    background-color: var(--bg);
-    background-image: radial-gradient(150% 55% at 50% 0% in oklab, var(--glow-stops));
+  .signin-backdrop,
+  :root[data-sign-in] body:has(#first-paint) {
+    color-scheme: dark;
+    --bg: #040a18;
+    --ink: #ede6d8;
+    --mu: #c9ccd4;
+    --ru: #34435f;
+    --ac: #f0795a;
+    --on: #151310;
+    color: var(--ink);
+    background:
+      url("./home/still/hero-tall.webp") 50% 300px / 100% auto no-repeat,
+      linear-gradient(#060d20, #19233f 300px, var(--bg) 300px);
     @variant sm {
-      background-image: radial-gradient(150% 80% at 50% 100% in oklab, var(--glow-stops));
+      background: var(--bg) url("./home/still/hero-wide.webp") 60% 50% / cover no-repeat;
     }
+  }
+  /*
+   * While the hosted page opens, the loading mark is the only mark: the same
+   * frame of the scene with nothing standing in the lake. Upright screens are
+   * too narrow for all of it and keep the moon, with its light clear of the mark.
+   */
+  .signin-wait,
+  :root[data-sign-in] body:has(#first-paint) {
+    background: var(--bg) url("./home/still/lake.webp") 83% 50% / cover no-repeat;
+    @media (min-aspect-ratio: 1) {
+      background-position: 60% 50%;
+    }
+  }
+  /* Wide screens: the loading mark waits where the hosted page has its form. */
+  @media (min-width: 1100px) {
+    .signin-backdrop > .loading-appear,
+    :root[data-sign-in] #first-paint {
+      /* Centred over the 440px form: what is left of the row is padding. */
+      padding-right: calc(100% - 2 * (clamp(48px, 7vw, 136px) + 220px));
+    }
+  }
+  /* The space kept free for a scrollbar would show the theme's background as a stripe. */
+  :root:has(.signin-backdrop),
+  :root[data-sign-in]:has(#first-paint) {
+    scrollbar-gutter: auto;
   }
   .select {
     appearance: none;

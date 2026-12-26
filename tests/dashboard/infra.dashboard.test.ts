@@ -10,6 +10,8 @@
  *              Deny that blocks decrypting destination parameters
  */
 
+import * as fs from "fs";
+import * as path from "path";
 import * as cdk from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { SyncroStack, type SyncroStackProps } from "../../infra/lib/syncro-stack";
@@ -22,7 +24,8 @@ import {
 import { ROUTES } from "../../src/contracts/routes";
 import { dashboardParamNames, deriveDestinationParamName } from "../../src/secrets/param-names";
 import { dashboardEnvSchema, parseDashboardEnv } from "../../src/config/env";
-import { SECRET_VALUE_PATTERNS } from "../../scripts/check-deploy-env-allowlist";
+import { SECRET_VALUE_PATTERNS, stepEnv } from "../../scripts/check-deploy-env-allowlist";
+import { releaseChecks } from "../../scripts/check-release";
 
 const ENV = { account: "123456789012", region: "ap-southeast-2" };
 
@@ -31,7 +34,6 @@ const DASHBOARD_CONFIG: NonNullable<SyncroStackProps["dashboard"]> = {
   githubAppSlug: "syncro-test",
   logtoIssuer: "https://tenant.logto.app/oidc",
   logtoJwksUri: "https://tenant.logto.app/oidc/jwks",
-  apiAudience: "https://api.syncro.test",
   logtoSpaClientId: "spaclientid01",
   corsOrigin: "https://syncro.vercel.app",
 };
@@ -84,13 +86,32 @@ describe("dashboard flag", () => {
     expect(JSON.stringify(off.toJSON())).not.toContain("dashboard");
   });
 
-  it("adds only the dashboard function, its role and log group when enabled", () => {
+  it("adds only the dashboard's own resources when enabled", () => {
     const off = synth().toJSON().Resources as Record<string, { Type: string }>;
     const on = synth({ dashboard: DASHBOARD_CONFIG }).toJSON().Resources as Record<string, { Type: string }>;
     const added = Object.keys(on).filter((id) => !(id in off));
     expect(added.every((id) => id.startsWith("Dashboard"))).toBe(true);
     // Existing resources are unchanged.
     for (const id of Object.keys(off)) expect(on[id]).toEqual(off[id]);
+  });
+
+  it("accepts the settings of the Deploy workflow", () => {
+    const env = stepEnv(fs.readFileSync(path.resolve(__dirname, "../../.github/workflows/deploy.yml"), "utf8"), "CDK Synth")!;
+    const dashboard = {
+      githubAppClientId: env.GITHUB_APP_CLIENT_ID,
+      githubAppSlug: env.GITHUB_APP_SLUG,
+      logtoIssuer: env.LOGTO_ISSUER,
+      logtoJwksUri: env.LOGTO_JWKS_URI,
+      logtoSpaClientId: env.LOGTO_SPA_CLIENT_ID,
+      corsOrigin: env.CORS_ORIGIN,
+    };
+    expect(() => synth({ githubAppId: env.GITHUB_APP_ID.replace(/"/g, ""), dashboard })).not.toThrow();
+  });
+
+  it("has the outputs the release check looks for", () => {
+    const checks = (template: Template) => releaseChecks(Object.fromEntries(Object.keys(template.toJSON().Outputs).map((k) => [k, "https://x"])));
+    expect(checks(synth())).toHaveLength(2);
+    expect(checks(synth({ dashboard: DASHBOARD_CONFIG }))).toHaveLength(3);
   });
 
   it("refuses an invalid dashboard configuration without echoing values", () => {
@@ -321,7 +342,10 @@ describe("dashboard HTTP API", () => {
     const perms = Object.values(template.findResources("AWS::Lambda::Permission")) as Array<{
       Properties: { FunctionName: unknown; Principal: string; SourceArn: unknown };
     }>;
-    const dashboard = perms.filter((p) => JSON.stringify(p.Properties.FunctionName).includes("Dashboard"));
+    const [fn] = Object.keys(
+      template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: "syncro-dashboard-api" } }),
+    );
+    const dashboard = perms.filter((p) => JSON.stringify(p.Properties.FunctionName) === `{"Fn::GetAtt":["${fn}","Arn"]}`);
     expect(dashboard).toHaveLength(15);
     for (const p of dashboard) {
       expect(p.Properties.Principal).toBe("apigateway.amazonaws.com");

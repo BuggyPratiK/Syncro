@@ -1,7 +1,7 @@
 /**
  * `jose` (ESM-only) loads and works under Jest.
  *
- * The dashboard API verifies Logto access tokens with `jose`. Jest runs tests
+ * The dashboard API verifies Logto ID tokens with `jose`. Jest runs tests
  * as CommonJS, so the Jest config transforms `jose` for tests. This suite
  * proves that setup: sign an ES384 token with a locally generated key, verify
  * it, and reject a tampered token. No network access.
@@ -10,13 +10,13 @@
 import { SignJWT, generateKeyPair, jwtVerify, errors } from "jose";
 
 const ISSUER = "https://tenant.example/oidc";
-const AUDIENCE = "https://api.syncro.example";
+const AUDIENCE = "spa-client";
 
 describe("jose under Jest", () => {
   it("verifies an ES384 token signed with a local key", async () => {
     const { privateKey, publicKey } = await generateKeyPair("ES384");
-    const token = await new SignJWT({ client_id: "spa-client" })
-      .setProtectedHeader({ alg: "ES384", typ: "at+jwt" })
+    const token = await new SignJWT()
+      .setProtectedHeader({ alg: "ES384" })
       .setSubject("abcdef123456")
       .setIssuer(ISSUER)
       .setAudience(AUDIENCE)
@@ -32,12 +32,12 @@ describe("jose under Jest", () => {
 
     expect(protectedHeader.alg).toBe("ES384");
     expect(payload.sub).toBe("abcdef123456");
-    expect(payload.client_id).toBe("spa-client");
+    expect(payload.aud).toBe(AUDIENCE);
   });
 
   it("rejects a tampered token", async () => {
     const { privateKey, publicKey } = await generateKeyPair("ES384");
-    const token = await new SignJWT({ client_id: "spa-client" })
+    const token = await new SignJWT()
       .setProtectedHeader({ alg: "ES384" })
       .setSubject("abcdef123456")
       .setIssuer(ISSUER)
