@@ -1,3 +1,6 @@
+/** The mark's route, from the outlined node to the accent one. */
+export const SYNCRO_ROUTE = "M395 718.5H732.5V512H291.5V305.5H645";
+
 /**
  * Syncro mark: a squared-off "S" route joining an outlined node (bottom left)
  * to a filled accent node (top right). Proportions follow the approved icon
@@ -8,7 +11,7 @@ export function SyncroMark({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="216 232 576 576" aria-hidden="true" focusable="false">
       <path
-        d="M645 305.5H291.5V512H732.5V718.5H395"
+        d={SYNCRO_ROUTE}
         fill="none"
         stroke="var(--ink)"
         strokeWidth="45"

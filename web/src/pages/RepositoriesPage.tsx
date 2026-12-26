@@ -36,6 +36,7 @@ import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/querie
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { BellSlashMark, PlusIcon, PulseMark } from "../components/icons";
+import { RepositoriesSkeleton, RepoTableHead, ReservedLine } from "../components/loading";
 import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import {
@@ -44,7 +45,6 @@ import {
   EmptyState,
   ErrorLine,
   Field,
-  LoadingRows,
   PageHeader,
   Select,
   SuccessLine,
@@ -53,16 +53,28 @@ import { Wordmark } from "../components/Wordmark";
 import { repoStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
+import { useLoading } from "../lib/use-loading";
 import { useSeal } from "../lib/use-seal";
 import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { PATHS } from "../paths";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
+
+/** Room for the page's opening sentence while its numbers load. */
+export function RepositoriesIntroSpace() {
+  return (
+    <ReservedLine>
+      0 of {WORKSPACE_LIMITS.activeRepos} active repositories. Paused repositories don’t count toward
+      the limit.
+    </ReservedLine>
+  );
+}
 
 export function RepositoriesPage() {
   const { workspaceId } = useWorkspace();
   const canWrite = useCanWrite();
   const repos = useRepos(workspaceId);
   const destinations = useDestinations(workspaceId);
+  const { loading, arriving } = useLoading(repos.isPending || destinations.isPending);
   const wide = useMediaQuery(SM_UP);
   // selectedId: the open panel. panelId: what the panel shows, kept while
   // the phone sheet animates out. session: remounts the form on every open.
@@ -124,6 +136,7 @@ export function RepositoriesPage() {
         ) : null
       }
     >
+      {repos.isPending ? <RepositoriesIntroSpace /> : null}
       {repos.data ? (
         <p className="mt-2 text-[13px] text-mu">
           {repos.data.filter((r) => r.isActive).length} of {WORKSPACE_LIMITS.activeRepos} active
@@ -146,11 +159,11 @@ export function RepositoriesPage() {
     </PageHeader>
   );
 
-  if (repos.isPending || destinations.isPending) {
+  if (loading || repos.isPending || destinations.isPending) {
     return (
       <Shell>
         {header}
-        <LoadingRows />
+        <RepositoriesSkeleton />
       </Shell>
     );
   }
@@ -218,18 +231,8 @@ export function RepositoriesPage() {
       <div className="flex gap-9 xl:gap-9">
         <div className="min-w-0 flex-1">
           <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-ink">
-                <th className="label py-2 font-normal">Repository</th>
-                <th className="label hidden py-2 font-normal sm:table-cell">Status</th>
-                <th className="label hidden py-2 font-normal xl:table-cell">Branch</th>
-                <th className="label hidden py-2 font-normal md:table-cell">Destination</th>
-                <th className="py-2">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+            <RepoTableHead />
+            <tbody className={arriving ? "arrive" : undefined}>
               {repos.data.map((repo) => {
                 const status = repoStatus(repo.isActive);
                 const destination = repo.destinationId ? byId.get(repo.destinationId) : undefined;

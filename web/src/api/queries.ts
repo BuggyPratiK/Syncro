@@ -116,11 +116,12 @@ export function useDeliveries(ws: string) {
  * makes anyway, and only when the cached copy is older than the client's
  * staleTime, so hovering back and forth does not repeat requests.
  */
-export function usePrefetchScreen(ws: string) {
+export function usePrefetchScreen(ws: string | undefined) {
   const api = useApi();
   const client = useQueryClient();
   return useCallback(
     (screen: "repositories" | "activity" | "destinations" | "account") => {
+      if (!ws) return;
       switch (screen) {
         case "repositories":
         case "destinations":

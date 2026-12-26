@@ -3,12 +3,21 @@ import { Navigate, Route, Routes } from "react-router";
 import { useRepos } from "./api/queries";
 import { RequireAuth } from "./auth/RequireAuth";
 import { SignInStart } from "./auth/SignInStart";
-import { PlainLayout } from "./components/Shell";
-import { ErrorLine, LoadingRows } from "./components/ui";
+import {
+  ActivitySkeleton,
+  AppLoader,
+  DestinationsSkeleton,
+  PanelSkeleton,
+  RepositoriesSkeleton,
+  ReservedAction,
+  ScreenLoading,
+} from "./components/loading";
+import { BackToRepositories, PlainLayout } from "./components/Shell";
+import { ErrorLine } from "./components/ui";
 import { AccountPage } from "./pages/AccountPage";
-import { ActivityPage } from "./pages/ActivityPage";
-import { DestinationsPage } from "./pages/DestinationsPage";
-import { RepositoriesPage } from "./pages/RepositoriesPage";
+import { ActivityIntro, ActivityPage } from "./pages/ActivityPage";
+import { DestinationsIntroSpace, DestinationsPage } from "./pages/DestinationsPage";
+import { RepositoriesIntroSpace, RepositoriesPage } from "./pages/RepositoriesPage";
 import { useDocumentTitle } from "./lib/use-document-title";
 import { PATHS } from "./paths";
 import { useWorkspace, WorkspaceGate } from "./workspace/workspace-context";
@@ -30,11 +39,11 @@ const PrivacyPage = lazy(() =>
 );
 const TermsPage = lazy(() => import("./pages/LegalPages").then((m) => ({ default: m.TermsPage })));
 
-/** Signed-in, workspace-scoped page. */
-function WorkspaceRoute({ children }: { children: ReactNode }) {
+/** Signed-in, workspace-scoped page. `loading` is its outline while the workspace is read. */
+function WorkspaceRoute({ children, loading }: { children: ReactNode; loading: ReactNode }) {
   return (
     <RequireAuth>
-      <WorkspaceGate>{children}</WorkspaceGate>
+      <WorkspaceGate loading={loading}>{children}</WorkspaceGate>
     </RequireAuth>
   );
 }
@@ -43,13 +52,7 @@ function WorkspaceRoute({ children }: { children: ReactNode }) {
 function Home() {
   const { workspaceId } = useWorkspace();
   const repos = useRepos(workspaceId);
-  if (repos.isPending) {
-    return (
-      <PlainLayout>
-        <LoadingRows rows={2} />
-      </PlainLayout>
-    );
-  }
+  if (repos.isPending) return <AppLoader />;
   if (repos.isError) {
     return (
       <PlainLayout>
@@ -79,14 +82,14 @@ function NotFound() {
  * browser supports view transitions, and swaps instantly elsewhere. It is not
  * keyed by location: a keyed boundary would remount on every navigation.
  * Suspense sits outside it: a navigation keeps the old page on screen while
- * a lazy screen downloads, and a first load never crossfades from a blank
+ * a lazy screen downloads, and a first load never crossfades from the
  * fallback.
  */
 export function App({ callback }: { callback: ReactNode }) {
   const [signInTried, setSignInTried] = useState(false);
   const onSignInTry = useCallback(() => setSignInTried(true), []);
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<AppLoader />}>
       <ViewTransition default="none" update="route-fade">
         <Routes>
           <Route path={PATHS.privacy} element={<PrivacyPage />} />
@@ -100,7 +103,7 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route
             path={PATHS.app}
             element={
-              <WorkspaceRoute>
+              <WorkspaceRoute loading={<AppLoader />}>
                 <Home />
               </WorkspaceRoute>
             }
@@ -124,7 +127,17 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route
             path={PATHS.repositories}
             element={
-              <WorkspaceRoute>
+              <WorkspaceRoute
+                loading={
+                  <ScreenLoading
+                    title="Repositories"
+                    actions={<ReservedAction label="Add repositories" />}
+                    intro={<RepositoriesIntroSpace />}
+                  >
+                    <RepositoriesSkeleton />
+                  </ScreenLoading>
+                }
+              >
                 <RepositoriesPage />
               </WorkspaceRoute>
             }
@@ -132,7 +145,13 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route
             path={PATHS.addRepositories}
             element={
-              <WorkspaceRoute>
+              <WorkspaceRoute
+                loading={
+                  <ScreenLoading title="Add repositories" actions={<BackToRepositories />}>
+                    <PanelSkeleton />
+                  </ScreenLoading>
+                }
+              >
                 <AddRepositoriesPage />
               </WorkspaceRoute>
             }
@@ -140,7 +159,17 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route
             path={PATHS.activity}
             element={
-              <WorkspaceRoute>
+              <WorkspaceRoute
+                loading={
+                  <ScreenLoading
+                    title="Activity"
+                    actions={<ReservedAction label="Refresh" />}
+                    intro={<ActivityIntro />}
+                  >
+                    <ActivitySkeleton />
+                  </ScreenLoading>
+                }
+              >
                 <ActivityPage />
               </WorkspaceRoute>
             }
@@ -148,7 +177,17 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route
             path={PATHS.destinations}
             element={
-              <WorkspaceRoute>
+              <WorkspaceRoute
+                loading={
+                  <ScreenLoading
+                    title="Destinations"
+                    actions={<ReservedAction label="Add destination" />}
+                    intro={<DestinationsIntroSpace />}
+                  >
+                    <DestinationsSkeleton />
+                  </ScreenLoading>
+                }
+              >
                 <DestinationsPage />
               </WorkspaceRoute>
             }
@@ -156,7 +195,7 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route
             path={PATHS.account}
             element={
-              <WorkspaceRoute>
+              <WorkspaceRoute loading={<AccountPage />}>
                 <AccountPage />
               </WorkspaceRoute>
             }

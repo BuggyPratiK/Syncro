@@ -14,7 +14,6 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 import { describeError } from "../api/errors";
-import { staggerDelay } from "../lib/motion";
 import type { DiscardGuard } from "../lib/use-discard-guard";
 import { useDocumentTitle } from "../lib/use-document-title";
 import { Button } from "./Button";
@@ -98,33 +97,6 @@ export function SuccessLine({ message, onDone }: { message: string; onDone: () =
     <p role="status" className="stamp flex items-center gap-2 text-[13px]">
       <StatusMark kind="ok" label={message} />
     </p>
-  );
-}
-
-/**
- * Ruling skeleton: placeholder rows with the same rhythm as real rows. Their
- * rules draw in top to bottom and the text blocks breathe until data arrives;
- * no spinner or shimmer.
- */
-export function LoadingRows({ rows = 4 }: { rows?: number }) {
-  return (
-    <div aria-busy="true">
-      <p role="status" className="py-2 text-[13px] text-mu">
-        Loading…
-      </p>
-      {Array.from({ length: rows }, (_, i) => (
-        <div
-          key={i}
-          className="skeleton-row flex gap-6 py-2.75"
-          aria-hidden="true"
-          style={{ "--row-delay": `${staggerDelay(i)}ms` } as CSSProperties}
-        >
-          <span className="skeleton-block h-3.5 w-24" />
-          <span className="skeleton-block h-3.5 w-48" />
-          <span className="skeleton-block h-3.5 flex-1" />
-        </div>
-      ))}
-    </div>
   );
 }
 

@@ -2,9 +2,10 @@ import { useRef, ViewTransition, type ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
+import { ArrowLeftIcon } from "./icons";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { Wordmark } from "./Wordmark";
-import { useWorkspace } from "../workspace/workspace-context";
+import { useOptionalWorkspace } from "../workspace/workspace-context";
 
 const NAV = [
   { label: "Repositories", to: PATHS.repositories, screen: "repositories" },
@@ -19,15 +20,24 @@ function navClass({ isActive }: { isActive: boolean }): string {
 
 /**
  * Pointer-over and focus handlers that load a screen's data before the click.
- * Reads only; see usePrefetchScreen.
+ * Reads only; see usePrefetchScreen. They do nothing until the workspace is
+ * known: the frame is drawn before that.
  */
 function usePrefetchHandlers() {
-  const { workspaceId } = useWorkspace();
-  const prefetch = usePrefetchScreen(workspaceId);
+  const prefetch = usePrefetchScreen(useOptionalWorkspace()?.workspaceId);
   return (screen: (typeof NAV)[number]["screen"]) => ({
     onPointerEnter: () => prefetch(screen),
     onFocus: () => prefetch(screen),
   });
+}
+
+export function BackToRepositories() {
+  return (
+    <Link className="text-action tap-target back-action" to={PATHS.repositories}>
+      <ArrowLeftIcon size={16} />
+      <span>Back to Repositories</span>
+    </Link>
+  );
 }
 
 export function LegalLinks() {

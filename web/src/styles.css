@@ -953,10 +953,19 @@
   }
 
   /*
-   * Ruling skeleton: each placeholder row's rule draws left to right, rows in
-   * order top to bottom (the delay is set per row), while the text blocks
-   * breathe between 40 % and 60 % opacity until real content replaces them.
+   * Relay skeleton (components/loading.tsx). An accent square runs down the
+   * margin and each placeholder row lights as it passes. The run takes the first
+   * 75 % of a lap, shared by --n rows; the rest is a pause.
+   *
+   * --elapsed is how long the visitor had already been waiting when this
+   * placeholder was mounted. Taking it off every delay lets the next placeholder
+   * of the same wait carry on where the last one stopped.
    */
+  .loading-appear {
+    --lap: calc(var(--duration-count) * 3.5);
+    animation: fade-in var(--duration-fast) var(--ease-out) both;
+    animation-delay: calc(var(--duration-base) - var(--elapsed, 0ms));
+  }
   .skeleton-row {
     position: relative;
   }
@@ -968,11 +977,110 @@
     background: var(--ru);
     transform-origin: left;
     animation: rule-draw var(--duration-rule) var(--ease-out) both;
-    animation-delay: var(--row-delay, 0ms);
+    animation-delay: calc(var(--duration-base) + var(--row-delay, 0ms) - var(--elapsed, 0ms));
   }
-  .skeleton-block {
+  .skeleton-ink {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+  }
+  .skeleton-ink::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    height: min(0.72em, 18px);
+    margin-block: auto;
+    background: color-mix(in oklab, var(--ru) 78%, var(--mu));
+    opacity: 0.5;
+    animation: relay-light var(--lap) linear infinite;
+    animation-delay: calc(
+      var(--duration-base) + var(--i, 0) * var(--lap) * 0.75 / var(--n, 1) - var(--elapsed, 0ms)
+    );
+  }
+  .skeleton-track {
+    position: absolute;
+    top: 0;
+    left: -14px;
+    width: 7px;
+    height: calc(var(--n) * 100% + (var(--n) - 1) * var(--gap, 0px));
+  }
+  .skeleton-track::before {
+    content: "";
+    position: absolute;
+    inset: 0 3px;
     background: var(--ru);
-    animation: breathe calc(var(--duration-count) * 2) var(--ease-in-out) infinite alternate;
+  }
+  .skeleton-track i {
+    position: absolute;
+    inset: 0;
+    animation: relay-run var(--lap) linear infinite;
+    animation-delay: calc(var(--duration-base) - var(--elapsed, 0ms));
+  }
+  .skeleton-track i::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 7px;
+    height: 7px;
+    background: var(--ac);
+    animation: relay-square var(--lap) linear infinite both;
+    animation-delay: inherit;
+  }
+
+  /* App start: a signal runs along the mark's route and lights its end node. */
+  .route-signal {
+    stroke-dasharray: 22 200;
+    animation: route-run calc(var(--duration-count) * 3) var(--ease-in-out) infinite both;
+    animation-delay: calc(var(--duration-base) - var(--elapsed, 0ms));
+  }
+  .route-end {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: route-arrive calc(var(--duration-count) * 3) var(--ease-out) infinite both;
+    animation-delay: calc(var(--duration-base) - var(--elapsed, 0ms));
+  }
+
+  /* Return from GitHub: a square travels the wire between two names. */
+  .wire {
+    position: relative;
+    width: 90px;
+    height: 1px;
+    background: var(--mu);
+  }
+  .wire i {
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 7px;
+    height: 7px;
+    background: var(--ac);
+    animation: wire-run calc(var(--duration-count) * 3) var(--ease-in-out) infinite both;
+    animation-delay: calc(var(--duration-base) - var(--elapsed, 0ms));
+  }
+
+  /*
+   * Content taking its placeholder's place: the rules stay where they are and
+   * what is on them settles in, row by row.
+   */
+  .arrive > * > * {
+    animation: ink-settle var(--duration-base) var(--ease-out) both;
+    animation-delay: calc(5 * var(--stagger-step));
+  }
+  .arrive > :nth-child(1) > * {
+    animation-delay: 0ms;
+  }
+  .arrive > :nth-child(2) > * {
+    animation-delay: var(--stagger-step);
+  }
+  .arrive > :nth-child(3) > * {
+    animation-delay: calc(2 * var(--stagger-step));
+  }
+  .arrive > :nth-child(4) > * {
+    animation-delay: calc(3 * var(--stagger-step));
+  }
+  .arrive > :nth-child(5) > * {
+    animation-delay: calc(4 * var(--stagger-step));
   }
 
   /*
@@ -1255,9 +1363,20 @@
     .relay-track {
       display: none;
     }
-    .skeleton-block {
+    .skeleton-ink::before {
       animation: none;
-      opacity: 0.5;
+      opacity: 0.7;
+    }
+    .skeleton-track,
+    .route-signal,
+    .wire i {
+      display: none;
+    }
+    .route-end {
+      animation: none;
+    }
+    .arrive > * > * {
+      animation-name: fade-in;
     }
   }
 }
@@ -1451,12 +1570,71 @@
     transform: scaleX(1);
   }
 }
-@keyframes breathe {
-  from {
-    opacity: 0.4;
+@keyframes relay-light {
+  0%,
+  60%,
+  100% {
+    opacity: 0.5;
   }
-  to {
-    opacity: 0.6;
+  10% {
+    opacity: 1;
+  }
+}
+@keyframes relay-run {
+  0% {
+    transform: none;
+  }
+  75%,
+  100% {
+    transform: translateY(100%);
+  }
+}
+@keyframes relay-square {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+  }
+  4%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes route-run {
+  0% {
+    stroke-dashoffset: 22;
+  }
+  65%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes route-arrive {
+  0%,
+  50%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  64%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes wire-run {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  12%,
+  75% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translateX(83px);
   }
 }
 
