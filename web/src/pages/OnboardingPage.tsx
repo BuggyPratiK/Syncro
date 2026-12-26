@@ -37,14 +37,16 @@ import {
 } from "../api/queries";
 import { Button } from "../components/Button";
 import { ArrowLeftIcon, DiscordLogoIcon, GithubLogoIcon } from "../components/icons";
+import { OnboardingSkeleton } from "../components/loading";
 import { PlainLayout, SyncroMark } from "../components/Shell";
-import { ErrorLine, Field, LoadingRows, SectionHeader, Select } from "../components/ui";
+import { ErrorLine, Field, SectionHeader, Select } from "../components/ui";
 import { DestinationForm } from "../features/DestinationForm";
 import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";
 import { readGitHubReturn } from "../github/return-state";
 import { useAction } from "../lib/use-action";
 import { useDocumentTitle } from "../lib/use-document-title";
+import { useLoading } from "../lib/use-loading";
 import { PATHS } from "../paths";
 
 export function OnboardingPage() {
@@ -71,19 +73,17 @@ export function OnboardingPage() {
   });
 
   let body;
-  if (me.isPending) body = <LoadingRows rows={3} />;
-  else if (me.isError) body = <ErrorLine error={me.error} onRetry={() => void me.refetch()} />;
+  if (me.isPending) return <OnboardingSkeleton />;
+  if (me.isError) body = <ErrorLine error={me.error} onRetry={() => void me.refetch()} />;
   else if (needsWorkspace && bootstrap.isError) {
     body = <ErrorLine error={bootstrap.error} onRetry={() => void bootstrap.refetch()} />;
   } else if (needsWorkspace) {
-    body =
-      bootstrap.isSuccess && !me.isFetching ? (
-        <ErrorLine message="Your workspace isn’t available. Contact the Syncro maintainers if this continues." />
-      ) : (
-        <p role="status" className="text-mu">
-          Creating your workspace…
-        </p>
-      );
+    if (!bootstrap.isSuccess || me.isFetching) {
+      return <OnboardingSkeleton note="Creating your workspace…" />;
+    }
+    body = (
+      <ErrorLine message="Your workspace isn’t available. Contact the Syncro maintainers if this continues." />
+    );
   } else {
     // Steps renders its own layout, so its progress can sit in the wordmark bar.
     return <Steps workspaceId={me.data.workspaces[0].workspaceId} />;
@@ -110,6 +110,9 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const installations = useInstallations(workspaceId);
   const repos = useRepos(workspaceId);
   const destinations = useDestinations(workspaceId);
+  const { loading, arriving } = useLoading(
+    installations.isPending || repos.isPending || destinations.isPending,
+  );
   const location = useLocation();
   // What GitHub just confirmed, read once on arrival; the history entry is
   // cleared below so a reload doesn't replay it.
@@ -179,12 +182,8 @@ function Steps({ workspaceId }: { workspaceId: string }) {
     setMoves((n) => n + 1);
   }
 
-  if (installations.isPending || repos.isPending || destinations.isPending) {
-    return (
-      <PlainLayout>
-        <LoadingRows rows={5} />
-      </PlainLayout>
-    );
+  if (loading || installations.isPending || repos.isPending || destinations.isPending) {
+    return <OnboardingSkeleton />;
   }
   const failed = installations.error ?? repos.error ?? destinations.error;
   if (failed || !steps || !repos.data || !destinations.data || !installations.data) {
@@ -249,7 +248,8 @@ function Steps({ workspaceId }: { workspaceId: string }) {
       <div className="flex flex-col gap-10 lg:flex-row lg:gap-16">
         <div className="lg:w-82.5 lg:shrink-0">
           <p className="label mb-2">Setup path</p>
-          <ol aria-label="Setup steps">
+          {/* A return from GitHub plays its own sequence on these rows. */}
+          <ol aria-label="Setup steps" className={arriving && !arrival ? "arrive" : undefined}>
             {steps.map((s, i) => (
               <li key={s.n} className="border-b border-ru">
                 <button

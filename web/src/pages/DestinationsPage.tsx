@@ -24,6 +24,7 @@ import { ApiError, describeError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { DestinationsSkeleton, ReservedLine } from "../components/loading";
 import { Shell, Wordmark } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { PauseMark, PlusIcon, PulseMark } from "../components/icons";
@@ -35,7 +36,6 @@ import {
   EmptyState,
   ErrorLine,
   Field,
-  LoadingRows,
   PageHeader,
   SuccessLine,
 } from "../components/ui";
@@ -43,15 +43,26 @@ import { DestinationForm } from "../features/DestinationForm";
 import { destinationStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
+import { useLoading } from "../lib/use-loading";
 import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { useSeal, type Seal } from "../lib/use-seal";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
+
+/** Room for the page's opening sentence while its numbers load. */
+export function DestinationsIntroSpace() {
+  return (
+    <ReservedLine>
+      0 of {WORKSPACE_LIMITS.activeDestinations} active destinations. Only Discord is supported.
+    </ReservedLine>
+  );
+}
 
 export function DestinationsPage() {
   const { workspaceId } = useWorkspace();
   const canWrite = useCanWrite();
   const destinations = useDestinations(workspaceId);
   const repos = useRepos(workspaceId);
+  const { loading, arriving } = useLoading(destinations.isPending || repos.isPending);
   const [adding, setAdding] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   // The Add destination button is hidden while the form is open; once the
@@ -81,7 +92,7 @@ export function DestinationsPage() {
             type="button"
             className="btn-primary inline-flex items-center gap-2"
             onClick={() => setAdding(true)}
-            disabled={atLimit || !destinations.data}
+            disabled={atLimit || loading || !destinations.data}
           >
             <PlusIcon size={16} />
             Add destination
@@ -89,6 +100,7 @@ export function DestinationsPage() {
         ) : null
       }
     >
+      {destinations.isPending ? <DestinationsIntroSpace /> : null}
       {destinations.data ? (
         <p className="mt-2 text-[13px] text-mu">
           {activeCount} of {WORKSPACE_LIMITS.activeDestinations} active destinations.{" "}
@@ -123,11 +135,11 @@ export function DestinationsPage() {
     </section>
   ) : null;
 
-  if (destinations.isPending || repos.isPending) {
+  if (loading || destinations.isPending || repos.isPending) {
     return (
       <Shell>
         {header}
-        <LoadingRows rows={3} />
+        <DestinationsSkeleton />
       </Shell>
     );
   }
@@ -177,7 +189,7 @@ export function DestinationsPage() {
     <Shell>
       {header}
       {addForm}
-      <div className="flex flex-col gap-10">
+      <div className={`flex flex-col gap-10 ${arriving ? "arrive" : ""}`}>
         {destinations.data.map((d) => (
           <DestinationBlock
             key={d.destinationId}
