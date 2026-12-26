@@ -90,10 +90,21 @@ export function ReservedAction({ label }: { label: string }) {
   );
 }
 
-/** App start and sign-in: a signal runs along the Syncro mark. */
-export function AppLoader() {
+/**
+ * App start, sign-in and sign-out: a signal runs along the Syncro mark. `label`
+ * tells screen readers what is being waited for. app.html holds a copy of the
+ * mark, shown until the app's code has loaded.
+ */
+export function AppLoader({ label = "Loading…" }: { label?: string }) {
   return (
-    <Placeholder className="grid min-h-dvh place-items-center">
+    <Placeholder
+      className="grid min-h-dvh place-items-center"
+      note={
+        <p role="status" className="sr-only">
+          {label}
+        </p>
+      }
+    >
       <svg width="56" height="56" viewBox="216 232 576 576" aria-hidden="true" focusable="false">
         <path d={SYNCRO_ROUTE} fill="none" stroke="var(--ru)" strokeWidth="45" />
         <path
