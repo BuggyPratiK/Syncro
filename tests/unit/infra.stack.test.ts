@@ -5,6 +5,7 @@
 
 import * as cdk from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
+import { buildSync } from "esbuild";
 import {
   DESTINATION_PARAM_PATTERN,
   SENDER_PARAMS,
@@ -52,6 +53,37 @@ describe("SyncroStack", () => {
       Properties: { DeletionProtectionEnabled: true, TableName: "syncro" },
       DeletionPolicy: "Retain",
     });
+  });
+
+  it("cannot be deleted by mistake", () => {
+    expect(stack.terminationProtection).toBe(true);
+  });
+
+  it("lets the sender read, write and update single items, and never touch old destination items", () => {
+    const statements = allStatements(template, "SyncroHandler").filter((s) => actionsOf(s).some((a) => a.startsWith("dynamodb:")));
+    expect(statements.map((s) => [s.Effect, actionsOf(s)])).toEqual([
+      ["Allow", ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"]],
+      ["Deny", ["dynamodb:*"]],
+    ]);
+    expect(statements[1].Condition).toEqual({ "ForAnyValue:StringLike": { "dynamodb:LeadingKeys": ["DESTINATION#*"] } });
+  });
+
+  it("gives the sender every DynamoDB permission its code needs", () => {
+    // The code that ends up in the deployed function, without the packages.
+    const [file] = buildSync({
+      entryPoints: ["src/handler.ts"],
+      bundle: true,
+      platform: "node",
+      target: "node24",
+      packages: "external",
+      write: false,
+    }).outputFiles;
+    const commands = new Set([...file.text.matchAll(/new \w+\.(\w+)Command\(/g)].map((m) => m[1]));
+    commands.delete("GetParameter");
+    expect([...commands].sort()).toEqual(["Get", "Put", "TransactWrite", "Update"]);
+    // Every item of a transaction needs the permission for its own kind.
+    expect(file.text).toContain("Update: {");
+    expect(file.text).not.toMatch(/\b(Put|Delete|ConditionCheck): \{/);
   });
 
   it("exposes the table for later constructs", () => {

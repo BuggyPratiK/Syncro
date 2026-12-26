@@ -1,0 +1,305 @@
+# The AWS side of the Deploy workflow. Created once by hand, before the first
+# deploy (docs/operations.md, section "Deploy access"), and deliberately not
+# deployed by the workflow: the workflow must not be able to change its own limits.
+#
+# - DeployRole: what GitHub Actions signs in as. There is no stored AWS key.
+# - ExecutionPolicy: the only things a deploy may create or change. It replaces
+#   the administrator access that `cdk bootstrap` gives CloudFormation.
+# - PermissionsBoundary: the most any role created by a deploy can ever do, so a
+#   deploy cannot create an administrator and act through it.
+#
+# Create the stack in the region Syncro runs in.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Syncro - sign-in and permission limits for deployments from GitHub Actions
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    Default: BuggyPratiK@93243125/Syncro@1432480171
+    AllowedPattern: "[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?"
+    Description: >-
+      Repository that may deploy, as GitHub writes it in its sign-in token: owner@owner-id/name@repository-id.
+      With the IDs, a repository that later takes over the name gets no access.
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: syncro-github-deploy
+      Description: Signed in to by the Deploy workflow of the Syncro repository
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Ref GitHubProvider
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # Only jobs of the `production` environment, which waits for approval.
+                token.actions.githubusercontent.com:sub: !Sub "repo:${GitHubRepository}:environment:production"
+                token.actions.githubusercontent.com:ref: refs/heads/main
+      Policies:
+        - PolicyName: use-cdk-roles
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # The CDK lookup role is left out on purpose: it can read the whole
+              # account, including the customer data in DynamoDB.
+              - Sid: UseCdkDeployRoles
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-deploy-role-${AWS::AccountId}-${AWS::Region}"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-file-publishing-role-${AWS::AccountId}-${AWS::Region}"
+
+  PermissionsBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: syncro-permissions-boundary
+      Description: The most that any role in the Syncro stack can do; it grants nothing by itself
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: Data
+            Effect: Allow
+            Action:
+              - dynamodb:BatchGetItem
+              - dynamodb:ConditionCheckItem
+              - dynamodb:DeleteItem
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:Query
+              - dynamodb:UpdateItem
+            Resource:
+              - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/syncro"
+              - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/syncro/index/*"
+          - Sid: Secrets
+            Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:PutParameter
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/syncro/prod/*"
+          # Lambda, DynamoDB and Parameter Store use the AWS-managed keys in the
+          # name of the function's role, so without this the functions could not
+          # even read their own settings. The keys' own policies still decide who
+          # may use them and through which service.
+          - Sid: AwsManagedKeys
+            Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:Encrypt
+              - kms:GenerateDataKey*
+            Resource: !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+          - Sid: Logs
+            Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:DescribeLogGroups
+              - logs:DescribeLogStreams
+              - logs:FilterLogEvents
+              - logs:GetLogEvents
+              - logs:PutLogEvents
+            Resource: "*"
+          - Sid: Alerts
+            Effect: Allow
+            Action: sns:Publish
+            Resource: !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:syncro-alerts"
+          - Sid: ShutOffApis
+            Effect: Allow
+            Action: apigateway:PATCH
+            Resource:
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/restapis/*/stages/*"
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*"
+
+  ExecutionPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: syncro-deploy-execution
+      Description: What CloudFormation may create and change when it deploys Syncro
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # Whoever can deploy already controls the code of these functions.
+          - Sid: Functions
+            Effect: Allow
+            Action: lambda:*
+            Resource: !Sub "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:syncro-*"
+          # No access to the items, no resource policy that could share the table,
+          # and no DeleteTable: the stack never has a reason to delete it.
+          - Sid: TableSettings
+            Effect: Allow
+            Action:
+              - dynamodb:CreateTable
+              - dynamodb:DescribeContinuousBackups
+              - dynamodb:DescribeContributorInsights
+              - dynamodb:DescribeKinesisStreamingDestination
+              - dynamodb:DescribeTable
+              - dynamodb:DescribeTimeToLive
+              - dynamodb:GetResourcePolicy
+              - dynamodb:ListTagsOfResource
+              - dynamodb:TagResource
+              - dynamodb:UntagResource
+              - dynamodb:UpdateContinuousBackups
+              - dynamodb:UpdateTable
+              - dynamodb:UpdateTimeToLive
+            Resource:
+              - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/syncro"
+              - !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/syncro/index/*"
+          # AWS chooses the IDs of APIs, so they cannot be limited by name.
+          - Sid: Apis
+            Effect: Allow
+            Action:
+              - apigateway:DELETE
+              - apigateway:GET
+              - apigateway:PATCH
+              - apigateway:POST
+              - apigateway:PUT
+            Resource:
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/account"
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis"
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis/*"
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/restapis"
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/restapis/*"
+              - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/tags/*"
+          - Sid: LogGroups
+            Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:DeleteLogGroup
+              - logs:DeleteRetentionPolicy
+              - logs:GetDataProtectionPolicy
+              - logs:ListTagsForResource
+              - logs:PutLogGroupDeletionProtection
+              - logs:PutRetentionPolicy
+              - logs:TagResource
+              - logs:UntagResource
+            Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/syncro/*"
+          - Sid: Alarms
+            Effect: Allow
+            Action:
+              - cloudwatch:DeleteAlarms
+              - cloudwatch:ListTagsForResource
+              - cloudwatch:PutMetricAlarm
+              - cloudwatch:TagResource
+              - cloudwatch:UntagResource
+            Resource: !Sub "arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:syncro-*"
+          - Sid: Schedules
+            Effect: Allow
+            Action:
+              - events:DeleteRule
+              - events:DescribeRule
+              - events:DisableRule
+              - events:EnableRule
+              - events:ListTagsForResource
+              - events:ListTargetsByRule
+              - events:PutRule
+              - events:PutTargets
+              - events:RemoveTargets
+              - events:TagResource
+              - events:UntagResource
+            Resource: !Sub "arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/SyncroStack-*"
+          - Sid: AlertTopic
+            Effect: Allow
+            Action:
+              - sns:CreateTopic
+              - sns:DeleteTopic
+              - sns:GetDataProtectionPolicy
+              - sns:GetTopicAttributes
+              - sns:ListSubscriptionsByTopic
+              - sns:ListTagsForResource
+              - sns:SetTopicAttributes
+              - sns:TagResource
+              - sns:UntagResource
+            Resource: !Sub "arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:syncro-alerts"
+          # Giving a role permissions works only while it has the boundary above.
+          - Sid: RolesWithinBoundary
+            Effect: Allow
+            Action:
+              - iam:AttachRolePolicy
+              - iam:CreateRole
+              - iam:PutRolePermissionsBoundary
+              - iam:PutRolePolicy
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/SyncroStack-*"
+            Condition:
+              StringEquals:
+                iam:PermissionsBoundary: !Ref PermissionsBoundary
+          - Sid: RoleUpkeep
+            Effect: Allow
+            Action:
+              - iam:DeleteRole
+              - iam:DeleteRolePolicy
+              - iam:DetachRolePolicy
+              - iam:GetRole
+              - iam:GetRolePolicy
+              - iam:ListAttachedRolePolicies
+              - iam:ListRolePolicies
+              - iam:TagRole
+              - iam:UntagRole
+              - iam:UpdateAssumeRolePolicy
+              - iam:UpdateRole
+              - iam:UpdateRoleDescription
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/SyncroStack-*"
+          - Sid: HandRolesToServices
+            Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/SyncroStack-*"
+            Condition:
+              StringEquals:
+                iam:PassedToService:
+                  - apigateway.amazonaws.com
+                  - lambda.amazonaws.com
+          # Read-only calls that AWS does not limit to single resources, made by
+          # CloudFormation itself and by its checks before a deploy.
+          - Sid: ReadLimitsAndLists
+            Effect: Allow
+            Action:
+              - cloudwatch:DescribeAlarms
+              - iam:GetAccountSummary
+              - lambda:GetAccountSettings
+              - logs:DescribeIndexPolicies
+              - logs:DescribeLogGroups
+              - logs:DescribeResourcePolicies
+            Resource: "*"
+          - Sid: ReadUploadedCode
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:GetObjectVersion
+            Resource: !Sub "arn:${AWS::Partition}:s3:::cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}/*"
+          - Sid: ReadBootstrapVersion
+            Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:GetParameters
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cdk-bootstrap/hnb659fds/version"
+          - Sid: AwsManagedKeys
+            Effect: Allow
+            Action:
+              - kms:CreateGrant
+              - kms:Decrypt
+              - kms:DescribeKey
+              - kms:Encrypt
+              - kms:GenerateDataKey*
+            Resource: !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+            Condition:
+              StringEquals:
+                kms:ViaService:
+                  - !Sub "dynamodb.${AWS::Region}.amazonaws.com"
+                  - !Sub "lambda.${AWS::Region}.amazonaws.com"
+                  - !Sub "s3.${AWS::Region}.amazonaws.com"
+
+Outputs:
+  ExecutionPolicyArn:
+    Description: Value for the CloudFormationExecutionPolicies parameter of the CDKToolkit stack
+    Value: !Ref ExecutionPolicy
