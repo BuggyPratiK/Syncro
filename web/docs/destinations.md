@@ -1,16 +1,51 @@
 ---
 title: Discord destinations
 description: Add, rename, replace and turn off the Discord channels Syncro posts to.
-updated: 2026-12-25
-draft: true
+updated: 2026-12-26
 ---
+
+A destination is one Discord channel. It has a name that only you see, and the channel’s webhook URL. You find yours under [Destinations](/destinations).
 
 ## Add or rename
 
+1. Open [Destinations](/destinations) and choose **Add destination**.
+2. Enter a name of up to 64 characters. The name of the channel is a good choice.
+3. Paste the [webhook URL](discord-webhook.md) and choose **Save destination**.
+4. [Assign it to a repository](repositories.md#assign-a-destination). Until then, nothing is posted to it.
+
+To change the name, choose **Rename**. This changes nothing in Discord. The name above the messages is the webhook’s own name, which you [change in Discord](discord-webhook.md#change-its-name-picture-or-channel).
+
+Sending a test message is not possible yet. Push a small commit to try it.
+
 ## Replace the URL
+
+Choose **Replace URL**, paste the new one and choose **Save new URL**. Every repository that uses the destination then posts to the new webhook, and the old URL is no longer used.
+
+Use this when the webhook was deleted, when its URL leaked, or when you want to use the entry for another channel.
 
 ## Deactivate and reactivate
 
+**Deactivate** turns a destination off. Syncro first shows which repositories use it, because they stop sending until you assign another destination or turn this one on again. **Reactivate** turns it on again with the same URL.
+
+Messages that were not sent in the meantime are not sent later.
+
+A destination can’t be deleted. An inactive one doesn’t count toward the 10 active destinations, but it does count toward the 20 saved ones. If you reach that number, reactivate one you no longer need, rename it and replace its URL.
+
 ## What the status words mean
 
+| Status | Meaning |
+|---|---|
+| Active | Messages are posted |
+| Inactive | Turned off by you, or by Syncro because the webhook no longer exists |
+| Setup incomplete | Saving the URL did not finish, so nothing is ever posted. Add the destination again and assign the new one |
+
 ## When a webhook no longer exists
+
+“Turned off: this webhook no longer exists in Discord.”
+
+Somebody deleted the webhook or its channel. Syncro noticed when it tried to post, and turned the destination off.
+
+1. [Create a new webhook](discord-webhook.md#create-the-webhook) in Discord and copy its URL.
+2. In Syncro, choose **Reactivate**, then **Replace URL**, and paste the new one.
+
+The repositories that use the destination stay assigned, so there is nothing else to do.

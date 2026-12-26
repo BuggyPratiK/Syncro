@@ -1,4 +1,6 @@
-import { API_ERROR_CODES, API_ERROR_STATUS } from "@contracts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { API_ERROR_CODES, API_ERROR_STATUS, ORG_INSTALLATIONS_SUPPORTED } from "@contracts";
 import { describe, expect, it } from "vitest";
 import { ApiError, codeForStatus, describeError, ERROR_MESSAGES, parseRetryAfter } from "./errors";
 
@@ -30,6 +32,14 @@ describe("error wording", () => {
     expect(describeError(new ApiError("org_not_supported", 403))).toBe(
       "Organization installations are not supported yet.",
     );
+  });
+
+  it("is explained in the docs, word for word", () => {
+    // Shown only while organizations cannot be connected at all.
+    const { org_not_supported, ...shown } = ERROR_MESSAGES;
+    const messages = ORG_INSTALLATIONS_SUPPORTED ? shown : { ...shown, org_not_supported };
+    const page = readFileSync(join(import.meta.dirname, "../../docs/errors.md"), "utf8");
+    for (const message of Object.values(messages)) expect(page).toContain(`- **${message}**`);
   });
 
   it("never describes unknown values with their content", () => {
