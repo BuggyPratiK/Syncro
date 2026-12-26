@@ -45,20 +45,6 @@ html[data-theme] body.desktop {
   background-attachment: fixed !important;
 }
 
-/* Phones: a strip of the same night above the form, which sits on the plain page colour. */
-html[data-theme] body.mobile {
-  min-height: 100vh;
-  background-color: var(--syncro-bg) !important;
-  background-image:
-    radial-gradient(
-      90% 60px at 50% 96px in oklab,
-      rgb(240 121 90 / 0.6), rgb(240 121 90 / 0.25) 45%, rgb(240 121 90 / 0)
-    ),
-    linear-gradient(in oklab, #030818, #0a162e 50%, #1c2d4a) !important;
-  background-size: 100% 96px !important;
-  background-repeat: no-repeat !important;
-}
-
 /* The scrolling layer over the body must stay see-through. */
 #app > div[class$="viewBox"] {
   background: transparent !important;
@@ -70,8 +56,21 @@ body.desktop #app main[class*="main"] {
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.35) !important;
 }
 
-/* Phones have no card: the form starts below the strip of sky. */
+/*
+ * Phones have no card. The same night ends in a sunrise that turns into the
+ * plain page colour before the form starts, so there is no edge. It belongs to
+ * the form's layer and scrolls away with it when the keyboard is open.
+ */
+html[data-theme] body.mobile {
+  --syncro-sunrise: #6d4a58 60%, #c9826c 74%, #f2cbb5 88%;
+  background: var(--syncro-bg) !important;
+}
+html[data-theme="dark"] body.mobile {
+  --syncro-sunrise: #4a3a48 60%, #6b4238 74%, #36241d 88%;
+}
 body.mobile #app main[class*="main"] {
-  padding-top: 96px !important;
-  background: transparent !important;
+  padding-top: 136px !important;
+  background:
+    linear-gradient(in oklab, #030818, #0a162e 26%, #1c2d4a 44%, var(--syncro-sunrise), var(--syncro-bg))
+    top / 100% 156px no-repeat !important;
 }
