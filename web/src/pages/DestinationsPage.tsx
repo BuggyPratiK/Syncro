@@ -25,10 +25,11 @@ import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/querie
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { DestinationsSkeleton, ReservedLine } from "../components/loading";
-import { Shell, Wordmark } from "../components/Shell";
+import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { PauseMark, PlusIcon, PulseMark } from "../components/icons";
 import { WebhookUrlInput } from "../components/WebhookUrlInput";
+import { Wordmark } from "../components/Wordmark";
 import {
   ConfirmDialog,
   DiscardChangesDialog,

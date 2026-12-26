@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AppConfig } from "../config";
 import { PATHS } from "../paths";
 import { AuthProvider, type AuthState } from "./auth-context";
+import { rememberReturnPath } from "./return-path";
 
 type Phase = "active" | "signing_out" | "ended";
 
@@ -27,6 +28,7 @@ function LogtoBridge({ resource, children }: { resource: string; children: React
       sessionEnded: phase === "ended",
       signIn: () => {
         if (signingOut.current) return;
+        rememberReturnPath(window.location.pathname);
         void latest.current.signIn(`${window.location.origin}${PATHS.callback}`);
       },
       signOut: () => {

@@ -3,51 +3,10 @@ import { Link, NavLink } from "react-router";
 import { usePrefetchScreen } from "../api/queries";
 import { PATHS } from "../paths";
 import { ArrowLeftIcon } from "./icons";
+import { SiteLinks } from "./PlainLayout";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { Wordmark } from "./Wordmark";
 import { useOptionalWorkspace } from "../workspace/workspace-context";
-
-/** The mark's route, from the outlined node to the accent one. */
-export const SYNCRO_ROUTE = "M395 718.5H732.5V512H291.5V305.5H645";
-
-/**
- * Syncro mark: a squared-off "S" route joining an outlined node (bottom left)
- * to a filled accent node (top right). Proportions follow the approved icon
- * artwork (viewBox cropped to the artwork); colors come from the theme tokens
- * so it matches in Paper and Ink.
- */
-export function SyncroMark({ size = 26 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="216 232 576 576" aria-hidden="true" focusable="false">
-      <path
-        d={SYNCRO_ROUTE}
-        fill="none"
-        stroke="var(--ink)"
-        strokeWidth="45"
-        strokeLinejoin="miter"
-      />
-      <rect
-        x="238.5"
-        y="651.5"
-        width="134"
-        height="134"
-        fill="none"
-        stroke="var(--ink)"
-        strokeWidth="45"
-      />
-      <rect x="645" y="232" width="147" height="147" fill="var(--ac)" />
-    </svg>
-  );
-}
-
-/** Mark and the serif "Syncro" name, sized and spaced as in the approved logo artwork. */
-export function Wordmark({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <SyncroMark size={compact ? 20 : 22} />
-      <span className={`font-serif ${compact ? "text-[21px]" : "text-[24px]"}`}>Syncro</span>
-    </span>
-  );
-}
 
 const NAV = [
   { label: "Repositories", to: PATHS.repositories, screen: "repositories" },
@@ -79,19 +38,6 @@ export function BackToRepositories() {
       <ArrowLeftIcon size={16} />
       <span>Back to Repositories</span>
     </Link>
-  );
-}
-
-export function LegalLinks() {
-  return (
-    <p className="flex gap-3 text-[12px] text-mu">
-      <Link className="text-action" to={PATHS.privacy}>
-        Privacy
-      </Link>
-      <Link className="text-action" to={PATHS.terms}>
-        Terms
-      </Link>
-    </p>
   );
 }
 
@@ -137,7 +83,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
         <div className="flex flex-col items-start gap-4">
           <ThemeSwitch />
-          <LegalLinks />
+          <SiteLinks />
         </div>
       </aside>
 
@@ -190,28 +136,6 @@ export function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-    </div>
-  );
-}
-
-/**
- * Minimal layout for pages outside the signed-in app (sign-in, onboarding,
- * legal, callbacks). `aside` sits in the wordmark bar: at the right on wide
- * screens, under the wordmark on phones.
- */
-export function PlainLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
-  return (
-    <div className="mx-auto flex min-h-screen max-w-245 flex-col px-5 py-6 sm:px-10">
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-ink pb-4">
-        <a href={PATHS.home} aria-label="Syncro home" className="hit-area">
-          <Wordmark />
-        </a>
-        {aside ? <div className="w-full lg:w-auto">{aside}</div> : null}
-      </header>
-      <main className="flex-1 py-8">{children}</main>
-      <footer className="border-t border-ru pt-4">
-        <LegalLinks />
-      </footer>
     </div>
   );
 }

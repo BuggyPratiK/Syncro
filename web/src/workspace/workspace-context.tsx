@@ -2,7 +2,7 @@ import { roleSatisfies, type WorkspaceMembershipDto } from "@contracts";
 import { createContext, useContext, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import { useMe } from "../api/queries";
-import { PlainLayout } from "../components/Shell";
+import { PlainLayout } from "../components/PlainLayout";
 import { ErrorLine } from "../components/ui";
 import { PATHS } from "../paths";
 

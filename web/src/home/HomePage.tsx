@@ -131,6 +131,9 @@ export function HomePage() {
           <a className="nav-a wide-only" data-nav="once" href="#once">
             Setup
           </a>
+          <a className="nav-a wide-only" href={PATHS.docs}>
+            Docs
+          </a>
           <a className="nav-a" href={PATHS.signIn}>
             Sign in
           </a>
@@ -244,6 +247,9 @@ export function HomePage() {
           </a>
           <a className="nav-a" href="#once">
             Setup
+          </a>
+          <a className="nav-a" href={PATHS.docs}>
+            Docs
           </a>
           <a className="nav-a" href={LINKS.repository}>
             <GithubLogoIcon />

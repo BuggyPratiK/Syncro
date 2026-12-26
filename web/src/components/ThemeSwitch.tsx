@@ -10,11 +10,17 @@
  * crossfaded as a snapshot.
  */
 
-import { setThemePreference, useIsDark } from "../lib/theme";
+import { useIsDark } from "../lib/theme";
+import { setThemePreference } from "../lib/theme-store";
 import { MoonIcon, SunIcon } from "./icons";
 
 export function ThemeSwitch() {
   const dark = useIsDark();
+  return <ThemeSwitchButton dark={dark} onClick={() => setThemePreference(dark ? "light" : "dark")} />;
+}
+
+/** The switch without its state. The docs pages have no React, so there a small script sets it. */
+export function ThemeSwitchButton({ dark, onClick }: { dark: boolean; onClick?: () => void }) {
   return (
     <button
       type="button"
@@ -24,7 +30,7 @@ export function ThemeSwitch() {
       title={dark ? "Switch to light theme" : "Switch to dark theme"}
       className="theme-switch"
       data-on={dark || undefined}
-      onClick={() => setThemePreference(dark ? "light" : "dark")}
+      onClick={onClick}
     >
       <SunIcon size={14} />
       <MoonIcon size={14} />

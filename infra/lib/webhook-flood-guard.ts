@@ -103,7 +103,7 @@ export class WebhookFloodGuard extends Construct {
       ...alarmDefaults,
       alarmName: "syncro-webhook-api-flood",
       alarmDescription:
-        "The webhook API is being flooded and is shut off: no notifications are sent. See the README, section 'Request floods', to turn it back on.",
+        "The webhook API is being flooded and is shut off: no notifications are sent. See docs/operations.md, section 'Request floods', to turn it back on.",
       evaluationPeriods: FLOOD_HOURS_BEFORE_SHUTOFF,
     });
     flood.addAlarmAction(new actions.LambdaAction(offSwitch), new actions.SnsAction(topic));

@@ -2,18 +2,19 @@
 /**
  * Tests for the CI guards: the bundle secret check and the lint rule that
  * keeps backend code (other than the API contract) out of the web app, the
- * landing page kept free of inline code and of the dashboard app, what it tells
- * search engines and link previews, and the redirect of signed-in visitors.
+ * landing page and the static pages kept free of inline code and of the dashboard app,
+ * what they tell search engines and link previews, and the redirect of signed-in
+ * visitors.
  */
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ESLint } from "eslint";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scan } from "./check-bundle.mjs";
 import { checkVercelConfig, parseCsp } from "./check-deploy-config.mjs";
-import { addressTags, fillPage, findInlineCode, missingFiles } from "./prerender.mjs";
+import { addressTags, fillPage, fillStatic, findInlineCode, missingFiles } from "./fill-page.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -88,11 +89,11 @@ describe("backend import rule", () => {
   });
 });
 
-describe("landing page import rule", () => {
+describe.each(["home", "docs", "site"])("import rule of src/%s", (folder) => {
   const eslint = new ESLint({ cwd: join(import.meta.dirname, "..") });
 
   async function rules(code: string): Promise<(string | null)[]> {
-    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", "home", "x.ts") });
+    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", folder, "x.ts") });
     return result.messages.map((m) => m.ruleId);
   }
 
@@ -140,6 +141,42 @@ describe("landing page HTML", () => {
   it("fails without the marked place or without a heading", () => {
     expect(() => fillPage("<div></div>", "<h1>x</h1>")).toThrow("exactly once");
     expect(() => fillPage(template, "")).toThrow("no heading");
+  });
+});
+
+describe("static page HTML", () => {
+  const template = readFileSync(join(import.meta.dirname, "..", "page.html"), "utf8");
+  const page = { path: "/docs/limits", tab: 'A "b" & <c> · Syncro docs', title: 'A "b" & <c>', description: "What $& it is.", html: "<h1>x</h1>" };
+
+  it("names the page for search engines and link previews", () => {
+    const html = fillStatic(template, page, "syncro.example.com");
+    expect(html).toContain("<title>A &quot;b&quot; &amp; &lt;c> · Syncro docs</title>");
+    expect(html).toContain('<meta name="description" content="What $&amp; it is." />');
+    expect(html).toContain('<link rel="canonical" href="https://syncro.example.com/docs/limits" />');
+    expect(html).toContain('<meta property="og:image" content="https://syncro.example.com/share.jpg" />');
+    expect(html).not.toContain("<!--");
+    expect(html).not.toContain("noindex");
+  });
+
+  it("keeps a hidden page out of search results and without an address", () => {
+    const html = fillStatic(template, { ...page, hidden: true }, "syncro.example.com");
+    expect(html).toContain('<meta name="robots" content="noindex" />');
+    expect(html).not.toMatch(/canonical|og:url/);
+  });
+
+  it("links its styles, so that it never shows without them", () => {
+    const linked = [...template.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((m) => m[1]);
+    expect(linked).toEqual(["src/styles.css", "src/docs/docs.css"]);
+    for (const file of linked) expect(existsSync(join(import.meta.dirname, "..", file))).toBe(true);
+  });
+
+  it("does not send signed-in visitors away", () => {
+    expect(template).not.toContain("boot.js");
+  });
+
+  it("refuses inline code and a template without its places", () => {
+    expect(() => fillStatic(template, { ...page, html: '<p style="color:red">x</p>' })).toThrow("/docs/limits contains code");
+    expect(() => fillStatic("<body></body>", page)).toThrow("exactly once");
   });
 });
 
@@ -253,7 +290,8 @@ describe("vercel.json check", () => {
 
   function filled(): typeof committed {
     const text = JSON.stringify(committed)
-      .replaceAll("__PRODUCTION_HOST__", "syncro-app.vercel.app")
+      .replaceAll("__PRODUCTION_HOST__", "syncro.example.com")
+      .replaceAll("__VERCEL_APP_HOST__", "syncro-app.vercel.app")
       .replaceAll("__PROD_API_ORIGIN__", "https://prod.execute-api.ap-southeast-2.amazonaws.com")
       .replaceAll("__PROD_LOGTO_ORIGIN__", "https://prodtenant.logto.app")
       .replaceAll("__PREVIEW_API_ORIGIN__", "https://dev.execute-api.ap-southeast-2.amazonaws.com")
@@ -275,23 +313,80 @@ describe("vercel.json check", () => {
   });
 
   it.each([
-    ["the landing page", [{ source: "/(.*)", destination: "/index.html" }]],
+    ["every address", [{ source: "/(.*)", destination: "/app.html" }]],
     ["nothing", []],
-  ])("rejects a rewrite of app addresses to %s", (_name, rewrites) => {
-    expect(checkVercelConfig({ ...committed, rewrites }, {})).toContain("the only rewrite must send /(.*) to /app.html");
+    ["the app's addresses, one missing", committed.rewrites.slice(1)],
+    ["one address more", [...committed.rewrites, { source: "/nope", destination: "/app.html" }]],
+    ["the landing page", committed.rewrites.map((r: object) => ({ ...r, destination: "/index.html" }))],
+  ])("rejects rewrites of %s", (_name, rewrites) => {
+    expect(checkVercelConfig({ ...committed, rewrites }, {})[0]).toMatch(/must send exactly the app's addresses/);
   });
 
-  it("fails a Vercel build while placeholders remain", () => {
-    expect(checkVercelConfig(committed, { VERCEL_ENV: "preview" })).toContain(
-      "vercel.json still contains __PLACEHOLDER__ values",
-    );
+  it("wants one address per page", () => {
+    expect(checkVercelConfig({ ...committed, trailingSlash: undefined }, {})).toEqual([
+      "trailingSlash must be false, or every page has two addresses",
+    ]);
+  });
+
+  it("wants the vercel.app address to lead to the site's own domain, if it has one", () => {
+    const problem = "the only redirect must send the vercel.app address to the production host";
+    expect(checkVercelConfig({ ...committed, redirects: [] }, {})).toEqual([problem]);
+    const elsewhere = [{ ...committed.redirects[0], destination: "https://other.example/:path*" }];
+    expect(checkVercelConfig({ ...committed, redirects: elsewhere }, {})).toEqual([problem]);
+
+    const without = JSON.parse(JSON.stringify(committed).replaceAll("__PRODUCTION_HOST__", "syncro-app.vercel.app"));
+    expect(checkVercelConfig(without, {})).toEqual([problem]);
+    expect(checkVercelConfig({ ...without, redirects: [] }, {})).toEqual([]);
+  });
+
+  describe("placeholders", () => {
+    const preview = {
+      VERCEL_ENV: "preview",
+      VITE_API_BASE: "https://dev.execute-api.ap-southeast-2.amazonaws.com",
+      VITE_LOGTO_ENDPOINT: "https://devtenant.logto.app",
+    };
+    const production = {
+      VERCEL_ENV: "production",
+      VERCEL_PROJECT_PRODUCTION_URL: "syncro.example.com",
+      VITE_API_BASE: "https://prod.execute-api.ap-southeast-2.amazonaws.com",
+      VITE_LOGTO_ENDPOINT: "https://prodtenant.logto.app",
+    };
+    /** The filled file with one value put back to its placeholder. */
+    const without = (value: string, placeholder: string) =>
+      JSON.parse(JSON.stringify(filled()).replaceAll(value, placeholder));
+
+    it.each([
+      ["production host", "syncro.example.com", "__PRODUCTION_HOST__"],
+      ["vercel.app host", "syncro-app.vercel.app", "__VERCEL_APP_HOST__"],
+      ["production API", production.VITE_API_BASE, "__PROD_API_ORIGIN__"],
+      ["production Logto tenant", production.VITE_LOGTO_ENDPOINT, "__PROD_LOGTO_ORIGIN__"],
+    ])("stop a production build, but not a preview, without the %s", (_name, value, placeholder) => {
+      const config = without(value, placeholder);
+      expect(checkVercelConfig(config, production)).toContain(
+        "vercel.json still contains __PLACEHOLDER__ values that a production build needs",
+      );
+      expect(checkVercelConfig(config, preview)).toEqual([]);
+    });
+
+    it.each([
+      ["API", preview.VITE_API_BASE, "__PREVIEW_API_ORIGIN__"],
+      ["Logto tenant", preview.VITE_LOGTO_ENDPOINT, "__DEV_LOGTO_ORIGIN__"],
+    ])("stop both without the preview %s", (_name, value, placeholder) => {
+      const config = without(value, placeholder);
+      expect(checkVercelConfig(config, preview)).toContain(
+        "vercel.json still contains __PLACEHOLDER__ values that a preview build needs",
+      );
+      expect(checkVercelConfig(config, production)).toContain(
+        "vercel.json still contains __PLACEHOLDER__ values that a production build needs",
+      );
+    });
   });
 
   it("accepts a filled file whose CSP matches the build settings", () => {
     expect(
       checkVercelConfig(filled(), {
         VERCEL_ENV: "production",
-        VERCEL_PROJECT_PRODUCTION_URL: "syncro-app.vercel.app",
+        VERCEL_PROJECT_PRODUCTION_URL: "syncro.example.com",
         VITE_API_BASE: "https://prod.execute-api.ap-southeast-2.amazonaws.com/",
         VITE_LOGTO_ENDPOINT: "https://prodtenant.logto.app",
       }),

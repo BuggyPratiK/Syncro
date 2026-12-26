@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState, ViewTransition, type ReactNode } from "react";
+import { lazy, Suspense, ViewTransition, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useRepos } from "./api/queries";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -12,7 +12,8 @@ import {
   ReservedAction,
   ScreenLoading,
 } from "./components/loading";
-import { BackToRepositories, PlainLayout } from "./components/Shell";
+import { PlainLayout } from "./components/PlainLayout";
+import { BackToRepositories } from "./components/Shell";
 import { ErrorLine } from "./components/ui";
 import { AccountPage } from "./pages/AccountPage";
 import { ActivityIntro, ActivityPage } from "./pages/ActivityPage";
@@ -20,9 +21,10 @@ import { DestinationsIntroSpace, DestinationsPage } from "./pages/DestinationsPa
 import { RepositoriesIntroSpace, RepositoriesPage } from "./pages/RepositoriesPage";
 import { useDocumentTitle } from "./lib/use-document-title";
 import { PATHS } from "./paths";
+import { NotFoundPage } from "./site/NotFoundPage";
 import { useWorkspace, WorkspaceGate } from "./workspace/workspace-context";
 
-// Screens visited once or rarely (setup, legal) load on demand, keeping them
+// Screens visited once or rarely (setup) load on demand, keeping them
 // out of the main chunk. The four everyday screens stay in it so moving
 // between them never waits on a download.
 const OnboardingPage = lazy(() =>
@@ -34,10 +36,6 @@ const GitHubSetupPage = lazy(() =>
 const AddRepositoriesPage = lazy(() =>
   import("./pages/AddRepositoriesPage").then((m) => ({ default: m.AddRepositoriesPage })),
 );
-const PrivacyPage = lazy(() =>
-  import("./pages/LegalPages").then((m) => ({ default: m.PrivacyPage })),
-);
-const TermsPage = lazy(() => import("./pages/LegalPages").then((m) => ({ default: m.TermsPage })));
 
 /** Signed-in, workspace-scoped page. `loading` is its outline while the workspace is read. */
 function WorkspaceRoute({ children, loading }: { children: ReactNode; loading: ReactNode }) {
@@ -65,12 +63,7 @@ function Home() {
 
 function NotFound() {
   useDocumentTitle("Page not found");
-  return (
-    <PlainLayout>
-      <h1 className="font-serif text-[38px]">Page not found</h1>
-      <p className="mt-2 text-mu">This page doesn’t exist.</p>
-    </PlainLayout>
-  );
+  return <NotFoundPage />;
 }
 
 /**
@@ -86,17 +79,13 @@ function NotFound() {
  * fallback.
  */
 export function App({ callback }: { callback: ReactNode }) {
-  const [signInTried, setSignInTried] = useState(false);
-  const onSignInTry = useCallback(() => setSignInTried(true), []);
   return (
     <Suspense fallback={<AppLoader />}>
       <ViewTransition default="none" update="route-fade">
         <Routes>
-          <Route path={PATHS.privacy} element={<PrivacyPage />} />
-          <Route path={PATHS.terms} element={<TermsPage />} />
           <Route path={PATHS.callback} element={callback} />
 
-          <Route path={PATHS.signIn} element={<SignInStart tried={signInTried} onTry={onSignInTry} />} />
+          <Route path={PATHS.signIn} element={<SignInStart />} />
           {/* The server answers "/" with the landing page; this covers a navigation inside the app. */}
           <Route path={PATHS.home} element={<Navigate to={PATHS.app} replace />} />
 

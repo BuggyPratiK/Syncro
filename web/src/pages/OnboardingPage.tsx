@@ -38,8 +38,9 @@ import {
 import { Button } from "../components/Button";
 import { ArrowLeftIcon, DiscordLogoIcon, GithubLogoIcon } from "../components/icons";
 import { OnboardingSkeleton } from "../components/loading";
-import { PlainLayout, SyncroMark } from "../components/Shell";
+import { PlainLayout } from "../components/PlainLayout";
 import { ErrorLine, Field, SectionHeader, Select } from "../components/ui";
+import { SyncroMark } from "../components/Wordmark";
 import { DestinationForm } from "../features/DestinationForm";
 import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";

@@ -8,7 +8,7 @@ import { LogtoAuth } from "./auth/logto-auth";
 import { LogtoCallback } from "./auth/LogtoCallback";
 import { ConfigMissing } from "./components/ConfigMissing";
 import { readConfig } from "./config";
-import { applySavedTheme } from "./lib/theme";
+import { applySavedTheme } from "./lib/theme-store";
 import { createQueryClient } from "./query-client";
 import "./styles.css";
 

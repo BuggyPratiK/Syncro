@@ -1,7 +1,6 @@
 /** `/sign-in` opens the hosted sign-in page once per visit, and never traps the Back button. */
 
 import { act, fireEvent, screen } from "@testing-library/react";
-import { useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFixtureApi } from "../dev/fixture-api";
 import { fakeAuth, renderApp } from "../test/render";
@@ -46,19 +45,19 @@ describe("/sign-in", () => {
     expect(signIn).toHaveBeenCalledTimes(1);
   });
 
-  it("waits for a press when the visitor returns from the privacy notice", async () => {
-    arriveBy("navigate");
-    const signIn = vi.fn();
-    function Back() {
-      const navigate = useNavigate();
-      return <button onClick={() => void navigate(-1)}>Browser back</button>;
-    }
-    renderApp({ path: "/sign-in", strict: true, auth: fakeAuth({ isAuthenticated: false, signIn }), children: <Back /> });
-    fireEvent.click(screen.getByRole("link", { name: "Privacy" }));
-    expect(await screen.findByRole("heading", { name: "Privacy notice" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
-    expect(await screen.findByRole("button", { name: "Sign in" })).toBeVisible();
-    expect(signIn).toHaveBeenCalledTimes(1);
+  it("leaves the app for the privacy notice, so that a return from there counts as going back", () => {
+    arriveBy("back_forward");
+    open();
+    const link = screen.getByRole("link", { name: "Privacy" });
+    expect(link).toHaveAttribute("href", "/privacy");
+    // The router handles its own links by cancelling the browser's navigation.
+    const followed = vi.fn((event: MouseEvent) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    });
+    window.addEventListener("click", followed, { once: true });
+    fireEvent.click(link);
+    expect(followed).toHaveBeenCalledTimes(1);
   });
 
   it("offers the button when the hosted page does not open", () => {
