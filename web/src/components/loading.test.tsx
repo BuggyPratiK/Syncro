@@ -1,12 +1,26 @@
 /** What each wait shows, and to whom. */
 
-import { act, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createFixtureApi } from "../dev/fixture-api";
 import { queryKeys } from "../api/queries";
 import { fakeAuth, renderApp } from "../test/render";
+import { AppLoader } from "./loading";
 
 const never = () => new Promise<never>(() => {});
+
+describe("before the app has loaded", () => {
+  it("app.html shows the same mark as the app's own loader", () => {
+    const html = readFileSync(join(import.meta.dirname, "..", "..", "app.html"), "utf8");
+    const page = new DOMParser().parseFromString(html.replace(/>\s+</g, "><"), "text/html");
+    const { container } = render(<AppLoader />);
+    const mark = page.querySelector("#root > .loading-appear");
+    expect(mark?.className).toBe(container.firstElementChild!.className);
+    expect(mark?.querySelector("svg")?.isEqualNode(container.querySelector("svg"))).toBe(true);
+  });
+});
 
 describe("while the workspace is being read", () => {
   it.each([

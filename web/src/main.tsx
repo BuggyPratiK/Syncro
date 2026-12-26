@@ -9,12 +9,15 @@ import { LogtoCallback } from "./auth/LogtoCallback";
 import { ConfigMissing } from "./components/ConfigMissing";
 import { readConfig } from "./config";
 import { applySavedTheme } from "./lib/theme-store";
+import { continueWaitOf } from "./lib/use-loading";
 import { createQueryClient } from "./query-client";
 import "./styles.css";
 
 applySavedTheme();
 
-const root = createRoot(document.getElementById("root")!);
+const container = document.getElementById("root")!;
+continueWaitOf(container.firstElementChild);
+const root = createRoot(container);
 const queryClient = createQueryClient();
 
 // Development only, written inline like the fixture switch below so the
