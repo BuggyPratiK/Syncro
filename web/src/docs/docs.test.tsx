@@ -251,6 +251,21 @@ describe("the theme", () => {
     expect(document.documentElement).not.toHaveAttribute("data-theme");
   });
 
+  it("marks only the way to the sign-in page, so that its first paint is the night sky", () => {
+    const html = document.documentElement;
+    for (const [path, marked] of [["/sign-in", true], ["/repositories", false]] as const) {
+      html.removeAttribute("data-sign-in");
+      window.history.replaceState(null, "", path);
+      runEarly();
+      expect(html.hasAttribute("data-sign-in")).toBe(marked);
+    }
+    window.history.replaceState(null, "", "/");
+    // styles.css looks for this mark in the app's page.
+    const app = readFileSync(join(process.cwd(), "app.html"), "utf8");
+    expect(app).toContain('<script src="/theme.js"></script>');
+    expect(app).toContain('id="first-paint"');
+  });
+
   it("is changed by the switch, which is set before it is shown", async () => {
     localStorage.setItem("syncro.theme", "dark");
     show("x");
