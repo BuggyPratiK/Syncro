@@ -4,7 +4,7 @@ import { act, render as view, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { findInlineCode } from "../../scripts/prerender.mjs";
+import { findInlineCode } from "../../scripts/fill-page.mjs";
 import { HomePage } from "./HomePage";
 import { render } from "./prerender";
 

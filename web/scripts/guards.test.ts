@@ -2,8 +2,9 @@
 /**
  * Tests for the CI guards: the bundle secret check and the lint rule that
  * keeps backend code (other than the API contract) out of the web app, the
- * landing page kept free of inline code and of the dashboard app, what it tells
- * search engines and link previews, and the redirect of signed-in visitors.
+ * landing page and the docs kept free of inline code and of the dashboard app,
+ * what they tell search engines and link previews, and the redirect of signed-in
+ * visitors.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { ESLint } from "eslint";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scan } from "./check-bundle.mjs";
 import { checkVercelConfig, parseCsp } from "./check-deploy-config.mjs";
-import { addressTags, fillPage, findInlineCode, missingFiles } from "./prerender.mjs";
+import { addressTags, fillDocs, fillPage, findInlineCode, missingFiles } from "./fill-page.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -88,11 +89,11 @@ describe("backend import rule", () => {
   });
 });
 
-describe("landing page import rule", () => {
+describe.each(["home", "docs"])("import rule of src/%s", (folder) => {
   const eslint = new ESLint({ cwd: join(import.meta.dirname, "..") });
 
   async function rules(code: string): Promise<(string | null)[]> {
-    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", "home", "x.ts") });
+    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", folder, "x.ts") });
     return result.messages.map((m) => m.ruleId);
   }
 
@@ -140,6 +141,30 @@ describe("landing page HTML", () => {
   it("fails without the marked place or without a heading", () => {
     expect(() => fillPage("<div></div>", "<h1>x</h1>")).toThrow("exactly once");
     expect(() => fillPage(template, "")).toThrow("no heading");
+  });
+});
+
+describe("docs page HTML", () => {
+  const template = readFileSync(join(import.meta.dirname, "..", "docs.html"), "utf8");
+  const page = { path: "/docs/limits", title: 'A "b" & <c>', description: "What $& it is.", html: "<h1>x</h1>" };
+
+  it("names the page for search engines and link previews", () => {
+    const html = fillDocs(template, page, "syncro.example.com");
+    expect(html).toContain("<title>A &quot;b&quot; &amp; &lt;c> · Syncro docs</title>");
+    expect(html).toContain('<meta name="description" content="What $&amp; it is." />');
+    expect(html).toContain('<link rel="canonical" href="https://syncro.example.com/docs/limits" />');
+    expect(html).toContain('<meta property="og:image" content="https://syncro.example.com/share.jpg" />');
+    expect(html).not.toContain("<!--");
+    expect(html).not.toContain("noindex");
+  });
+
+  it("does not send signed-in visitors away", () => {
+    expect(template).not.toContain("boot.js");
+  });
+
+  it("refuses inline code and a template without its places", () => {
+    expect(() => fillDocs(template, { ...page, html: '<p style="color:red">x</p>' })).toThrow("/docs/limits contains code");
+    expect(() => fillDocs("<body></body>", page)).toThrow("exactly once");
   });
 });
 

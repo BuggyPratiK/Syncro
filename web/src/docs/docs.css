@@ -1,0 +1,400 @@
+/*
+ * Docs pages (/docs): Paper and Ink like the dashboard, set for reading. The
+ * text column stays near 680px, about 75 characters a line.
+ */
+
+/* The breakpoints of the theme, without repeating its styles here. */
+@reference "../styles.css";
+
+/* Moving between docs pages crossfades them, as moving between the app's screens does. */
+@view-transition {
+  navigation: auto;
+}
+
+@layer components {
+  .docs {
+    max-width: 1240px;
+    min-height: 100dvh;
+    margin-inline: auto;
+    padding-inline: 20px;
+    @variant sm {
+      padding-inline: 28px;
+    }
+    @variant lg {
+      padding-inline: 40px;
+    }
+  }
+
+  .docs-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-block: 16px;
+    border-bottom: 1px solid var(--ink);
+    @variant sm {
+      gap: 16px;
+      padding-block: 20px;
+    }
+  }
+  .docs-bar-name {
+    padding-left: 12px;
+    border-left: 1px solid var(--ru);
+    color: var(--mu);
+    font-size: 15px;
+    @variant sm {
+      padding-left: 16px;
+    }
+  }
+  /* The switch needs the page's script, which shows it once it is set. */
+  .docs-switch {
+    display: flex;
+    visibility: hidden;
+  }
+  .docs-switch[data-ready] {
+    visibility: visible;
+  }
+  .docs-switch:not([data-ready]) * {
+    transition: none;
+  }
+
+  .docs-columns {
+    @variant lg {
+      display: grid;
+      grid-template-columns: 216px minmax(0, 680px);
+      gap: 48px;
+    }
+    @variant xl {
+      grid-template-columns: 220px minmax(0, 680px) 180px;
+      justify-content: space-between;
+    }
+  }
+
+  /* Menu: beside the text on wide screens, folded into one line above it below that. */
+  .docs-menu {
+    display: none;
+    @variant lg {
+      display: block;
+      position: sticky;
+      top: 0;
+      align-self: start;
+      max-height: 100dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      /* On a short screen the menu scrolls by itself. Its bar shows only while
+         the menu is in use, or it would look like a rule beside the text. */
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      /* Room for the focus ring, which the scrolling box would cut off. */
+      margin-left: -4px;
+      padding: 28px 4px 40px;
+    }
+  }
+  .docs-menu:is(:hover, :focus-within) {
+    scrollbar-color: var(--ru) transparent;
+  }
+  .docs-menu-group + .docs-menu-group {
+    margin-top: 20px;
+  }
+  .docs-menu-group > .label,
+  .docs-sections > .label {
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--ru);
+  }
+  .docs-menu-group ul {
+    padding-top: 4px;
+  }
+  .docs-menu-group a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.35;
+    transition: color var(--duration-fast) var(--ease-out);
+    @variant lg {
+      min-height: 28px;
+      padding-block: 4px;
+      font-size: 14px;
+    }
+  }
+  .docs-menu-group a[aria-current] {
+    color: var(--ac);
+    font-weight: 600;
+  }
+
+  .docs-fold {
+    border-bottom: 1px solid var(--ru);
+    @variant lg {
+      display: none;
+    }
+  }
+  .docs-fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    cursor: pointer;
+    list-style: none;
+  }
+  .docs-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .docs-fold-page {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .docs-fold > summary > svg {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--mu);
+  }
+  .docs-fold[open] > summary > svg {
+    rotate: 180deg;
+  }
+  .docs-fold > nav {
+    padding-block: 12px 24px;
+    border-top: 1px solid var(--ru);
+  }
+
+  .docs-sections {
+    display: none;
+    @variant xl {
+      display: block;
+      position: sticky;
+      top: 0;
+      align-self: start;
+      max-height: 100dvh;
+      overflow-y: auto;
+      margin-left: -4px;
+      padding: 28px 4px 40px;
+      font-size: 13px;
+    }
+  }
+  .docs-sections ul {
+    padding-top: 4px;
+  }
+  .docs-sections a {
+    display: block;
+    padding-block: 5px;
+    color: var(--mu);
+    line-height: 1.35;
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .docs-menu-group a:hover,
+    .docs-sections a:hover {
+      color: var(--ac);
+    }
+  }
+
+  /* Text. */
+  .docs-text {
+    padding-top: 28px;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+    @variant lg {
+      padding-top: 24px;
+    }
+  }
+  .docs-text h1 {
+    font-family: var(--font-serif);
+    font-size: 34px;
+    line-height: 1.12;
+    text-wrap: balance;
+    @variant sm {
+      font-size: 42px;
+    }
+  }
+  .docs-lead {
+    margin-top: 12px;
+    color: var(--mu);
+    font-size: 18px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .docs-lead + .docs-note {
+    margin-top: 24px;
+  }
+  .docs-text h2 {
+    margin-top: 44px;
+    padding-top: 18px;
+    border-top: 1px solid var(--ink);
+    font-family: var(--font-serif);
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .docs-text h3 {
+    margin-top: 28px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .docs-text h2 + *,
+  .docs-text h3 + * {
+    margin-top: 12px;
+  }
+  .docs-text p + p,
+  .docs-text p + :is(ul, ol, .docs-note, .docs-table),
+  .docs-text :is(ul, ol, .docs-note, .docs-table) + :is(p, ul, ol, .docs-note, .docs-table) {
+    margin-top: 16px;
+  }
+  .docs-text strong {
+    font-weight: 600;
+  }
+  .docs-text :is(p, li, td) a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--ac);
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  @media (hover: hover) {
+    .docs-text :is(p, li, td) a:hover {
+      color: var(--ac);
+    }
+  }
+  .docs-text code {
+    padding: 1px 5px;
+    border: 1px solid var(--ru);
+    border-radius: 2px;
+    background: var(--sf);
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    box-decoration-break: clone;
+  }
+  .docs-text ul {
+    padding-left: 20px;
+    list-style: disc;
+  }
+  .docs-text ul > li {
+    margin-top: 6px;
+    padding-left: 4px;
+  }
+  .docs-text ul > li::marker {
+    color: var(--mu);
+  }
+
+  /* Steps: ruled rows with the numbers of the app's own setup path. */
+  .docs-steps {
+    counter-reset: step;
+    border-top: 1px solid var(--ru);
+  }
+  .docs-steps > li {
+    display: flex;
+    gap: 18px;
+    padding-block: 13px;
+    border-bottom: 1px solid var(--ru);
+    counter-increment: step;
+  }
+  .docs-steps > li::before {
+    flex-shrink: 0;
+    width: 20px;
+    /* Sits on the first line of the step, which is set in a larger size. */
+    line-height: 25.6px;
+    color: var(--mu);
+    content: counter(step, decimal-leading-zero);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .docs-steps > li > div {
+    min-width: 0;
+  }
+
+  .docs-note {
+    padding: 14px 18px 16px;
+    border-block: 1px solid var(--ru);
+    background: var(--sf);
+  }
+  .docs-note-name {
+    color: var(--mu);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .docs-note[data-kind="important"] {
+    border-top-color: var(--wa);
+  }
+  .docs-note[data-kind="important"] > .docs-note-name {
+    color: var(--wa);
+  }
+  .docs-text .docs-note > .docs-note-name + * {
+    margin-top: 4px;
+  }
+
+  .docs-table {
+    overflow-x: auto;
+  }
+  .docs-table table {
+    width: 100%;
+    font-size: 15px;
+    text-align: left;
+  }
+  .docs-table th {
+    padding: 0 16px 8px 0;
+    border-bottom: 1px solid var(--ink);
+    color: var(--mu);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  .docs-table td {
+    padding: 10px 16px 10px 0;
+    border-bottom: 1px solid var(--ru);
+    vertical-align: top;
+  }
+
+  /* Dashed, like everything that is not there yet. */
+  .docs-draft {
+    margin-top: 24px;
+    padding: 12px 16px;
+    border: 1px dashed var(--mu);
+    color: var(--mu);
+    font-size: 14px;
+  }
+
+  .docs-neighbours {
+    display: grid;
+    margin-top: 56px;
+    border-top: 1px solid var(--ink);
+    @variant sm {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .docs-neighbour {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--ru);
+    transition: color var(--duration-fast) var(--ease-out);
+  }
+  .docs-neighbour[rel="next"] {
+    @variant sm {
+      grid-column: 2;
+      text-align: right;
+    }
+  }
+  @media (hover: hover) {
+    .docs-neighbour:hover {
+      color: var(--ac);
+    }
+  }
+  .docs-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 24px;
+    padding-block: 18px 40px;
+    color: var(--mu);
+    font-size: 13px;
+  }
+  .docs-foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+}
