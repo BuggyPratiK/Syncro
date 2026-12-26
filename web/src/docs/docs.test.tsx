@@ -4,7 +4,7 @@
  * the script that runs the theme switch.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,7 @@ import {
 import { LINKS } from "../links";
 import { DocsLayout } from "./DocsLayout";
 import { MENU } from "./menu";
-import { readPage, readSite } from "./pages";
+import { DOWNLOADS, readPage, readSite } from "./pages";
 import { renderDocs } from "./prerender";
 
 const NAMES = MENU.flatMap((group) => group.pages);
@@ -141,6 +141,13 @@ describe("a page", () => {
     );
     const hrefs = page.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(hrefs).toEqual(["/docs/limits", "/docs/limits#a-limit", "#own-part", "/docs", "/destinations", LINKS.contact]);
+  });
+
+  it("saves a download instead of opening it, and offers only files that exist", () => {
+    const page = show(`[logo](${DOWNLOADS[0]}) [app](/destinations)`);
+    expect(page.getByRole("link", { name: "logo" })).toHaveAttribute("download");
+    expect(page.getByRole("link", { name: "app" })).not.toHaveAttribute("download");
+    for (const path of DOWNLOADS) expect(existsSync(join(process.cwd(), "public", path)), path).toBe(true);
   });
 
   it("shows a link to a draft as text, until drafts are shown", () => {

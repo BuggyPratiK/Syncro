@@ -1,7 +1,7 @@
 ---
 title: Get a Discord webhook URL
 description: Create a webhook in your Discord server, copy its URL and paste it into Syncro. It takes about a minute.
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 > [!NOTE]
@@ -18,8 +18,16 @@ updated: 2026-12-25
 1. In Discord, click the server’s name at the top left and choose **Server Settings**.
 2. Open **Integrations**, then **Webhooks**.
 3. Click **New Webhook**, then click the webhook that appears in the list. If the server has no webhook yet, the button may say **Create Webhook**.
-4. Give it a name, such as *Syncro*, and choose the channel for the messages. This name, and the picture if you add one, appear above every message.
+4. Give it a name, such as *Syncro*, and choose the channel for the messages. This name and the webhook’s picture appear above every message. You can [use the Syncro logo](#choose-a-picture) or your own.
 5. Click **Copy Webhook URL**. If Discord says that you have unsaved changes, save them.
+
+## Choose a picture
+
+Syncro posts through your webhook, not through a bot of its own, so Discord shows a standard picture until you choose one. This is optional.
+
+1. [Download the Syncro logo](/syncro-logo.png), or take any picture you like. Discord asks for at least 128 × 128 pixels.
+2. In Discord, open the webhook and click its picture.
+3. Choose the file and save your changes.
 
 ## Paste it into Syncro
 

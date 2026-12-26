@@ -49,6 +49,9 @@ export interface DocsSite {
   resolve: (href: string, from: DocsPage) => string | null;
 }
 
+/** Files in web/public that a page may offer. Their links save the file instead of opening it. */
+export const DOWNLOADS: readonly string[] = ["/syncro-logo.png"];
+
 /** The text of inline Markdown, without its formatting. */
 export function plainText(tokens: Token[]): string {
   return tokens
@@ -130,7 +133,7 @@ export function readSite(files: Record<string, string>, { drafts }: { drafts: bo
 
   function resolve(href: string, from: DocsPage): string | null {
     const wrong = (reason: string) => new Error(`docs/${from.name}.md links to ${href}, ${reason}`);
-    if (href.startsWith("https://") || href === LINKS.contact) return href;
+    if (href.startsWith("https://") || href === LINKS.contact || DOWNLOADS.includes(href)) return href;
     if (href.startsWith("/")) {
       if (!(Object.values(PATHS) as string[]).includes(href)) throw wrong("which is not an address of the app");
       return href;

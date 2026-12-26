@@ -6,7 +6,7 @@
 
 import type { Token, Tokens } from "marked";
 import { Fragment, type ReactNode } from "react";
-import { headingId, plainText } from "./pages";
+import { DOWNLOADS, headingId, plainText } from "./pages";
 
 type Resolve = (href: string) => string | null;
 
@@ -31,7 +31,11 @@ function Code({ text }: { text: string }) {
 
 function Anchor({ to, children }: { to: string | null; children: ReactNode }) {
   if (to === null) return children;
-  return <a href={to}>{children}</a>;
+  return (
+    <a href={to} download={DOWNLOADS.includes(to) || undefined}>
+      {children}
+    </a>
+  );
 }
 
 function Inline({ tokens, resolve }: { tokens: Token[]; resolve: Resolve }) {
