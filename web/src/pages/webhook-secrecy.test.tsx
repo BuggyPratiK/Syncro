@@ -27,6 +27,13 @@ afterEach(() => {
   }
 });
 
+/** The button is drawn with the page header but works only once the list has loaded. */
+async function addButton() {
+  const button = await screen.findByRole("button", { name: "Add destination" });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+}
+
 function expectSecretNowhere(container: HTMLElement) {
   expect(container.innerHTML).not.toContain("Sup3rSecretT0ken");
   for (const input of Array.from(document.querySelectorAll("input"))) {
@@ -38,7 +45,7 @@ describe("webhook URL input", () => {
   it("is a password field that is never prefilled", async () => {
     const user = userEvent.setup();
     const { container } = renderApp({ path: "/destinations" });
-    await user.click(await screen.findByRole("button", { name: "Add destination" }));
+    await user.click(await addButton());
     const field = screen.getByLabelText("Discord webhook URL");
     expect(field).toHaveAttribute("type", "password");
     expect(field).toHaveValue("");
@@ -52,7 +59,7 @@ describe("webhook URL input", () => {
     const create = vi.spyOn(api, "createDestination");
     const { container } = renderApp({ path: "/destinations", api });
 
-    await user.click(await screen.findByRole("button", { name: "Add destination" }));
+    await user.click(await addButton());
     await user.type(screen.getByLabelText("Name"), "release-notes");
     await user.type(screen.getByLabelText("Discord webhook URL"), SECRET);
     await user.click(screen.getByRole("button", { name: "Save destination" }));
@@ -72,7 +79,7 @@ describe("webhook URL input", () => {
     vi.spyOn(api, "createDestination").mockRejectedValue(new ApiError("invalid_webhook_url", 400));
     const { container } = renderApp({ path: "/destinations", api });
 
-    await user.click(await screen.findByRole("button", { name: "Add destination" }));
+    await user.click(await addButton());
     await user.type(screen.getByLabelText("Name"), "x");
     await user.type(screen.getByLabelText("Discord webhook URL"), SECRET);
     await user.click(screen.getByRole("button", { name: "Save destination" }));
@@ -88,7 +95,7 @@ describe("webhook URL input", () => {
     vi.spyOn(api, "createDestination").mockRejectedValue(new ApiError("invalid_webhook_url", 400));
     const { container } = renderApp({ path: "/destinations", api });
 
-    await user.click(await screen.findByRole("button", { name: "Add destination" }));
+    await user.click(await addButton());
     const field = screen.getByLabelText("Discord webhook URL");
     const toggle = screen.getByRole("button", { name: "Show webhook URL" });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
