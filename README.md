@@ -123,7 +123,7 @@ npm --prefix web run build
 
 ### Web app
 
-`web/` builds the public pages and the dashboard. `/` is the landing page (`web/src/home/`) and `/docs` is the documentation (`web/src/docs/`); both are rendered to HTML at build time so that their text needs no JavaScript. Every other address is the dashboard app (`app.html`). A visitor with a session is sent from `/` to `/app`.
+`web/` builds the public pages and the dashboard. `/` is the landing page (`web/src/home/`), `/docs` is the documentation (`web/src/docs/`), and `/privacy` and `/terms` are the legal pages (`web/src/site/`). All of them are rendered to HTML at build time so that their text needs no JavaScript. The addresses of the dashboard, listed in `web/src/paths.ts`, are answered by one page, `app.html`. Any other address is "not found". A visitor with a session is sent from `/` to `/app`.
 
 The documentation is written in Markdown, one file per page, in `web/docs/`, and `web/src/docs/menu.ts` holds the menu. The development server shows every page at `http://localhost:5173/docs`. A page with `draft: true` in its first lines is left out of the production build, and a link to a page or heading that does not exist fails it.
 
