@@ -75,7 +75,7 @@ export function Setup() {
             <SplitIcon />
             Pick what goes where
           </h3>
-          <p>Point each repository at a channel. Watch every branch, or just one.</p>
+          <p>Point each repository at a channel, and choose the branch to watch.</p>
           <p className="step-note">
             <LockIcon />
             <span>Private repository? The whole channel can read its posts.</span>
