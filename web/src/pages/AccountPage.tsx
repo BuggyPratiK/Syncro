@@ -2,7 +2,8 @@ import { useId } from "react";
 import { useAuth } from "../auth/auth-context";
 import { LegalLinks, Shell } from "../components/Shell";
 import { PageHeader, SectionHeader } from "../components/ui";
-import { useThemePreference, type ThemePreference } from "../lib/theme";
+import { useThemePreference } from "../lib/theme";
+import type { ThemePreference } from "../lib/theme-store";
 
 const THEMES: Array<{ value: ThemePreference; label: string }> = [
   { value: "system", label: "System" },
