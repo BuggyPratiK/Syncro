@@ -339,10 +339,47 @@ describe("vercel.json check", () => {
     expect(checkVercelConfig({ ...without, redirects: [] }, {})).toEqual([]);
   });
 
-  it("fails a Vercel build while placeholders remain", () => {
-    expect(checkVercelConfig(committed, { VERCEL_ENV: "preview" })).toContain(
-      "vercel.json still contains __PLACEHOLDER__ values",
-    );
+  describe("placeholders", () => {
+    const preview = {
+      VERCEL_ENV: "preview",
+      VITE_API_BASE: "https://dev.execute-api.ap-southeast-2.amazonaws.com",
+      VITE_LOGTO_ENDPOINT: "https://devtenant.logto.app",
+    };
+    const production = {
+      VERCEL_ENV: "production",
+      VERCEL_PROJECT_PRODUCTION_URL: "syncro.example.com",
+      VITE_API_BASE: "https://prod.execute-api.ap-southeast-2.amazonaws.com",
+      VITE_LOGTO_ENDPOINT: "https://prodtenant.logto.app",
+    };
+    /** The filled file with one value put back to its placeholder. */
+    const without = (value: string, placeholder: string) =>
+      JSON.parse(JSON.stringify(filled()).replaceAll(value, placeholder));
+
+    it.each([
+      ["production host", "syncro.example.com", "__PRODUCTION_HOST__"],
+      ["vercel.app host", "syncro-app.vercel.app", "__VERCEL_APP_HOST__"],
+      ["production API", production.VITE_API_BASE, "__PROD_API_ORIGIN__"],
+      ["production Logto tenant", production.VITE_LOGTO_ENDPOINT, "__PROD_LOGTO_ORIGIN__"],
+    ])("stop a production build, but not a preview, without the %s", (_name, value, placeholder) => {
+      const config = without(value, placeholder);
+      expect(checkVercelConfig(config, production)).toContain(
+        "vercel.json still contains __PLACEHOLDER__ values that a production build needs",
+      );
+      expect(checkVercelConfig(config, preview)).toEqual([]);
+    });
+
+    it.each([
+      ["API", preview.VITE_API_BASE, "__PREVIEW_API_ORIGIN__"],
+      ["Logto tenant", preview.VITE_LOGTO_ENDPOINT, "__DEV_LOGTO_ORIGIN__"],
+    ])("stop both without the preview %s", (_name, value, placeholder) => {
+      const config = without(value, placeholder);
+      expect(checkVercelConfig(config, preview)).toContain(
+        "vercel.json still contains __PLACEHOLDER__ values that a preview build needs",
+      );
+      expect(checkVercelConfig(config, production)).toContain(
+        "vercel.json still contains __PLACEHOLDER__ values that a production build needs",
+      );
+    });
   });
 
   it("accepts a filled file whose CSP matches the build settings", () => {

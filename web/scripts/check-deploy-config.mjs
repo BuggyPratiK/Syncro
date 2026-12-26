@@ -8,10 +8,12 @@
  * Policies (production host, every other host) keep the required directives and
  * never allow inline or eval script, wildcards or other relaxations.
  *
- * On Vercel (`VERCEL_ENV` is set) it also fails the build while any
+ * On Vercel (`VERCEL_ENV` is set) it also fails the build while a
  * `__PLACEHOLDER__` remains, and when the policy for this deployment does not
  * allow the API and Logto origins the build was configured with. A mismatch
  * would otherwise only show up as a broken sign-in or blocked API calls.
+ * A preview may leave the values only production uses unfilled, so that it can
+ * be tried before production exists. A production build needs all of them.
  *
  * Usage: node scripts/check-deploy-config.mjs [path/to/vercel.json]
  */
@@ -118,11 +120,13 @@ export function checkVercelConfig(config, env = {}) {
   }
 
   if (env.VERCEL_ENV) {
-    const text = JSON.stringify(config);
-    if (PLACEHOLDER.test(text)) problems.push("vercel.json still contains __PLACEHOLDER__ values");
-    const rule = env.VERCEL_ENV === "production" ? production : others;
+    const isProduction = env.VERCEL_ENV === "production";
+    const rule = isProduction ? production : others;
+    if (PLACEHOLDER.test(JSON.stringify(isProduction ? config : (rule?.headers ?? [])))) {
+      problems.push(`vercel.json still contains __PLACEHOLDER__ values that a ${env.VERCEL_ENV} build needs`);
+    }
     const host = production?.has?.find((c) => c.type === "host")?.value;
-    if (env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL && host !== env.VERCEL_PROJECT_PRODUCTION_URL) {
+    if (isProduction && env.VERCEL_PROJECT_PRODUCTION_URL && host !== env.VERCEL_PROJECT_PRODUCTION_URL) {
       problems.push("the production host condition does not match VERCEL_PROJECT_PRODUCTION_URL");
     }
     const csp = rule && parseCsp(headerValue(rule, "Content-Security-Policy") ?? "");
