@@ -1,8 +1,9 @@
 /** Flood guard infrastructure, on the synthesized template. Nothing touches AWS. */
 
 import * as cdk from "aws-cdk-lib";
-import { Match, Template } from "aws-cdk-lib/assertions";
+import { Template } from "aws-cdk-lib/assertions";
 import { SyncroStack, WEBHOOK_STAGE_THROTTLE } from "../../infra/lib/syncro-stack";
+import { SURGE_REQUESTS_PER_5_MINUTES } from "../../infra/lib/flood-guard";
 import { FLOOD_REQUESTS_PER_HOUR } from "../../infra/lib/webhook-flood-guard";
 
 const app = new cdk.App({ context: { "aws:cdk:bundling-stacks": [] } });
@@ -55,12 +56,36 @@ describe("webhook flood guard", () => {
     expect(WEBHOOK_STAGE_THROTTLE.rateLimit * 3600).toBeGreaterThan(FLOOD_REQUESTS_PER_HOUR);
   });
 
-  it("lets only these alarms run the off switch", () => {
-    template.hasResourceProperties("AWS::Lambda::Permission", {
-      FunctionName: { "Fn::GetAtt": [offSwitch, "Arn"] },
-      Principal: "lambda.alarms.cloudwatch.amazonaws.com",
-      SourceArn: Match.objectLike({ "Fn::GetAtt": Match.arrayWith(["Arn"]) }),
+  it("shuts the API off at once at a rate far above anything the throttle lets through", () => {
+    template.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      ...hourlyRequests,
+      AlarmName: "syncro-webhook-api-surge",
+      Period: 300,
+      Threshold: 300_000,
+      EvaluationPeriods: 1,
+      AlarmActions: [{ "Fn::GetAtt": [offSwitch, "Arn"] }, { Ref: topic }],
     });
+    expect(SURGE_REQUESTS_PER_5_MINUTES / 300).toBeGreaterThan(WEBHOOK_STAGE_THROTTLE.rateLimit * 50);
+  });
+
+  it("lets only these alarms run the off switch", () => {
+    const alarms = ["syncro-webhook-api-flood", "syncro-webhook-api-surge"].map((AlarmName) =>
+      onlyId("AWS::CloudWatch::Alarm", { AlarmName }),
+    );
+    const permissions = Object.values(
+      template.findResources("AWS::Lambda::Permission", {
+        Properties: { FunctionName: { "Fn::GetAtt": [offSwitch, "Arn"] } },
+      }),
+    ).map((p) => p.Properties as { Principal: string; SourceArn: unknown });
+    expect(permissions.map((p) => p.Principal)).toEqual(alarms.map(() => "lambda.alarms.cloudwatch.amazonaws.com"));
+    expect(permissions.map((p) => p.SourceArn)).toEqual(
+      expect.arrayContaining(alarms.map((id) => ({ "Fn::GetAtt": [id, "Arn"] }))),
+    );
+  });
+
+  it("keeps the topic that the operator's e-mail address is subscribed to", () => {
+    // CloudFormation replaces a resource whose logical ID changes, and the subscription with it.
+    expect(topic).toBe("FloodGuardAlertsF55D7DDD");
   });
 
   it("notifies the operator when the off switch itself fails", () => {
