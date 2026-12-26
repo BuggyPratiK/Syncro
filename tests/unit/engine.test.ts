@@ -118,7 +118,7 @@ describe("notification engine", () => {
   it("sends to the repository's own destination, reading the URL under the derived name", async () => {
     mockSend.mockResolvedValueOnce({ success: true, channel: "discord", messageId: "msg-123" });
 
-    await dispatchPushNotification(mockSummary, target);
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBeUndefined();
 
     expect(notifOps.createNotificationRecord).toHaveBeenCalledWith("123", "deliv-123", "discord", DEST, WS);
     expect(read).toHaveBeenCalledWith({ name: PARAM, version: 3 }, PARAM);
@@ -127,11 +127,24 @@ describe("notification engine", () => {
   });
 
   it.each([
-    ["the destination is missing", { repo }],
-    ["the destination is inactive", { repo, destination: { ...destination, status: "inactive" as const } }],
-    ["the destination is still pending its secret", { repo, destination: { ...destination, status: "pending_secret" as const, secret_ref: undefined } }],
-  ])("skips dispatch when %s (zero targets)", async (_label, t) => {
-    await dispatchPushNotification(mockSummary, t as WebhookTarget);
+    ["the destination is missing", { repo }, "Not sent: this repository has no Discord destination"],
+    [
+      "the destination is inactive",
+      { repo, destination: { ...destination, status: "inactive" as const } },
+      "Not sent: the Discord destination is inactive",
+    ],
+    [
+      "the destination was turned off because its webhook was deleted",
+      { repo, destination: { ...destination, status: "inactive" as const, inactive_reason: "webhook_deleted" as const } },
+      "Not sent: the webhook no longer exists in Discord",
+    ],
+    [
+      "the destination is still pending its secret",
+      { repo, destination: { ...destination, status: "pending_secret" as const, secret_ref: undefined } },
+      "Not sent: the setup of the Discord destination is incomplete",
+    ],
+  ])("sends nothing and says why when %s", async (_label, t, reason) => {
+    await expect(dispatchPushNotification(mockSummary, t as WebhookTarget)).resolves.toBe(reason);
 
     expect(notifOps.createNotificationRecord).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
@@ -160,7 +173,7 @@ describe("notification engine", () => {
 
       const dispatch = dispatchPushNotification(mockSummary, target);
       if (temporary) await expect(dispatch).rejects.toThrow(TemporaryDispatchError);
-      else await expect(dispatch).resolves.toBeUndefined();
+      else await expect(dispatch).resolves.toBe("Not sent: the saved webhook URL could not be read");
 
       expect(notifOps.markNotificationFailed).toHaveBeenCalledWith("123", "2026-10-15T00:00:00.000Z", code);
       expect(mockSend).not.toHaveBeenCalled();
@@ -199,19 +212,28 @@ describe("notification engine", () => {
   it.each([
     ["deactivates", async () => true],
     ["only logs when it cannot deactivate", async () => Promise.reject(new Error("database unavailable"))],
-  ])("%s a destination whose webhook is gone; the failure stays final", async (_label, outcome) => {
+  ])("%s a destination whose webhook is gone; the failure stays final and is explained", async (_label, outcome) => {
     mockSend.mockResolvedValueOnce({ success: false, channel: "discord", targetGone: true, statusCode: 404, error: "gone" });
     jest.mocked(destinationOps.deactivateDeletedWebhook).mockImplementationOnce(outcome);
 
-    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBeUndefined();
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBe("Not sent: the webhook no longer exists in Discord");
 
     expect(destinationOps.deactivateDeletedWebhook).toHaveBeenCalledWith(destination);
     expect(notifOps.markNotificationFailed).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the destination active after any other permanent failure", async () => {
-    mockSend.mockResolvedValueOnce({ success: false, channel: "discord", statusCode: 400, error: "bad" });
-    await dispatchPushNotification(mockSummary, target);
+  it.each([
+    ["a status only", { statusCode: 400 }, "Not sent: Discord refused the message (status 400)"],
+    ["a status and a code", { statusCode: 400, code: 50035 }, "Not sent: Discord refused the message (status 400, code 50035)"],
+    ["neither", {}, "Not sent: Discord refused the message"],
+    [
+      "the code for a forum channel",
+      { statusCode: 400, code: 220001 },
+      "Not sent: the webhook belongs to a forum channel, and Syncro can only post to text channels",
+    ],
+  ])("explains any other refusal without Discord's raw reply, and keeps the destination active: %s", async (_label, refusal, reason) => {
+    mockSend.mockResolvedValueOnce({ success: false, channel: "discord", error: "Discord API error 400: <raw reply>", ...refusal });
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBe(reason);
     expect(destinationOps.deactivateDeletedWebhook).not.toHaveBeenCalled();
   });
 
@@ -227,7 +249,9 @@ describe("notification engine", () => {
   it("safely handles unexpected exceptions from provider without throwing", async () => {
     mockSend.mockRejectedValueOnce(new Error("Fatal network crash"));
 
-    await expect(dispatchPushNotification(mockSummary, target)).resolves.not.toThrow();
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBe(
+      "Not sent: something went wrong while sending the message",
+    );
 
     expect(notifOps.markNotificationFailed).toHaveBeenCalledWith("123", "2026-10-15T00:00:00.000Z", "Fatal network crash");
   });
@@ -238,7 +262,7 @@ describe("notification engine", () => {
       alreadySent: true,
     });
 
-    await dispatchPushNotification(mockSummary, target);
+    await expect(dispatchPushNotification(mockSummary, target)).resolves.toBeUndefined();
 
     expect(notifOps.createNotificationRecord).toHaveBeenCalledTimes(1);
     expect(read).not.toHaveBeenCalled();
@@ -306,6 +330,13 @@ describe("notification engine", () => {
         pullRequest: { number: 88, authorName: "ghost" },
       });
       expect(notifOps.markNotificationSent).toHaveBeenCalled();
+    });
+
+    it("says why nothing was sent", async () => {
+      await expect(dispatchPullRequestNotification(mockPrPayload, { repo }, "deliv-pr-none")).resolves.toBe(
+        "Not sent: this repository has no Discord destination",
+      );
+      expect(mockSend).not.toHaveBeenCalled();
     });
 
     it("dispatches PR notification to the repository's destination", async () => {

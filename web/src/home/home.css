@@ -1,0 +1,3008 @@
+/* The landing page. It has its own look; the colours of its controls are the dashboard's, set on .home below. */
+/*
+ * Cut from the full variable fonts to what this page uses. Newsreader has weights
+ * 280 to 460, sizes from 20px, and English letters with typographic punctuation;
+ * anything else falls back. The stamps' narrow letters are a file of their own.
+ */
+@font-face {
+  font-family: "Newsreader Display";
+  src: url("/fonts/newsreader-display.woff2") format("woff2");
+  font-weight: 280 460;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans Text";
+  src: url("/fonts/instrument-sans-text.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Sans Stamp";
+  src: url("/fonts/instrument-sans-stamp.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --sans: "Instrument Sans Text", "Instrument Sans Fallback", system-ui, sans-serif;
+  --serif: "Newsreader Display", "Newsreader Fallback", Georgia, serif;
+  --mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, monospace;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+pre {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+h3 {
+  font-weight: inherit;
+  font-size: inherit;
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+code,
+pre {
+  font-family: var(--mono);
+}
+a {
+  color: inherit;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+  outline: 2px solid var(--focus, currentColor);
+  outline-offset: 3px;
+}
+
+.skip {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: #fff;
+  color: #111;
+  transform: translateY(-80px);
+}
+.skip:focus {
+  transform: none;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+/* ---- Discord message, in Discord's own colours ---- */
+.post {
+  display: flex;
+  gap: 14px;
+  color: #dbdee1;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.post-av {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f4f1ea;
+  color: #1c1a17;
+  --node: #b8341a;
+}
+.mark-node {
+  fill: var(--node, currentColor);
+}
+.post-main {
+  min-width: 0;
+  flex: 1;
+}
+.post-meta b {
+  color: #f2f3f5;
+  font-weight: 500;
+}
+.post-app {
+  margin: 0 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.post-time {
+  color: #a5a8b0;
+  font-size: 0.75rem;
+}
+.post-embed {
+  margin-top: 6px;
+  padding: 10px 14px 12px 12px;
+  border-left: 4px solid #2ea043;
+  border-radius: 4px;
+  background: #2b2d31;
+}
+.post-embed[data-merged] {
+  border-left-color: #8250df;
+}
+.post-title {
+  color: #00a8fc;
+  font-weight: 600;
+}
+.post-desc {
+  margin-top: 6px;
+}
+.post-desc b,
+.post-field {
+  color: #f2f3f5;
+  font-weight: 600;
+}
+.post-field {
+  margin-top: 10px;
+}
+.post-commits li {
+  overflow-wrap: anywhere;
+}
+.post code,
+.post-code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #1e1f22;
+  font-size: 0.75rem;
+}
+.post-code {
+  margin-top: 4px;
+  padding: 6px 8px;
+}
+.post-links span {
+  color: #00a8fc;
+}
+.post-links {
+  margin-top: 8px;
+}
+.post-foot {
+  margin-top: 8px;
+  color: #a5a8b0;
+  font-size: 0.75rem;
+}
+
+html {
+  background: #050a18;
+  scrollbar-gutter: auto;
+}
+.home {
+  --tone: #f4f1ea;
+  --soft: rgb(244 241 234 / 0.8);
+  --focus: #fff;
+  /* The dashboard's own colours: its dark accent by night, its light one by day (below). */
+  --ac: #f0795a;
+  --on: #151310;
+  --lift: #ede6d8;
+  --ink: #1c1a17;
+  --mu: #625b4f;
+  --ru: #d9d1c2;
+  --ok: #2f6b45;
+  --er: #a52a12;
+  --node: var(--ac);
+  --edge: clamp(24px, 4.5vw, 72px);
+  color: var(--tone);
+}
+body {
+  background: #050a18;
+}
+.home :is(.hdr, .arc, .close-in)[data-ink],
+.home :is(.morning, .once, .promise) {
+  --ac: #b8341a;
+  --on: #fbf8f2;
+  --lift: #1c1a17;
+  --node: var(--ac);
+}
+/* The sky at 02:14, until the film paints the sky of the moment. */
+.home > .backdrop {
+  background: linear-gradient(#030818, #0a162e 16.9%, #1c2d4a 28.1%, #16253e 28.1%, #01040d);
+}
+@media (max-width: 799px) {
+  .home > .backdrop {
+    background: linear-gradient(#030818, #0a162e 3%, #1c2d4a 5%, #16253e 5%, #01040d);
+  }
+}
+.home > .backdrop,
+.home > canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+}
+.home > canvas {
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+.home[data-ready] > canvas {
+  opacity: 1;
+}
+.home[data-ready="now"] > canvas {
+  transition: none;
+}
+.home .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.home main {
+  position: relative;
+}
+
+/* Header rides along and changes tone with the sky */
+.home .hdr {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 80px;
+  padding-inline: var(--edge);
+  --tone: #fff;
+  color: var(--tone);
+  transition: color 300ms ease, transform 300ms var(--out);
+}
+.home[data-nav-off] .hdr:not(:focus-within) {
+  transform: translateY(-100%);
+}
+/* Small type over a changing sky: the two tones sit further apart than elsewhere, so one of them always reads. */
+.home .hdr[data-ink] {
+  --tone: #090806;
+  --focus: var(--ink);
+}
+.home .hdr > :not(.hdr-bar) {
+  position: relative;
+}
+.home :is(.hdr-bar, .hdr-bar i) {
+  position: absolute;
+  inset: 0;
+  will-change: opacity;
+}
+/* One flat colour on a layer of its own: it changes with every frame of the scroll, and a gradient would be redrawn each time. */
+.home .hdr-bar {
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+.home .hdr-bar i {
+  top: auto;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.22;
+}
+.home .hdr[data-bar] .hdr-bar {
+  opacity: 1;
+}
+.home .hdr nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-size: 0.9375rem;
+}
+.home .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 0 24px 0 26px;
+  border-radius: 3px;
+  background: var(--ac);
+  color: var(--on);
+  box-shadow: inset 0 0 0 1px transparent;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 150ms var(--out), background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
+}
+.home .btn:active {
+  transform: scale(0.96);
+}
+/*
+ * The mark in miniature: a hollow node that fills when something arrives. The
+ * filling ends under the line and never at its outer edge: moving parts round to
+ * other pixels than still ones, and the edge would jump on screens at 125 %.
+ */
+.home .btn i {
+  position: relative;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid;
+}
+.home .btn i::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: currentColor;
+  transform: scale(0);
+  transition: transform 150ms var(--out);
+}
+.home .btn:is(:focus-visible, :active) i::after {
+  transform: none;
+}
+.home .btn-sm {
+  gap: 11px;
+  min-height: 40px;
+  padding: 0 16px 0 18px;
+}
+.home .btn-sm i {
+  width: 9px;
+  height: 9px;
+}
+.home .btn-lg {
+  min-height: 60px;
+  padding: 0 32px 0 34px;
+  font-size: 1.125rem;
+}
+/* One filled button at a time: while the page shows its own, the menu's is only outlined. */
+.home .hdr[data-lead] .btn {
+  background: transparent;
+  color: var(--tone);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* Links draw their underline from the left, and let it run out to the right. */
+.home :is(.link, .nav-a) {
+  position: relative;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.home .link {
+  padding-block: 14px;
+  font-weight: 550;
+}
+.home .nav-a {
+  padding-block: 10px;
+}
+.home :is(.link, .nav-a)::after,
+.home .link::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 8px;
+  height: 1px;
+  background: currentColor;
+}
+.home .link:is(::before, ::after) {
+  bottom: 11px;
+}
+.home .link::before {
+  opacity: 0.4;
+}
+.home :is(.link, .nav-a)::after {
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 320ms var(--out);
+}
+.home .nav-a[aria-current]::after,
+.home :is(.link, .nav-a):active::after {
+  transform: none;
+  transform-origin: left;
+}
+
+.home .hdr:not([data-ink]) .nav-a[aria-current]::after {
+  background: var(--ac);
+}
+
+@media (hover: hover) {
+  .home .btn:hover {
+    background: color-mix(in oklab, var(--ac), var(--lift) 8%);
+  }
+  .home .hdr[data-lead] .btn:hover {
+    background: color-mix(in oklab, var(--tone) 12%, transparent);
+  }
+  .home .btn:hover i::after {
+    transform: none;
+    transition-duration: 240ms;
+  }
+  .home :is(.link, .nav-a):hover::after {
+    transform: none;
+    transform-origin: left;
+  }
+  .home .brand:hover .mark-node {
+    transform: none;
+    animation: node-on 320ms var(--out) 380ms backwards;
+  }
+  .home .brand:hover .mark-route {
+    animation: route-on 460ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+/* Each icon does what its thing does, once, when the words beside it are pointed at. The envelope stays open meanwhile. */
+.home :is(.ftr .nav-a, .notes b, .steps h3, .dial-hint, .link) > svg {
+  overflow: visible;
+}
+.home .icon-flap {
+  transform-origin: 128px 56px;
+  transition: transform 260ms var(--out);
+}
+.home :is(.dial-hint, .link) > svg {
+  transition: transform 240ms var(--out);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-tail {
+    transform-origin: 104px 208px;
+    animation: tail 760ms ease-in-out;
+  }
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-arm {
+    stroke-dasharray: 1;
+    animation: arm 420ms var(--out) backwards;
+  }
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-arm:last-child {
+    animation-delay: 90ms;
+  }
+  .home .ftr .nav-a:is(:hover, :focus-visible) .icon-flap {
+    transform: scaleY(-0.62);
+  }
+  .home .steps li:hover h3 .icon-tail {
+    transform-origin: 104px 208px;
+    animation: tail 760ms ease-in-out;
+  }
+  .home .steps li:hover h3 .icon-eyes {
+    transform-origin: 128px 140px;
+    animation: blink 620ms linear;
+  }
+  .home .steps li:hover h3 .icon-split {
+    animation: split 520ms var(--out);
+  }
+  .home .notes p:hover .icon-shackle {
+    animation: shackle 460ms var(--out);
+  }
+  .home .link:hover > svg {
+    transform: translateX(3px);
+  }
+  .home .dial[data-live]:hover .dial-hint > svg {
+    transform: scaleX(1.25);
+  }
+}
+@keyframes tail {
+  20% {
+    transform: rotate(16deg);
+  }
+  45% {
+    transform: rotate(-9deg);
+  }
+  70% {
+    transform: rotate(11deg);
+  }
+}
+@keyframes arm {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes blink {
+  0%,
+  26%,
+  52%,
+  78% {
+    transform: none;
+  }
+  13%,
+  65% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes split {
+  40% {
+    transform: translateX(26px);
+  }
+}
+/* It lifts and falls shut. */
+@keyframes shackle {
+  45% {
+    transform: translateY(-26px);
+  }
+}
+/* The logo sends a push through itself: the route draws, then the node lands. */
+.home .mark-route {
+  stroke-dasharray: 1;
+}
+.home .mark-node {
+  transform-origin: 502px 73px;
+}
+@keyframes route-on {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes node-on {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* Hero */
+.home .hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(104px, 15vh, 160px) var(--edge) clamp(32px, 6vh, 56px);
+}
+.home h1,
+.home .cap h3,
+.home h2 {
+  font-family: var(--serif);
+  font-weight: 330;
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+}
+.home h1 {
+  /* The second term keeps the headline clear of the text below it in short windows. */
+  font-size: clamp(4rem, min(8.9vw, 20vh), 10rem);
+}
+.home .line {
+  display: block;
+  /* Room for descenders and the italic-free overhang inside the mask. */
+  padding: 0.06em 0.04em 0.16em;
+  margin: -0.06em -0.04em -0.16em;
+  overflow: clip;
+}
+.home .line > span {
+  display: inline-block;
+}
+.home .hero-foot {
+  max-width: min(29rem, 40vw);
+}
+.home .hero-foot p {
+  color: var(--soft);
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+/*
+ * The scene as pictures, for browsers that cannot draw it. They are only downloaded
+ * there. The hero's goes with the page; the others stay in place and follow one
+ * another as the hours do (film.ts sets which one shows).
+ */
+.home .stills {
+  display: none;
+}
+.home[data-still] .stills {
+  display: block;
+}
+.home .stills > div {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100lvh;
+  background: 50% 50% / cover no-repeat;
+  opacity: 0;
+  transition: opacity 420ms linear;
+}
+.home .stills > [data-on] {
+  opacity: 1;
+}
+.home[data-still] .stills > :nth-child(1) {
+  background-image: url("./still/push-wide.webp");
+}
+.home[data-still] .stills > :nth-child(2) {
+  background-image: url("./still/night-wide.webp");
+}
+.home[data-still] .stills > :nth-child(3) {
+  background-image: url("./still/morning-wide.webp");
+}
+.home[data-still] .stills > :nth-child(4) {
+  background-image: url("./still/word-wide.webp");
+}
+@media (max-width: 799px) and (max-aspect-ratio: 13/10) {
+  .home[data-still] .stills > :nth-child(1) {
+    background-image: url("./still/push-tall.webp");
+  }
+  .home[data-still] .stills > :nth-child(2) {
+    background-image: url("./still/night-tall.webp");
+  }
+  .home[data-still] .stills > :nth-child(3) {
+    background-image: url("./still/morning-tall.webp");
+  }
+  .home[data-still] .stills > :nth-child(4) {
+    background-image: url("./still/word-tall.webp");
+  }
+}
+/* A slip has no light to ride there, so it hangs free. */
+.home[data-still] .slip {
+  visibility: visible;
+}
+.home[data-still] .slip-pole {
+  visibility: hidden;
+}
+.home .hero {
+  position: relative;
+}
+.home .hero > * {
+  position: relative;
+}
+/*
+ * The scene's first frame, until the scene itself is there. The scene is framed by
+ * the height of its canvas, so a picture of the same height fits it at any width.
+ */
+.home .hero > .hero-first {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+  overflow: clip;
+  mask-image: linear-gradient(#000 92%, transparent);
+}
+.home .hero-first img {
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  max-width: none;
+  transform: translateX(-50%);
+  /* Very wide windows see past its sides. */
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.home[data-begun] .hero-first {
+  opacity: 0;
+  /* HANDOVER in film.ts */
+  transition: opacity 300ms ease;
+}
+.home[data-still] .hero-first {
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+.home[data-shown] .hero-first {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home .hero-first img {
+    left: 0;
+    width: 100%;
+    transform: none;
+    mask-image: none;
+    object-fit: cover;
+    object-position: 68% 50%;
+  }
+}
+.home .hero > .hero-still {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: 68% 50% / cover no-repeat;
+  mask-image: linear-gradient(#000 78%, transparent);
+}
+.home[data-still] .hero-still {
+  display: block;
+  background-image: url("./still/hero-wide.webp");
+  /* The two pictures see the mark from different places, so the first has all but gone when this one comes up. */
+  animation: still-in 700ms ease 180ms backwards;
+}
+@keyframes still-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 799px) and (max-aspect-ratio: 13/10) {
+  .home[data-still] .hero-still {
+    background-image: url("./still/hero-tall.webp");
+    background-position: 50% 50%;
+  }
+}
+/*
+ * Parts below the first screen, until lay-out.ts gets to them. The heights leave
+ * out the padding and are close to the real ones, so a link to a section lands
+ * where it should and little moves for someone who is already further down.
+ */
+.home :is(.morning, .once, .promise)[data-later] {
+  content-visibility: auto;
+}
+.home .morning[data-later] {
+  /* It is one screen high anyway. */
+  contain-intrinsic-height: auto 1px;
+}
+.home .once[data-later] {
+  contain-intrinsic-height: auto 685px;
+}
+.home .promise[data-later] {
+  contain-intrinsic-height: auto 1520px;
+}
+.home .slip[data-later] .slip-in {
+  content-visibility: hidden;
+}
+@media (max-width: 1099px) {
+  .home .once[data-later] {
+    contain-intrinsic-height: auto 1215px;
+  }
+  .home .promise[data-later] {
+    contain-intrinsic-height: auto 1220px;
+  }
+}
+@media (max-width: 799px) {
+  .home .morning[data-later] {
+    contain-intrinsic-height: auto 1220px;
+  }
+  .home .once[data-later] {
+    contain-intrinsic-height: auto 1730px;
+  }
+  .home .promise[data-later] {
+    contain-intrinsic-height: auto 1810px;
+  }
+}
+/* Film */
+.home .film {
+  /* 5.6 screens of scroll and the screen itself; see FILM_SCREENS in film/timeline.ts. */
+  height: 660vh;
+  height: 660svh;
+}
+.home .film-in {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: clip;
+}
+.home .cap {
+  pointer-events: none;
+  position: absolute;
+  left: var(--edge);
+  top: clamp(112px, 17vh, 176px);
+  max-width: min(60rem, 80vw);
+  opacity: 0;
+}
+.home .cap h3 {
+  font-size: clamp(2.75rem, 6.6vw, 6.75rem);
+}
+.home .cap p {
+  max-width: 34rem;
+  margin-top: 20px;
+  color: var(--soft);
+  font-size: 1.1875rem;
+}
+/* The clock and the sun's path under it: one handle. Its box is the size of what is seen, so the whole of it can be grabbed. */
+.home .dial {
+  --size: clamp(6rem, 21vw, 21rem);
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(36px, 7vh, 64px);
+  height: calc(100px + var(--size) * 0.56);
+  transition: transform 420ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  pointer-events: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.home .dial[data-live] {
+  pointer-events: auto;
+  cursor: grab;
+}
+.home .dial[data-held] {
+  cursor: grabbing;
+  /* Nothing may lag behind the hand. */
+  transition: none;
+}
+.home .dial:focus-visible {
+  outline-offset: 12px;
+  border-radius: 2px;
+}
+.home .clock {
+  position: absolute;
+  right: 0;
+  /* Stands the digits, not their line box, just above the path. */
+  bottom: calc(92px - var(--size) * 0.272);
+  display: flex;
+  font-family: var(--serif);
+  font-size: var(--size);
+  font-weight: 280;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  transform-origin: right bottom;
+  opacity: 0;
+  transition: color 500ms ease;
+}
+.home .arc {
+  position: absolute;
+  inset: auto 0 0;
+  opacity: 0;
+  transition: color 500ms ease;
+}
+/* Small type, so its two tones sit as far apart as the menu's. */
+.home .arc {
+  color: #fff;
+}
+.home .arc[data-ink] {
+  color: #090806;
+}
+.home .arc > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.home .arc > svg path {
+  fill: none;
+  stroke: currentColor;
+}
+.home .arc-path {
+  opacity: 0.55;
+  transition: opacity 200ms linear;
+}
+.home .arc-line {
+  opacity: 0.8;
+}
+.home .arc circle {
+  transition: r 220ms var(--out), fill 500ms ease;
+}
+.home .arc-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+/* Only the part over the horizon shows, so the disc fills as the sun comes up. */
+.home .arc-sun {
+  fill: var(--ac);
+}
+.home .arc p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.home .dial-hint {
+  transition: opacity 300ms linear;
+}
+/* Icons beside words sit on the middle of the lower-case letters. */
+.home :is(.dial-hint, .link, .notes b, .ftr .nav-a, .steps h3) > svg {
+  display: inline-block;
+  vertical-align: -0.15em;
+}
+.home :is(.dial-hint, .notes b, .step-note, .ftr .nav-a:not([aria-label])) > svg {
+  margin-right: 7px;
+}
+.home .link > svg {
+  margin-left: 5px;
+}
+.home .steps h3 > svg {
+  width: 0.78em;
+  height: 0.78em;
+  margin-right: 0.26em;
+  vertical-align: -0.08em;
+}
+.home .dial[data-used] .dial-hint {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .home .dial[data-live]:hover .arc circle {
+    r: 8.5px;
+  }
+  .home .dial[data-live]:hover .arc-path {
+    opacity: 1;
+  }
+}
+.home .dial[data-held] .arc circle {
+  r: 10px;
+}
+.home .dial[data-held] .arc-path {
+  opacity: 1;
+}
+.home :is(.clock, .sleep)[data-ink] {
+  color: var(--ink);
+}
+/*
+ * Shows one digit, cut just over and under it, so a turning wheel never crosses the
+ * path below. The padding lets a serif reach past the side. This is a clipped box
+ * and not a clip-path: with that, WebKit stopped drawing whatever comes after it.
+ */
+.home .wheel {
+  display: block;
+  height: 0.86em;
+  margin: 0.06em -0.12em 0.28em;
+  padding-inline: 0.12em;
+  overflow: hidden;
+}
+.home .wheel-in {
+  display: block;
+  margin-top: -0.06em;
+}
+.home .wheel i {
+  display: block;
+  height: 1.2em;
+  line-height: 1.2;
+  font-style: normal;
+}
+.home .clock b {
+  font-weight: inherit;
+  line-height: 1.12;
+}
+.home .sleep {
+  position: absolute;
+  left: var(--edge);
+  top: clamp(112px, 17vh, 176px);
+  font-family: var(--serif);
+  font-size: clamp(2.75rem, 6.6vw, 6.75rem);
+  font-weight: 330;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  opacity: 0;
+  transition: color 400ms ease;
+}
+
+/* Under the captions, across from the clock. */
+.home .film-skip {
+  position: absolute;
+  left: var(--edge);
+  /* Level with the words under the clock. */
+  bottom: calc(clamp(36px, 7vh, 64px) - 14px);
+  border: 0;
+  padding-inline: 0;
+  background: none;
+  color: var(--tone);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: color 400ms ease;
+}
+.home .film-skip[data-on] {
+  visibility: visible;
+}
+.home .film-skip[data-ink] {
+  color: var(--ink);
+}
+
+/* Type this large is costly to redraw. Its own layers let the scroll move it without repainting. */
+.home :is(.hdr, .cap, .clock, .sleep, .wheel-in, .close-in) {
+  will-change: transform, opacity;
+}
+
+/* Daylight: ink on sky from here to dusk */
+.home .morning,
+.home .once,
+.home .promise {
+  --tone: var(--ink);
+  /* Darker than the dashboard's --mu, which is too faint on a blue sky. */
+  --soft: #3d372f;
+  --focus: var(--ink);
+  color: var(--tone);
+  padding-inline: var(--edge);
+}
+.home .morning {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 580px);
+  grid-template-rows: auto 1fr;
+  gap: 24px clamp(32px, 6vw, 96px);
+  align-items: start;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-block: clamp(104px, 16vh, 168px) 12vh;
+}
+.home h2 {
+  font-size: clamp(2.75rem, 6vw, 6.25rem);
+  line-height: 0.96;
+}
+.home .pane {
+  overflow: hidden;
+  padding-bottom: 20px;
+  border-radius: 14px;
+  background: #313338;
+  color: #dbdee1;
+  box-shadow: 0 40px 80px -24px rgb(16 32 56 / 0.5), 0 4px 12px rgb(16 32 56 / 0.18);
+}
+.home .pane-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 14px 20px;
+  border-bottom: 1px solid #26272b;
+  color: #f2f3f5;
+  font-weight: 600;
+}
+.home .pane-head span,
+.home .pane-head em {
+  color: #a5a8b0;
+}
+.home .pane-head em {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 400;
+}
+/* Rows light up edge to edge under the pointer, as they do in Discord. */
+.home .talk > .post,
+.home .said {
+  margin: 10px 0 0;
+  padding: 10px 20px;
+  transition: background-color 80ms linear, opacity 180ms linear;
+}
+.home .post-commits li {
+  margin-inline: -6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  transition: background-color 80ms linear;
+}
+.home .post-commits code {
+  transition: background-color 80ms linear, color 80ms linear;
+}
+@media (hover: hover) {
+  .home .talk > .post:hover,
+  .home .said:hover {
+    background: #2e3035;
+  }
+  .home .post-commits li:hover {
+    background: rgb(255 255 255 / 0.05);
+  }
+  .home .post-commits li:hover code {
+    background: #111214;
+    color: #fff;
+  }
+
+}
+.home .said {
+  display: flex;
+  gap: 14px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.home .said-av {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in oklab, #5865f2, #111 25%);
+  color: #fff;
+  font-weight: 600;
+}
+
+.home .said-av[data-who="mira"] {
+  background: color-mix(in oklab, #3ba55d, #111 25%);
+}
+
+.home .once {
+  padding-block: 14vh 12vh;
+}
+.home .steps {
+  margin-top: clamp(40px, 7vh, 80px);
+}
+.home .steps li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 32px clamp(32px, 7vw, 112px);
+  align-items: center;
+  padding-block: clamp(32px, 5vh, 56px);
+  border-top: 1px solid rgb(28 26 23 / 0.28);
+}
+.home .steps h3 {
+  font-family: var(--serif);
+  font-size: clamp(2rem, 3.6vw, 3.5rem);
+  font-weight: 350;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+.home .step-copy p {
+  max-width: 25rem;
+  margin-top: 16px;
+  color: var(--soft);
+  font-size: 1.125rem;
+}
+.home .step-copy .step-note {
+  display: flex;
+  margin-top: 8px;
+  font-size: 0.9375rem;
+}
+.home .step-note > svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.home .once > .btn {
+  margin-top: clamp(32px, 6vh, 56px);
+}
+
+/* Small working screens. Paper on sky, square and flat, so they read as things on the page and not as cards. */
+.home .ui {
+  min-width: 0;
+  margin: 0;
+  padding: 24px 28px 20px;
+  border: 0;
+  border-radius: 4px;
+  background: #fbf8f2;
+  color: var(--ink);
+  font-size: 1rem;
+  box-shadow: 0 1px 0 rgb(28 26 23 / 0.14), 0 22px 40px -26px rgb(60 44 24 / 0.5);
+}
+.home .ui-foot {
+  min-height: 1.5em;
+  margin-top: 14px;
+  color: var(--mu);
+  font-size: 0.875rem;
+}
+.home .ui-pick legend {
+  float: left;
+  width: 100%;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ink);
+  font-weight: 600;
+}
+.home .ui-pick label {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  margin-inline: -28px;
+  padding-inline: 28px;
+  cursor: pointer;
+  transition: background-color 80ms linear;
+}
+.home .ui-pick label + label {
+  box-shadow: inset 0 1px 0 var(--ru);
+}
+.home .ui-pick input {
+  position: absolute;
+  opacity: 0;
+}
+.home .box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: #fbf8f2;
+  transition: background-color 120ms linear, box-shadow 120ms linear, transform 150ms var(--out);
+}
+.home .ui-pick input:checked + .box {
+  background: var(--ac);
+  box-shadow: inset 0 0 0 1.5px var(--ac);
+}
+.home .ui-pick label:active .box {
+  transform: scale(0.9);
+}
+.home .ui-pick input:focus-visible + .box {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.home .ui svg path {
+  stroke-dasharray: 1;
+}
+.home .box path {
+  stroke-dashoffset: 1;
+}
+.home .ui-pick input:checked + .box path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 220ms var(--out) 60ms;
+}
+.home .ui-label {
+  margin-bottom: 6px;
+  color: var(--mu);
+  font-size: 0.875rem;
+}
+.home .ui-field {
+  overflow: hidden;
+  margin-bottom: 18px;
+  padding: 11px 14px;
+  border: 1px solid #8a8172;
+  border-radius: 3px;
+  background: #fff;
+}
+.home .ui-dots {
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+.home .ui-ok {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+  color: var(--ok);
+  font-weight: 550;
+}
+.home .map {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(24px, 1fr) minmax(0, 8rem);
+  grid-template-rows: 100%;
+  align-items: start;
+  height: 156px;
+}
+.home .map > * {
+  grid-row: 1;
+}
+/* Rows are 52px apart; data-place counts half rows from the middle. */
+.home .map [data-place="-2"] {
+  transform: translateY(4px);
+}
+.home .map [data-place="-1"] {
+  transform: translateY(30px);
+}
+.home .map [data-place="0"] {
+  transform: translateY(56px);
+}
+.home .map [data-place="1"] {
+  transform: translateY(82px);
+}
+.home .map [data-place="2"] {
+  transform: translateY(108px);
+}
+.home .map button,
+.home .chan {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: #fff;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.home .map button {
+  grid-column: 1;
+  cursor: pointer;
+  transition: transform 360ms var(--out), background-color 120ms linear, color 120ms linear;
+}
+.home .map svg {
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.home .ui .map path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: none;
+  transition: d 420ms var(--out);
+}
+.home .chan {
+  grid-column: 3;
+  border-color: rgb(28 26 23 / 0.28);
+  color: var(--mu);
+  transition: border-color 200ms linear, color 200ms linear, background-color 200ms linear;
+}
+.home .chan[data-on] {
+  border-color: #4752c4;
+  background: #4752c4;
+  color: #fff;
+}
+@media (hover: hover) {
+  .home .ui-pick label:hover {
+    background: rgb(28 26 23 / 0.05);
+  }
+  .home .map button:hover {
+    background: var(--ink);
+    color: #fbf8f2;
+  }
+}
+
+.home .promise {
+  /* This section is still on screen as the sky darkens. */
+  --soft: #332e27;
+  padding-block: 12vh 16vh;
+}
+.home .promise-text {
+  max-width: 19ch;
+  max-width: min(100%, 68rem);
+  font-family: var(--serif);
+  font-size: clamp(2.125rem, 4.9vw, 5rem);
+  font-weight: 350;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+}
+.home .notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 25rem));
+  gap: 32px clamp(32px, 4vw, 64px);
+  margin-top: 9vh;
+  color: var(--soft);
+}
+.home .notes {
+  transition: color 400ms ease;
+}
+/* Still on screen after sunset, most of all on a phone. */
+.home .notes[data-dusk] {
+  --tone: #f4f1ea;
+  color: var(--tone);
+}
+.home .notes b {
+  display: block;
+  color: var(--tone);
+}
+.home .notes a {
+  text-underline-offset: 3px;
+}
+
+.home .close {
+  height: 160vh;
+  height: 160svh;
+}
+.home .close-in {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(80px, 11vh, 120px) var(--edge) 0;
+  text-align: center;
+  opacity: 0;
+}
+.home .close-in[data-ink] {
+  --tone: var(--ink);
+  color: var(--tone);
+}
+.home .close h2 {
+  font-size: clamp(2.75rem, 7vw, 7.25rem);
+  line-height: 0.96;
+}
+.home .close p {
+  text-wrap: balance;
+  margin-block: 20px 26px;
+  color: var(--tone);
+  font-size: 1.125rem;
+}
+.home .ftr {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: -76px;
+  /* Clear of a phone's gesture bar. */
+  padding: 16px var(--edge) calc(16px + env(safe-area-inset-bottom));
+  font-size: 0.9375rem;
+}
+.home .ftr nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 26px;
+}
+/* An icon alone is too narrow for a finger. The extra width reaches into the gaps, so nothing moves. */
+.home .ftr .nav-a[aria-label] {
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+.home .ftr .nav-a[aria-label]::after {
+  inset-inline: 12px;
+}
+
+/* ---- The visitor's push ---- */
+.home .hero-act {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 24px;
+}
+.home .hero-foot .hero-act p {
+  font-size: 0.9375rem;
+}
+.home .try {
+  margin-top: clamp(20px, 4vh, 36px);
+}
+.home .try label {
+  display: block;
+  font-weight: 550;
+}
+.home .field {
+  display: flex;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: rgb(3 7 18 / 0.5);
+  box-shadow: inset 0 0 0 1px rgb(244 241 234 / 0.5);
+  transition: box-shadow 150ms linear;
+}
+.home .field:focus-within {
+  box-shadow: inset 0 0 0 2px #f4f1ea;
+}
+.home .field input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: 500 1rem/1 var(--mono);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  caret-color: var(--ac);
+}
+.home .field input::placeholder {
+  color: rgb(244 241 234 / 0.66);
+  opacity: 1;
+}
+.home .field input:focus {
+  outline: none;
+}
+.home .field button {
+  flex: none;
+  margin: 4px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 2px;
+  background: #f4f1ea;
+  color: #14202e;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms var(--out), background-color 150ms linear, color 150ms linear;
+}
+.home .field button:active {
+  transform: scale(0.96);
+}
+@media (hover: hover) {
+  .home .field:hover {
+    box-shadow: inset 0 0 0 1px #f4f1ea;
+  }
+  .home .field:focus-within:hover {
+    box-shadow: inset 0 0 0 2px #f4f1ea;
+  }
+  .home .field button:hover {
+    background: #fff;
+  }
+}
+.home .try-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.4em;
+  align-items: baseline;
+  min-height: 34px;
+  margin-top: 4px;
+}
+.home .hero-foot .try-note p {
+  font-size: 0.9375rem;
+}
+.home .try-note button {
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.home .try-note .link::before,
+.home .try-note .link::after {
+  bottom: 4px;
+}
+.home .try-note span {
+  display: inline-block;
+}
+
+/* The slip: paper on a thin pole, held by the light. */
+.home .slip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+/* Nothing to ride until the stone is there. */
+.home:not([data-ready], [data-still]) .slip {
+  visibility: hidden;
+}
+.home .slip-pole {
+  position: absolute;
+  left: -0.5px;
+  bottom: 0;
+  width: 1px;
+  height: 64px;
+  background: #f4f1ea;
+  transform-origin: bottom;
+}
+.home .slip-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  perspective: 1100px;
+}
+.home .slip-ink {
+  position: absolute;
+}
+/* Both halves are the size of the slip, so the open message is exactly two of them. */
+.home .slip-face {
+  position: relative;
+  min-height: 132px;
+  padding: 11px 14px 12px;
+  border-radius: 2px;
+  background: #f4f1ea;
+  color: #14202e;
+}
+.home .leaf-flap {
+  position: relative;
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+}
+.home .leaf-flap .leaf {
+  backface-visibility: hidden;
+}
+/* Firefox hides the back of an element only if the element itself is turned in space. */
+.home .leaf-flap .slip-face {
+  transform: rotateX(0deg);
+}
+.home .slip:not([data-open]) .slip-face {
+  box-shadow: 0 12px 28px -10px rgb(0 0 0 / 0.7);
+}
+.home .leaf-base,
+.home .leaf-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #313338;
+}
+.home .leaf-base {
+  border-radius: 8px 8px 0 0;
+}
+.home .leaf-back {
+  border-radius: 0 0 8px 8px;
+  transform: rotateX(180deg);
+}
+.home .leaf-back .mini {
+  top: -100%;
+}
+/* Behind the closed slip, but already drawn, so opening it for the first time does not stall. */
+.home .slip:not([data-open]) :is(.leaf-base, .leaf-back) {
+  opacity: 0.002;
+}
+.home :is(.leaf-base, .leaf-flap, .leaf-back) {
+  will-change: transform;
+}
+.home .leaf-shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+}
+
+.home .slip-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  color: #55606e;
+  font: 500 0.75rem/1.4 var(--mono);
+}
+.home .slip-top > :last-child {
+  text-align: right;
+}
+/* The line counts are what "Filled in" fills in. */
+.home .slip-stat {
+  color: #1f6a3f;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity 160ms linear, transform 260ms var(--out);
+}
+.home .slip-stat i {
+  color: #a52a12;
+  font-style: normal;
+}
+.home .slip[data-filled] .slip-stat {
+  opacity: 1;
+  transform: none;
+  transition-delay: 160ms;
+}
+.home .slip-msg {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 2.7em;
+  margin-top: 4px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.home .slip ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 9px;
+  border-top: 1px solid rgb(20 32 46 / 0.2);
+}
+.home .slip li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  white-space: nowrap;
+}
+.home .slip li + li {
+  border-left: 1px solid rgb(20 32 46 / 0.12);
+}
+.home .slip li span {
+  color: #55606e;
+  font-size: 0.75rem;
+  transition: opacity 100ms linear;
+}
+.home .slip li[data-on] span {
+  opacity: 0;
+  transition-delay: 90ms;
+}
+/* A stamp comes down from above the paper, a little crooked each time. */
+.home .slip li b {
+  position: absolute;
+  padding: 2px 5px 3px;
+  border: 1.5px solid;
+  border-radius: 3px;
+  color: #b8301a;
+  font-family: "Instrument Sans Stamp", var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  opacity: 0;
+  rotate: var(--turn, -6deg);
+  scale: 1.7;
+  filter: url("#ink");
+  mix-blend-mode: multiply;
+  /* Its size goes back only once it is gone. */
+  transition: opacity 90ms linear, scale 0s 90ms;
+}
+.home .slip li:nth-child(2) b {
+  --turn: 4deg;
+}
+.home .slip li:nth-child(3) b {
+  --turn: -3deg;
+}
+.home .slip li:nth-child(4) b {
+  --turn: 7deg;
+  border-color: #b8301a;
+  background: #b8301a;
+  color: #f4f1ea;
+}
+.home .slip li[data-on] b {
+  opacity: 1;
+  scale: 1;
+  transition: opacity 60ms linear, scale 130ms cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+.home .slip[data-fresh] :is(li b, li span, .slip-stat) {
+  transition: none;
+}
+
+/* The folded message, in Discord's colours. */
+.home .mini {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  gap: 10px;
+  height: 200%;
+  padding: 14px 14px 12px 12px;
+  color: #dbdee1;
+  font-size: 0.8125rem;
+  line-height: 1.42;
+}
+.home .mini-av {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f4f1ea;
+  color: #1c1a17;
+  --node: #b8341a;
+}
+.home .mini-main {
+  flex: 1;
+  min-width: 0;
+}
+.home .mini b {
+  color: #f2f3f5;
+  font-weight: 600;
+}
+.home .mini-embed {
+  margin-top: 4px;
+  padding: 8px 12px 9px 10px;
+  border-left: 3px solid #2ea043;
+  border-radius: 3px;
+  background: #2b2d31;
+}
+.home .mini-field {
+  margin-top: 6px;
+  color: #f2f3f5;
+  font-weight: 600;
+}
+.home .mini-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+.home .mini code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #1e1f22;
+  font-size: 0.75rem;
+}
+.home .mini .post-foot {
+  margin-top: 6px;
+}
+.home .mini .post-code {
+  margin-top: 3px;
+  padding: 3px 8px;
+  line-height: 1.4;
+}
+
+.home .morning-copy p {
+  max-width: 24rem;
+  margin-block: 24px 28px;
+  color: var(--soft);
+  font-size: 1.1875rem;
+}
+/* A second choice: outlined, and filled with ink under the pointer. */
+.home .btn-line {
+  background: transparent;
+  color: var(--tone);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.home .btn > svg {
+  flex: none;
+}
+.home button.btn {
+  border: 0;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .home .btn-line:hover:not([aria-disabled="true"]) {
+    background: var(--ink);
+    color: var(--on);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+}
+
+/* ---- The channel's three messages ---- */
+.home .tabs {
+  display: flex;
+  gap: 26px;
+  margin-bottom: 12px;
+}
+.home .tabs button {
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: color 150ms linear;
+}
+.home .tabs [aria-selected="true"] {
+  color: var(--tone);
+  font-weight: 600;
+}
+.home .tabs [aria-selected="true"]::after {
+  height: 2px;
+  transform: none;
+  transform-origin: left;
+}
+/* All three share one place, so the channel never changes height. New messages arrive at the foot, as in Discord. */
+.home .talks {
+  display: grid;
+}
+.home .talk {
+  grid-area: 1 / 1;
+  align-self: end;
+  min-width: 0;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 90ms linear, transform 0s 90ms, visibility 0s 90ms;
+}
+.home .talk[data-on] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  /* Starts when the old messages have gone, so the two are never read through each other. */
+  transition: opacity 180ms linear 90ms, transform 360ms var(--out) 90ms;
+}
+.home .post-pair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 28px;
+}
+
+.home .pane-at {
+  grid-area: 1 / 2 / span 2 / auto;
+}
+.home .asks {
+  align-self: end;
+  max-width: 30rem;
+}
+.home .asks > p:first-child {
+  text-wrap: balance;
+  color: var(--soft);
+}
+.home .asks ul {
+  margin-top: 6px;
+}
+.home .asks button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 11px 0 13px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--serif);
+  font-size: clamp(1.375rem, 1.9vw, 1.75rem);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+.home .asks button::before,
+.home .asks button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left;
+}
+.home .asks button::before {
+  opacity: 0.25;
+}
+.home .asks button::after {
+  height: 2px;
+  transform: scaleX(0);
+  transition: transform 340ms var(--out);
+}
+.home .asks button:is([aria-pressed="true"], :focus-visible)::after {
+  transform: none;
+}
+/* Beside the channel it points at the message; on a phone, where the answer opens below, down. */
+.home .asks svg {
+  flex: none;
+  margin-right: 2px;
+  transform: rotate(-90deg);
+  transition: transform 260ms var(--out);
+}
+.home .asks button[aria-pressed="true"] svg {
+  transform: translateX(4px) rotate(-90deg);
+}
+.home .ask-a {
+  display: none;
+}
+@media (max-width: 799px) {
+  .home .asks svg {
+    transform: none;
+  }
+  .home .asks button[aria-pressed="true"] svg {
+    transform: rotate(180deg);
+  }
+  .home .ask-a {
+    display: grid;
+    grid-template-rows: 0fr;
+    color: var(--soft);
+    opacity: 0;
+    transition: grid-template-rows 280ms var(--out), opacity 160ms linear;
+  }
+  .home .ask-a > p {
+    overflow: hidden;
+  }
+  .home .ask-a > p::after {
+    content: "";
+    display: block;
+    height: 10px;
+  }
+  .home .ask-a[data-on] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .home .asks button:hover::after {
+    transform: none;
+  }
+  .home .asks button:hover svg {
+    transform: translateX(4px) rotate(-90deg);
+  }
+}
+/* The answer is marked as Discord marks a line that mentions you; the rest of the message steps back. */
+.home .post-line {
+  position: relative;
+  margin-inline: -14px -14px;
+  padding-inline: 14px;
+  transition: opacity 180ms linear, background-color 180ms linear;
+}
+.home .post-embed > .post-line {
+  margin-inline-start: -12px;
+  padding-inline-start: 12px;
+}
+.home .post-line::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: #f0b232;
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 260ms var(--out);
+}
+.home .pane[data-asked] :is(.post-line:not([data-lit]), .post-links, .post-foot, .said) {
+  opacity: 0.42;
+}
+.home .post-line[data-lit] {
+  background: rgb(240 178 50 / 0.13);
+}
+.home .post-line[data-lit]::before {
+  transform: none;
+}
+.home .post-pair .post-line {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.home .post-pair .post-line[data-lit] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+
+/* ---- Why Syncro ---- */
+.home .why {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 16px clamp(32px, 7vw, 112px);
+  align-items: end;
+  margin-bottom: 8vh;
+  padding-bottom: 28px;
+  border-bottom: 1px solid rgb(28 26 23 / 0.28);
+}
+.home .why h2 {
+  max-width: 13em;
+  font-size: clamp(2rem, 3vw, 3rem);
+  line-height: 1.04;
+}
+.home .why p {
+  max-width: 34rem;
+  color: var(--soft);
+  font-size: 1.125rem;
+}
+
+/* ---- Skipping ahead ---- */
+.home .hero {
+  transition: opacity 320ms ease;
+}
+.home[data-away] .hero {
+  opacity: 0;
+}
+.home h2:focus-visible {
+  outline: none;
+}
+
+/* ---- Written down: the dashboard's Activity rows ---- */
+.home .log {
+  max-width: 68rem;
+  margin-top: 7vh;
+}
+.home .log-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 13rem) minmax(0, 1fr) 6.5rem;
+  gap: 4px 24px;
+  align-items: center;
+  padding-block: 13px;
+  border-bottom: 1px solid var(--ru);
+  font: 400 0.875rem/1.4 var(--mono);
+}
+.home .log-head {
+  padding-block: 2px 11px;
+  border-color: var(--ink);
+  font: 400 0.75rem/1.4 var(--sans);
+}
+.home .log-mark {
+  font-family: var(--sans);
+}
+.home .log time {
+  color: var(--mu);
+}
+
+.home .log-why {
+  display: block;
+  color: var(--er);
+  font-family: var(--sans);
+}
+
+/* ---- Sent twice, posted once ---- */
+.home .twice {
+  display: grid;
+  grid-template-columns: auto minmax(80px, 1fr) auto;
+  align-items: end;
+  margin-top: 9vh;
+}
+.home .twice-n {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: 1.25rem;
+}
+.home .count {
+  display: flex;
+  font-family: var(--serif);
+  font-size: clamp(7rem, 17vw, 16rem);
+  font-weight: 280;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.home .count-w {
+  display: block;
+  height: 1em;
+  overflow: clip;
+}
+.home .count-w > span {
+  display: block;
+  transition: transform 520ms var(--out);
+}
+.home .count [data-digit="1"] {
+  transform: translateY(-10%);
+}
+.home .count [data-digit="2"] {
+  transform: translateY(-20%);
+}
+.home .count [data-digit="3"] {
+  transform: translateY(-30%);
+}
+.home .count [data-digit="4"] {
+  transform: translateY(-40%);
+}
+.home .count [data-digit="5"] {
+  transform: translateY(-50%);
+}
+.home .count [data-digit="6"] {
+  transform: translateY(-60%);
+}
+.home .count [data-digit="7"] {
+  transform: translateY(-70%);
+}
+.home .count [data-digit="8"] {
+  transform: translateY(-80%);
+}
+.home .count [data-digit="9"] {
+  transform: translateY(-90%);
+}
+.home .count i {
+  display: block;
+  height: 1em;
+  font-style: normal;
+}
+/* The way from "arrived" to "posted": a line with a gate in it. The digits stand on the same line. */
+.home .stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-self: end;
+  height: 128px;
+  margin: 0 clamp(20px, 4vw, 64px) clamp(1.35rem, 3.3vw, 3.1rem);
+  border-bottom: 1px solid var(--ink);
+}
+.home .stage-in,
+.home .stage-out {
+  position: relative;
+}
+.home .copy {
+  /* Where a copy comes in: a little before the line it slides on, clear of the number. */
+  --start: -34%;
+  position: absolute;
+  right: 5px;
+  bottom: 0;
+  display: grid;
+  align-content: center;
+  width: min(208px, 94%);
+  height: 60px;
+  padding: 0 14px;
+  border-radius: 2px;
+  background: #f4f1ea;
+  color: #14202e;
+  box-shadow: 0 10px 20px -10px rgb(28 26 23 / 0.45);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  transform-origin: 50% 100%;
+}
+.home .copy > span {
+  color: #55606e;
+  font: 500 0.75rem/1.4 var(--mono);
+}
+.home .copy em {
+  overflow: hidden;
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home .copy b {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  padding: 3px 7px 4px;
+  border: 1.5px solid;
+  border-radius: 3px;
+  background: rgb(244 241 234 / 0.82);
+  color: #b8301a;
+  font: 700 0.9375rem/1.1 "Instrument Sans Stamp", var(--sans);
+  rotate: -5deg;
+  filter: url("#ink");
+}
+.home .copy-first {
+  visibility: hidden;
+}
+/* Copies that got no further, lying on top of each other. */
+.home .pile {
+  position: absolute;
+  right: 5px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  width: min(208px, 94%);
+}
+.home .pile i {
+  height: 5px;
+  border-bottom: 1px solid #b9ae98;
+  border-radius: 1px;
+  background: #f4f1ea;
+  box-shadow: 0 1px 2px rgb(28 26 23 / 0.18);
+}
+.home .pile i:nth-child(3n + 1) {
+  transform: translateX(-5px);
+}
+.home .pile i:nth-child(3n + 2) {
+  transform: translateX(3px);
+}
+.home .pile i:nth-child(5n) {
+  transform: translateX(-9px);
+}
+/* Shut: the first push has gone through, and it is claimed. */
+.home .stage-gate {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 3px;
+  height: 88px;
+  margin-left: -1.5px;
+  background: var(--ink);
+  transform-origin: 50% 0;
+}
+.home .posted {
+  position: absolute;
+  left: 10px;
+  bottom: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: min(268px, 96%);
+  height: 60px;
+  padding: 0 14px;
+  border-left: 3px solid #2ea043;
+  border-radius: 4px 4px 0 0;
+  background: #313338;
+  color: #f2f3f5;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.home .posted > span:last-child {
+  min-width: 0;
+}
+.home .posted em {
+  display: block;
+  overflow: hidden;
+  color: #00a8fc;
+  font-style: normal;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home .twice-act {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-top: 28px;
+}
+.home .twice-act p {
+  color: var(--soft);
+}
+.home .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Runs from the stylesheet alone, so the first words never wait for a script. */
+  .home .line > span {
+    animation: line-in 1200ms var(--out) 60ms backwards;
+  }
+  .home .line + .line > span {
+    animation-delay: 160ms;
+  }
+  .home .hero-foot {
+    animation: foot-in 900ms var(--out) 60ms backwards;
+  }
+  @keyframes line-in {
+    from {
+      transform: translateY(105%);
+    }
+  }
+  /* It moves but never fades: the text and the button can be read and used from the first paint. */
+  @keyframes foot-in {
+    from {
+      transform: translateY(20px);
+    }
+  }
+  .home .pane-in {
+    opacity: 0.002;
+    transform: translateY(70px);
+    transition: opacity 500ms ease, transform 1000ms var(--out);
+  }
+  .home .pane-in[data-in] {
+    opacity: 1;
+    transform: none;
+  }
+  .home .pane {
+    transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 500ms var(--out);
+  }
+  .home .pane-in:not([data-in]) #talk-0 .said {
+    opacity: 0;
+  }
+  .home .pane-in[data-in] #talk-0 .said {
+    animation: said 600ms var(--out) 700ms backwards;
+  }
+  .home .pane-in[data-in] #talk-0 .said + .said {
+    animation-delay: 1150ms;
+  }
+  @keyframes said {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The rows are written in from the oldest up, and each is marked once it stands. */
+  .home .log li > * {
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 260ms linear, transform 360ms var(--out);
+    transition-delay: calc(var(--i) * 130ms);
+  }
+  .home .log li:nth-last-child(1) {
+    --i: 0;
+  }
+  .home .log li:nth-last-child(2) {
+    --i: 1;
+  }
+  .home .log li:nth-last-child(3) {
+    --i: 2;
+  }
+  .home .log li:nth-last-child(4) {
+    --i: 3;
+  }
+  .home .log li > .log-mark {
+    transform: none;
+    transition-delay: calc(var(--i) * 130ms + 240ms);
+  }
+  .home .log li [data-glyph] {
+    scale: 0.6;
+    transition: scale 200ms var(--out);
+    transition-delay: calc(var(--i) * 130ms + 240ms);
+  }
+  .home .log ol[data-in] li > * {
+    opacity: 1;
+    transform: none;
+  }
+  .home .log ol[data-in] [data-glyph] {
+    scale: 1;
+  }
+  .home .try-note span {
+    animation: note 260ms var(--out);
+  }
+  @keyframes note {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  /* The first push goes through the open gate and is a message on the other side. Then the gate falls. */
+  .home .twice .copy-first {
+    visibility: visible;
+    opacity: 0;
+  }
+  .home .twice .stage-gate {
+    opacity: 0;
+    transform: translateY(-46px);
+  }
+  .home .twice .posted {
+    opacity: 0;
+  }
+  .home .twice[data-in] .copy-first {
+    animation: copy-through 900ms cubic-bezier(0.45, 0, 0.55, 1) 200ms both;
+  }
+  .home .twice[data-in] .posted {
+    opacity: 1;
+    animation: copy-out 520ms var(--out) 900ms backwards;
+  }
+  .home .twice[data-in] .stage-gate {
+    opacity: 1;
+    transform: none;
+    transition: opacity 90ms linear 1280ms, transform 240ms cubic-bezier(0.5, 0, 0.9, 0.6) 1280ms;
+  }
+  .home .twice .stage-gate[data-hit] {
+    transition: none;
+    animation: gate-hit 260ms var(--out) 470ms;
+  }
+  @keyframes copy-through {
+    0% {
+      opacity: 0;
+      transform: translateX(var(--start));
+    }
+    22% {
+      opacity: 1;
+    }
+    78% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(46%);
+    }
+  }
+  @keyframes copy-out {
+    from {
+      opacity: 0;
+      transform: translateX(-34%);
+    }
+  }
+  @keyframes gate-hit {
+    30% {
+      transform: translateX(3px);
+    }
+    60% {
+      transform: translateX(-1px);
+    }
+  }
+  /*
+   * A copy runs into the shut gate, gives a little, is stamped, and drops flat onto the
+   * pile. Its parts share one clock, so they stay together however often it is sent.
+   */
+  .home .copy:not(.copy-first) {
+    animation: copy-stopped 1560ms linear both;
+  }
+  .home .copy:not(.copy-first) b {
+    animation: copy-stamp 1560ms linear both;
+  }
+  @keyframes copy-stopped {
+    0% {
+      opacity: 0;
+      transform: translateX(var(--start));
+      animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.7);
+    }
+    10% {
+      opacity: 1;
+    }
+    30% {
+      transform: none;
+      animation-timing-function: cubic-bezier(0.2, 0, 0.3, 1);
+    }
+    37% {
+      transform: translateX(-12px) rotate(-2.5deg);
+      animation-timing-function: ease-in-out;
+    }
+    46%,
+    76% {
+      opacity: 1;
+      transform: translateX(-4px);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    94% {
+      transform: translateY(calc(var(--pile, 0) * -5px)) scaleY(0.08);
+      animation-timing-function: var(--out);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(calc(var(--pile, 0) * -5px)) scaleY(0.083);
+    }
+  }
+  @keyframes copy-stamp {
+    0%,
+    47% {
+      opacity: 0;
+      scale: 1.7;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+    55%,
+    80% {
+      opacity: 1;
+      scale: 1;
+    }
+    88%,
+    100% {
+      opacity: 0;
+      scale: 1;
+    }
+  }
+}
+
+@media (min-width: 1100px) {
+  .home .stage {
+    height: 150px;
+  }
+  .home .stage-gate {
+    height: 122px;
+  }
+  .home .copy,
+  .home .pile {
+    width: min(256px, 94%);
+  }
+  .home .copy {
+    --start: -46%;
+  }
+  .home .copy,
+  .home .posted {
+    height: 80px;
+    padding-inline: 18px;
+    font-size: 1.0625rem;
+  }
+  .home .copy > span {
+    font-size: 0.875rem;
+  }
+  .home .copy b {
+    top: 11px;
+    right: 12px;
+    font-size: 1.125rem;
+  }
+  .home .posted {
+    gap: 14px;
+    width: min(372px, 97%);
+  }
+}
+
+/* Side by side the three steps fit one screen, and a tick in the first is seen to land in the last. */
+@media (min-width: 1100px) {
+  .home .steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto auto;
+    column-gap: clamp(28px, 3vw, 48px);
+  }
+  .home .steps li {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    padding-block: 22px 0;
+  }
+  .home .steps h3 {
+    font-size: clamp(1.75rem, 2.5vw, 2.5rem);
+  }
+  .home .step-copy p {
+    margin-top: 12px;
+    font-size: 1.0625rem;
+  }
+  /* As high as each other, with their last lines level. */
+  .home .ui {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    padding: 20px 22px 16px;
+  }
+  .home .ui-foot {
+    margin-top: auto;
+  }
+  .home .map {
+    margin-block: auto;
+  }
+  .home .ui-pick label {
+    margin-inline: -22px;
+    padding-inline: 22px;
+  }
+  .home .map {
+    grid-template-columns: minmax(0, 9.6rem) minmax(24px, 1fr) minmax(0, 6.6rem);
+  }
+  .home .map button,
+  .home .chan {
+    padding-inline: 11px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 799px) {
+  .home .wide-only {
+    display: none;
+  }
+  .home .hdr {
+    height: 64px;
+  }
+  .home .hdr nav {
+    gap: 16px;
+  }
+  .home .hdr .brand {
+    gap: 8px;
+    font-size: 1.375rem;
+  }
+  .home .hdr .btn {
+    gap: 9px;
+    padding: 0 12px 0 14px;
+  }
+  .home .hero {
+    padding-block: 86px 22px;
+  }
+  .home .hero-foot {
+    max-width: 29rem;
+  }
+  .home .hero-foot p {
+    font-size: 1.0625rem;
+  }
+  /* While a push is shown, its slip and message take the place of this text. */
+  .home .hero-foot > p {
+    transition: opacity 200ms linear 80ms;
+  }
+  .home[data-demo] .hero-foot > p {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+  .home .try-note {
+    min-height: 56px;
+  }
+  .home .tabs {
+    gap: 20px;
+  }
+  .home .post-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home .pane-at {
+    grid-area: auto;
+  }
+  .home .why {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home .org {
+    display: none;
+  }
+  .home .map {
+    grid-template-columns: 5.5rem minmax(24px, 1fr) 7rem;
+  }
+  .home .steps li {
+    align-items: start;
+  }
+  /* As on the dashboard's phone layout: event and time, then repository, then status. */
+  .home .log-head {
+    display: none;
+  }
+  .home .log-row {
+    grid-template-areas: "event time" "repo repo" "mark mark";
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 12px;
+    font-size: 0.75rem;
+  }
+  .home .log time {
+    grid-area: time;
+  }
+  .home .log-repo {
+    grid-area: repo;
+    color: var(--mu);
+  }
+  .home .log-event {
+    grid-area: event;
+  }
+  .home .log-mark {
+    grid-area: mark;
+  }
+  /* The way across gets the whole width, with each number under its own end. */
+  .home .twice {
+    grid-template-areas: "stage stage" "in out" "act act";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    margin-top: 10vh;
+  }
+  .home .stage-gate {
+    height: 76px;
+  }
+  .home .stage {
+    grid-area: stage;
+    height: 104px;
+    margin: 0;
+  }
+  .home .copy,
+  .home .posted {
+    height: 54px;
+    padding-inline: 10px;
+    font-size: 0.8125rem;
+  }
+  .home .copy > span,
+  .home .posted .post-app {
+    font-size: 0.6875rem;
+  }
+  /* From outside the screen: there is no number in its way here. */
+  .home .copy {
+    --start: -90%;
+  }
+  .home .copy b {
+    right: 5px;
+    top: 5px;
+    padding-inline: 5px;
+    font-size: 0.8125rem;
+  }
+  .home .posted {
+    left: 6px;
+    gap: 8px;
+  }
+  .home .posted .mini-av {
+    width: 24px;
+    height: 24px;
+  }
+  .home .twice-n {
+    gap: 10px;
+    padding: 6px 0 0 2px;
+    font-size: 1rem;
+  }
+  .home .twice-n ~ .twice-n {
+    padding-left: 8px;
+  }
+  .home .count {
+    font-size: 6.25rem;
+  }
+  .home .cap {
+    max-width: none;
+    right: var(--edge);
+    top: 96px;
+  }
+  .home .dial {
+    --size: 9rem;
+    bottom: 5vh;
+  }
+  .home .film-skip {
+    bottom: calc(5vh - 14px);
+  }
+  .home .sleep {
+    top: 96px;
+  }
+  .home .morning,
+  .home .steps li,
+  .home .notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home .talk > .post,
+  .home .said {
+    padding-inline: 14px;
+  }
+}
+
+/*
+ * A phone on its side is too low for text above the lake: the text takes the left
+ * half and everything on the water the right one. film.ts asks the same question.
+ */
+@media (max-height: 499px) and (min-aspect-ratio: 13/10) {
+  .home .hero {
+    padding-block: 80px 24px;
+  }
+  .home h1 {
+    font-size: 3.5rem;
+  }
+  .home :is(.cap h3, .sleep, .close h2) {
+    font-size: 2.5rem;
+  }
+  .home .hero-foot {
+    max-width: 44vw;
+    margin-top: 14px;
+  }
+  .home :is(.hero-foot p, .cap p, .close p) {
+    font-size: 1rem;
+  }
+  .home .cap {
+    top: 72px;
+    right: auto;
+    max-width: 44vw;
+  }
+  .home .cap p {
+    margin-top: 12px;
+  }
+  .home .sleep {
+    top: 72px;
+  }
+  .home .dial {
+    --size: 8rem;
+    bottom: 14px;
+  }
+  .home .film-skip {
+    bottom: 0;
+  }
+  .home .close-in {
+    align-items: flex-start;
+    padding-top: 72px;
+    text-align: left;
+  }
+  .home .close :is(h2, p) {
+    max-width: 44vw;
+  }
+  .home .close p {
+    margin-block: 12px 18px;
+  }
+  /* There is no room for it on the last screen, so it follows, on its own side of the word. */
+  .home .ftr {
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+  .home .ftr nav {
+    justify-content: flex-start;
+    max-width: 50vw;
+    gap: 0 12px;
+    font-size: 0.875rem;
+  }
+  /* Without these the links fit on one line. */
+  .home .ftr .nav-a:not([aria-label]) > svg {
+    display: none;
+  }
+}
+
+/* The slip on phones, whichever way they are held. */
+@media (max-width: 799px), (max-height: 499px) and (min-aspect-ratio: 13/10) {
+  .home .slip-in {
+    width: 300px;
+    /* Seen from further off, so the flap stays inside the screen as it falls. */
+    perspective: 2600px;
+  }
+  .home .slip-msg {
+    min-height: 0;
+    -webkit-line-clamp: 1;
+  }
+  .home .slip-face {
+    min-height: 112px;
+  }
+  .home .slip li b {
+    padding-inline: 3px;
+    font-size: 0.75rem;
+  }
+  .home .mini {
+    gap: 8px;
+    padding-block: 10px 8px;
+    font-size: 0.75rem;
+  }
+  .home .mini-av {
+    width: 26px;
+    height: 26px;
+  }
+  .home .mini-embed {
+    padding: 6px 8px 7px;
+  }
+  .home .mini code {
+    padding-inline: 3px;
+    font-size: 0.6875rem;
+  }
+  /* A long commit needs the room. */
+  .home .mini-embed:has(.post-code) .post-foot {
+    display: none;
+  }
+}
+
+/* On the smallest phones the last lines move up, clear of the word in the lake. */
+@media (max-width: 799px) and (max-height: 700px) and (max-aspect-ratio: 13/10) {
+  .home .close-in {
+    padding-top: 68px;
+  }
+  .home .close p {
+    margin-block: 12px 18px;
+  }
+  .home .close .btn {
+    min-height: 52px;
+  }
+}
+
+/*
+ * No film: scripts are off, or a file did not load. The page then reads as a
+ * plain document: captions in a column, and daylight behind the dark type.
+ * data-plain: the film is missing. data-static: the page's own script is too.
+ */
+@media (scripting: none) {
+  .home {
+    /* Nothing will scroll into view, and nothing answers a press. */
+    .pane-in,
+    .log li > *,
+    .pane-in:not([data-in]) #talk-0 .said {
+      opacity: 1;
+      transform: none;
+    }
+    .log li [data-glyph] {
+      scale: 1;
+    }
+    .twice .posted {
+      opacity: 1;
+    }
+    .twice .stage-gate {
+      opacity: 1;
+      transform: none;
+    }
+    .asks,
+    .tabs,
+    .twice-act {
+      display: none;
+    }
+    .hdr {
+      position: absolute;
+    }
+    .hero > .hero-first {
+      display: none;
+    }
+    .hero > .hero-still {
+      display: block;
+      background-image: url("./still/hero-wide.webp");
+    }
+    .film,
+    .film-in,
+    .close {
+      position: static;
+      height: auto;
+    }
+    .film-in {
+      padding: 12vh var(--edge);
+    }
+    .cap,
+    .close-in {
+      position: static;
+      opacity: 1;
+    }
+    .cap {
+      margin-bottom: 8vh;
+    }
+    .dial,
+    .film-skip,
+    .sleep,
+    .slip,
+    .try {
+      display: none;
+    }
+    .morning,
+    .once,
+    .promise {
+      background: #cfdde6;
+    }
+    .close-in {
+      padding-bottom: 14vh;
+    }
+    .ftr {
+      margin-top: 0;
+    }
+  }
+}
+.home[data-plain] {
+  .hdr {
+    position: absolute;
+  }
+  .hero > .hero-first {
+    display: none;
+  }
+  .hero > .hero-still {
+    display: block;
+    background-image: url("./still/hero-wide.webp");
+  }
+  .film,
+  .film-in,
+  .close {
+    position: static;
+    height: auto;
+  }
+  .film-in {
+    padding: 12vh var(--edge);
+  }
+  .cap,
+  .close-in {
+    position: static;
+    opacity: 1;
+  }
+  .cap {
+    margin-bottom: 8vh;
+  }
+  .dial,
+  .film-skip,
+  .sleep,
+  .slip,
+  .try {
+    display: none;
+  }
+  .morning,
+  .once,
+  .promise {
+    background: #cfdde6;
+  }
+  .close-in {
+    padding-bottom: 14vh;
+  }
+  .ftr {
+    margin-top: 0;
+  }
+}
+
+/* Nothing will scroll into view, and nothing answers a press. */
+.home[data-static] {
+  .pane-in,
+  .log li > *,
+  .pane-in:not([data-in]) #talk-0 .said {
+    opacity: 1;
+    transform: none;
+  }
+  .log li [data-glyph] {
+    scale: 1;
+  }
+  .twice .posted {
+    opacity: 1;
+  }
+  .twice .stage-gate {
+    opacity: 1;
+    transform: none;
+  }
+  .asks,
+  .tabs,
+  .twice-act {
+    display: none;
+  }
+}
+
+/* A keyboard user can reach the button before the scroll has faded it in. */
+.home .close-in:focus-within {
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home *,
+  .home *::before,
+  .home *::after {
+    animation: none !important;
+    transition-property: opacity, background-color, color !important;
+  }
+}

@@ -4,7 +4,7 @@
   "installCommand": "npm ci --prefix web",
   "buildCommand": "npm --prefix web run build:vercel",
   "outputDirectory": "web/dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/(.*)", "destination": "/app.html" }],
   "headers": [
     {
       "source": "/(.*)",

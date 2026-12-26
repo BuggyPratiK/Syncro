@@ -64,7 +64,8 @@ function toSummaryDto(s: DeliverySummaryAttribute | undefined, fallbackEvent: st
 function toDeliveryDto(item: DeliveryItem): DeliveryDto {
   return {
     deliveryId: deliveryIdOf(item),
-    status: item.status as DeliveryDto["status"],
+    // A finished delivery with an error sent nothing and is not tried again.
+    status: item.status === "processed" && !item.error_message ? "processed" : "failed",
     receivedAt: item.received_at,
     ...(item.processed_at ? { processedAt: item.processed_at } : {}),
     summary: toSummaryDto(item.summary, item.event_type),

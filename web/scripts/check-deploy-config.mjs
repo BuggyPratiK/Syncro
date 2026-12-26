@@ -1,7 +1,8 @@
 /**
  * Checks `vercel.json` before a build.
  *
- * Always: the security headers are present and both Content Security Policies
+ * Always: every address without a file of its own is served by the app's page
+ * (`/` is the landing page), the security headers are present and both Content Security Policies
  * (production host, every other host) keep the required directives and never
  * allow inline or eval script, wildcards or other relaxations.
  *
@@ -58,6 +59,11 @@ function origin(url) {
 export function checkVercelConfig(config, env = {}) {
   const problems = [];
   const rules = config.headers ?? [];
+
+  const rewrites = config.rewrites ?? [];
+  if (rewrites.length !== 1 || rewrites[0].source !== "/(.*)" || rewrites[0].destination !== "/app.html") {
+    problems.push("the only rewrite must send /(.*) to /app.html");
+  }
 
   const all = rules.find((r) => r.source === "/(.*)" && !r.has && !r.missing);
   if (!all) problems.push("missing the header rule for every path");

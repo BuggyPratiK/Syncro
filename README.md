@@ -318,6 +318,8 @@ npm --prefix web run build
 
 ## Dashboard
 
+`web/` builds two static pages. `/` is the public landing page (`web/src/home/`), rendered to HTML at build time so that its text needs no JavaScript. Every other address is the dashboard app (`app.html`). A visitor with a session is sent from `/` to `/app`.
+
 The dashboard is a static single-page app in `web/` (React, TypeScript, Vite, Tailwind CSS, TanStack Query) that talks to a separate **dashboard API**: an HTTP API and Lambda (`syncro-dashboard-api`) that the CDK stack creates only when `DASHBOARD_ENABLED=true`.
 
 ### Dashboard API
@@ -344,13 +346,13 @@ export GITHUB_APP_ID=... GITHUB_APP_CLIENT_ID=... GITHUB_APP_SLUG=...
 export DEV_GITHUB_OAUTH_CLIENT_SECRET=...   # needed only for GitHub claim and repository listing
 npm run dev:dashboard -- --open-signups     # --open-signups sets signup mode to open on the local table
 
-# Terminal 3: web app on http://localhost:5173
+# Terminal 3: web app on http://localhost:5173 (dashboard at /app)
 cp web/.env.example web/.env.local          # fill in the public Logto development values
 npm --prefix web ci
 npm --prefix web run dev
 ```
 
-To work on the interface without Logto or the API, set `VITE_FIXTURES=true` in `web/.env.local`: the app then runs against in-memory sample data with a signed-in test user. Fixture mode exists only in development builds.
+To work on the interface without Logto or the API, set `VITE_FIXTURES=true` in `web/.env.local`: the app then runs against in-memory sample data with a signed-in test user, at `http://localhost:5173/app`. Fixture mode exists only in development builds.
 
 ---
 

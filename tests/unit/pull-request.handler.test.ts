@@ -152,7 +152,7 @@ describe("handlePullRequestEvent", () => {
 
   it("successfully dispatches notification for opened PR and marks delivery processed with the workspace stamp", async () => {
     jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValue({ ok: true, target });
-    jest.spyOn(notificationEngine, "dispatchPullRequestNotification").mockResolvedValue();
+    jest.spyOn(notificationEngine, "dispatchPullRequestNotification").mockResolvedValue(undefined);
     jest.spyOn(deliveryOps, "markDeliveryProcessed").mockResolvedValue();
 
     await handlePullRequestEvent(basePrPayload, "deliv-pr-4", 100);
@@ -163,7 +163,17 @@ describe("handlePullRequestEvent", () => {
       "deliv-pr-4",
       undefined,
     );
-    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-pr-4", stamp);
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-pr-4", stamp, undefined);
+  });
+
+  it("records why no message was sent", async () => {
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValue({ ok: true, target });
+    jest.spyOn(notificationEngine, "dispatchPullRequestNotification").mockResolvedValue("Not sent: refused");
+    jest.spyOn(deliveryOps, "markDeliveryProcessed").mockResolvedValue();
+
+    await handlePullRequestEvent(basePrPayload, "deliv-pr-refused", 100);
+
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-pr-refused", stamp, "Not sent: refused");
   });
 
   it("sends nothing for an event above the workspace's limit, and marks it failed", async () => {

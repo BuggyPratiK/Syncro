@@ -197,6 +197,7 @@ export class DiscordProvider implements NotificationProvider {
             error: lastError,
             ...(code !== undefined && WEBHOOK_GONE_CODES.has(code) ? { targetGone: true } : {}),
             ...(permanent ? {} : { temporary: true }),
+            ...(code !== undefined ? { code } : {}),
             retried: attempt > 0,
             retryCount: attempt,
             statusCode: response.status,

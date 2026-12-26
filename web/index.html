@@ -2,16 +2,28 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#050a18" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href="/fonts/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/newsreader-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <title>Syncro</title>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/instrument-sans-text.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/newsreader-display.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Syncro · GitHub pushes and pull requests in Discord</title>
+    <meta name="description" content="Free and open source. Syncro posts your GitHub pushes and pull requests to the Discord channels you choose, and keeps a record of every delivery." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Syncro" />
+    <meta property="og:title" content="Push it and go to bed." />
+    <meta property="og:description" content="Every GitHub push and pull request, posted to your Discord. Whoever is up next already knows." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@BuggyPratiK" />
+    <!--address-->
+    <script src="/boot.js"></script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root"><!--home--></div>
+    <script type="module" src="/src/home/entry.tsx"></script>
   </body>
 </html>

@@ -1,16 +1,19 @@
 // @vitest-environment node
 /**
  * Tests for the CI guards: the bundle secret check and the lint rule that
- * keeps backend code (other than the API contract) out of the web app.
+ * keeps backend code (other than the API contract) out of the web app, the
+ * landing page kept free of inline code and of the dashboard app, what it tells
+ * search engines and link previews, and the redirect of signed-in visitors.
  */
 
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ESLint } from "eslint";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scan } from "./check-bundle.mjs";
 import { checkVercelConfig, parseCsp } from "./check-deploy-config.mjs";
+import { addressTags, fillPage, findInlineCode, missingFiles } from "./prerender.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -54,8 +57,8 @@ describe("bundle secret check", () => {
 describe("backend import rule", () => {
   const eslint = new ESLint({ cwd: join(import.meta.dirname, "..") });
 
-  async function messages(code: string): Promise<string[]> {
-    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", "pages", "x.ts") });
+  async function messages(code: string, folder = "pages"): Promise<string[]> {
+    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", folder, "x.ts") });
     return result.messages.map((m) => m.ruleId ?? m.message);
   }
 
@@ -85,6 +88,166 @@ describe("backend import rule", () => {
   });
 });
 
+describe("landing page import rule", () => {
+  const eslint = new ESLint({ cwd: join(import.meta.dirname, "..") });
+
+  async function rules(code: string): Promise<(string | null)[]> {
+    const [result] = await eslint.lintText(code, { filePath: join(import.meta.dirname, "..", "src", "home", "x.ts") });
+    return result.messages.map((m) => m.ruleId);
+  }
+
+  it.each([
+    'import { useLogto } from "@logto/react";',
+    'import { useQuery } from "@tanstack/react-query";',
+    'import { Link } from "react-router";',
+    'import { App } from "../App";',
+    'import { useAuth } from "../auth/auth-context";',
+    'import { useRepos } from "../api/queries";',
+    'import { ddb } from "../../../src/db/client";',
+  ])("rejects %s", async (code) => {
+    expect(await rules(code)).toContain("no-restricted-imports");
+  });
+
+  it.each(['import { PATHS } from "../paths";', 'import { StatusMark } from "../components/StatusMark";'])("allows %s", async (code) => {
+    expect(await rules(`${code}\nexport const y = 1;`)).not.toContain("no-restricted-imports");
+  });
+});
+
+describe("landing page HTML", () => {
+  const template = '<head><script src="/boot.js"></script></head><div id="root"><!--home--></div>';
+
+  it.each([
+    ["style attribute", '<p class="a" style="color:red">x</p>'],
+    ["<style> element", "<style>p{}</style>"],
+    ["inline <script>", "<script>1</script>"],
+    ["inline <script>", '<script type="module">1</script>'],
+    ["event handler attribute", '<a href="/" onclick="x()">x</a>'],
+  ])("finds a %s", (name, html) => {
+    expect(findInlineCode(html)).toEqual([name]);
+    expect(() => fillPage(template, `<h1>x</h1>${html}`)).toThrow(name);
+  });
+
+  it("fills the marked place and keeps the text as it is", () => {
+    expect(fillPage(template, "<h1>A $& style b</h1>")).toContain('<div id="root"><h1>A $& style b</h1></div>');
+  });
+
+  it("notices a picture the build does not have", () => {
+    const html = '<source srcSet="/assets/a.webp"/><img src="/assets/b.webp"/><img src="/assets/b.webp"/><img src="data:x"/>';
+    expect(missingFiles(html, (path: string) => path === "/assets/a.webp")).toEqual(["/assets/b.webp"]);
+    expect(missingFiles(html, () => true)).toEqual([]);
+  });
+
+  it("fails without the marked place or without a heading", () => {
+    expect(() => fillPage("<div></div>", "<h1>x</h1>")).toThrow("exactly once");
+    expect(() => fillPage(template, "")).toThrow("no heading");
+  });
+});
+
+describe("search and sharing", () => {
+  const web = join(import.meta.dirname, "..");
+  const page = readFileSync(join(web, "index.html"), "utf8");
+  const app = readFileSync(join(web, "app.html"), "utf8");
+  const meta = (name: string) => page.match(new RegExp(`(?:name|property)="${name}" content="([^"]+)"`))?.[1] ?? "";
+
+  it("describes the page within the lengths search engines show", () => {
+    expect(page.match(/<title>(.+)<\/title>/)![1].length).toBeLessThanOrEqual(60);
+    expect(meta("description").length).toBeGreaterThan(110);
+    expect(meta("description").length).toBeLessThanOrEqual(160);
+    expect(meta("og:title")).not.toBe("");
+    expect(meta("twitter:card")).toBe("summary_large_image");
+  });
+
+  it("keeps the app out of search results, and only the app", () => {
+    expect(app).toContain('<meta name="robots" content="noindex" />');
+    expect(page).not.toContain("noindex");
+  });
+
+  it("fills in the full address of the page and its picture", () => {
+    const html = fillPage(`${page}`, "<h1>x</h1>", "Syncro.Example.com");
+    expect(html).toContain('<link rel="canonical" href="https://syncro.example.com/" />');
+    expect(html).toContain('<meta property="og:image" content="https://syncro.example.com/share.jpg" />');
+    expect(html).not.toContain("<!--");
+  });
+
+  it("leaves those tags out when the address is not known", () => {
+    expect(fillPage(page, "<h1>x</h1>", undefined)).not.toMatch(/canonical|og:url|og:image/);
+  });
+
+  it.each(['x.com"><script>', "https://syncro.example.com", "syncro.example.com/path", "localhost"])("refuses %s as an address", (host) => {
+    expect(() => addressTags(host)).toThrow("not a host name");
+  });
+
+  it("has every font the landing page names", () => {
+    const css = readFileSync(join(web, "src", "home", "home.css"), "utf8");
+    const named = [...`${page}${css}`.matchAll(/\/fonts\/([\w-]+\.woff2)/g)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(3);
+    for (const file of named) expect(readFileSync(join(web, "public", "fonts", file)).length).toBeGreaterThan(0);
+  });
+
+  it("has the picture and icons the pages name", () => {
+    const share = readFileSync(join(web, "public", "share.jpg"));
+    // Width and height as the JPEG file itself records them.
+    let at = 2;
+    while (![0xc0, 0xc2].includes(share[at + 1])) at += 2 + share.readUInt16BE(at + 2);
+    expect([share.readUInt16BE(at + 7), share.readUInt16BE(at + 5)]).toEqual([1200, 630]);
+    // Some link previews skip larger pictures.
+    expect(share.length).toBeLessThan(300_000);
+    for (const html of [page, app]) {
+      for (const [, file] of html.matchAll(/rel="(?:icon|apple-touch-icon)" href="\/([^"]+)"/g)) {
+        expect(readFileSync(join(web, "public", file)).length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe("boot script", () => {
+  const code = readFileSync(join(import.meta.dirname, "..", "public", "boot.js"), "utf8");
+
+  /** Runs the committed file with stand-ins for the browser objects it uses. */
+  function run(scope: object) {
+    new Function("scope", `with (scope) { ${code} }`)(scope);
+  }
+
+  function boot(storage: () => object) {
+    const replace = vi.fn();
+    run(Object.defineProperty({ location: { replace }, addEventListener: vi.fn() }, "localStorage", { get: storage }));
+    return replace;
+  }
+
+  it.each([
+    ["makes the page readable when its script never started", false, ["data-plain", "data-static"]],
+    ["leaves a page that started as it is", true, []],
+  ])("%s", (_name, started, marks) => {
+    const page = { setAttribute: vi.fn() };
+    const root = { hasAttribute: (name: string) => started && name === "data-started", firstElementChild: page };
+    const addEventListener = vi.fn();
+    run({ localStorage: {}, location: {}, addEventListener, document: { getElementById: () => root } });
+    expect(page.setAttribute).not.toHaveBeenCalled();
+    const [event, onLoad] = addEventListener.mock.lastCall!;
+    expect(event).toBe("load");
+    onLoad();
+    expect(page.setAttribute.mock.calls.map(([name]) => name)).toEqual(marks);
+  });
+
+  it("sends a visitor with a session to the app", () => {
+    expect(boot(() => ({ "logto:app1:idToken": "x" }))).toHaveBeenCalledWith("/app");
+  });
+
+  it.each([[{}], [{ "syncro.theme": "dark" }], [{ "logto:app1:refreshToken": "x" }], [{ "logto_cache:x:app1": "x" }]])(
+    "leaves others on the landing page: %j",
+    (entries) => {
+      expect(boot(() => entries)).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves the page alone when storage is blocked", () => {
+    const blocked = () => {
+      throw new Error("denied");
+    };
+    expect(boot(blocked)).not.toHaveBeenCalled();
+  });
+});
+
 describe("vercel.json check", () => {
   const committed = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "vercel.json"), "utf8"));
 
@@ -109,6 +272,13 @@ describe("vercel.json check", () => {
     expect(csp["script-src"]).toEqual(["'self'"]);
     expect(csp["frame-ancestors"]).toEqual(["'none'"]);
     expect(csp["base-uri"]).toEqual(["'self'"]);
+  });
+
+  it.each([
+    ["the landing page", [{ source: "/(.*)", destination: "/index.html" }]],
+    ["nothing", []],
+  ])("rejects a rewrite of app addresses to %s", (_name, rewrites) => {
+    expect(checkVercelConfig({ ...committed, rewrites }, {})).toContain("the only rewrite must send /(.*) to /app.html");
   });
 
   it("fails a Vercel build while placeholders remain", () => {
