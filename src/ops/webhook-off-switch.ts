@@ -4,7 +4,7 @@
  * A CloudWatch alarm runs this function when requests stay far above normal
  * for hours. It sets the stage's throttle to zero, so API Gateway refuses every
  * request itself and a flood stops running up costs. Nothing is deleted, and an
- * operator turns the API back on by restoring the limits (see README).
+ * operator turns the API back on by restoring the limits (see docs/operations.md).
  *
  * The result is checked: if API Gateway did not store the zero limits, the
  * function fails, is retried by Lambda, and the operator is notified.
