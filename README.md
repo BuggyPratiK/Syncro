@@ -53,7 +53,7 @@ For each webhook, the handler:
 
 Two scheduled jobs support it: one asks GitHub every 10 minutes to resend webhooks that failed, the other checks organization access every day. The dashboard has [an API of its own](#dashboard-api).
 
-Nothing runs while nothing happens, so little traffic costs close to nothing. It is not guaranteed to be free: AWS bills requests once an account's free credits are used up. An alarm [switches the webhook API off](docs/operations.md#request-floods) during a flood.
+Nothing runs while nothing happens, so little traffic costs close to nothing. It is not guaranteed to be free: AWS bills requests once an account's free credits are used up. Alarms [switch the public APIs off](docs/operations.md#request-floods) during a flood.
 
 <details>
 <summary><strong>Database keys</strong> (one DynamoDB table)</summary>

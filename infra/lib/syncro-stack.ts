@@ -18,6 +18,7 @@ import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as logs from "aws-cdk-lib/aws-logs";
 import { Construct } from "constructs";
 import { DashboardApi, type DashboardApiProps } from "./dashboard";
+import { DashboardFloodGuard } from "./dashboard-flood-guard";
 import { WebhookFloodGuard } from "./webhook-flood-guard";
 import { WebhookRecovery } from "./webhook-recovery";
 
@@ -191,13 +192,14 @@ export class SyncroStack extends cdk.Stack {
     });
 
     if (props.dashboard) {
-      new DashboardApi(this, "Dashboard", {
+      const dashboard = new DashboardApi(this, "Dashboard", {
         ...props.dashboard,
         table,
         githubAppId: props.githubAppId,
         logLevel: props.logLevel,
         secretsEpoch: props.secretsEpoch,
       });
+      new DashboardFloodGuard(this, "DashboardFloodGuard", { api: dashboard.api, alerts: floodGuard.alerts });
     }
 
     // Stack Outputs

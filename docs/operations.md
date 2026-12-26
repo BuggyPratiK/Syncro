@@ -84,18 +84,24 @@ SyncroStack.HealthUrl = https://<api-id>.execute-api.<region>.amazonaws.com/v1/h
 
 ## Request floods
 
-AWS bills unsigned requests too, so the webhook API protects itself:
+AWS bills requests whoever sends them, so both public APIs protect themselves. The dashboard rows apply only while the dashboard is deployed.
 
-| Situation | What happens |
-|---|---|
-| More than 2 requests per second (bursts of 20) | API Gateway answers 429 |
-| More than 60 events in one minute for one workspace | The rest fail and are [sent later](#failed-webhooks), so one busy workspace cannot hold up the others |
-| One hour averaging 1 request per second or more | Alarm `syncro-webhook-api-busy` notifies the `syncro-alerts` topic |
-| Three such hours in a row | Alarm `syncro-webhook-api-flood` shuts the API off and notifies the topic |
+| Situation | Webhook API | Dashboard API |
+|---|---|---|
+| Too many requests per second | API Gateway answers 429 above 2 (bursts of 20) | 429 above 20 (bursts of 40), or 10 (bursts of 20) on routes that call GitHub or store secrets |
+| One busy hour | 3,600 requests or more: alarm `syncro-webhook-api-busy` notifies the `syncro-alerts` topic | 18,000 or more: `syncro-dashboard-api-busy` |
+| Three busy hours in a row | Alarm `syncro-webhook-api-flood` shuts the API off and notifies the topic | `syncro-dashboard-api-flood` |
+| 300,000 requests or more within five minutes | Alarm `syncro-webhook-api-surge` shuts the API off and notifies the topic | `syncro-dashboard-api-surge` |
+
+One busy workspace cannot hold up the others either: above 60 events in one minute, the rest of its webhooks fail and are [sent later](#failed-webhooks).
 
 To receive the alerts, subscribe an e-mail address to the `syncro-alerts` SNS topic once in the AWS console and confirm the message AWS sends.
 
-While the API is off, no notifications are sent and GitHub records each webhook as failed. When the flood is over and the alarm `syncro-webhook-api-flood` shows **OK** again, turn the API back on with the limits from `infra/lib/syncro-stack.ts`. Waiting for **OK** matters: the alarm acts only when it goes off anew, so before that a second flood would not be stopped.
+An API that was shut off stays off until you turn it back on. Wait until the flood is over and its alarms show **OK** again. That matters: an alarm acts only when it goes off anew, so before that a second flood would not be stopped.
+
+### Turn the webhook API back on
+
+While it is off, no notifications are sent and GitHub records each webhook as failed. Restore the limits from `infra/lib/syncro-stack.ts`:
 
 ```bash
 aws apigateway update-stage --rest-api-id <api-id> --stage-name v1 --patch-operations \
@@ -104,6 +110,15 @@ aws apigateway update-stage --rest-api-id <api-id> --stage-name v1 --patch-opera
 ```
 
 In Git Bash, set `MSYS_NO_PATHCONV=1` first so the paths are not rewritten. Webhooks that failed in the last 24 hours are then [sent again automatically](#failed-webhooks); redeliver older ones by hand.
+
+### Turn the dashboard API back on
+
+While it is off, nobody can use the dashboard: every request gets a 404. Notifications are still sent.
+
+```bash
+aws apigatewayv2 get-apis --query "Items[?Name=='syncro-dashboard-api'].ApiId" --output text
+aws apigatewayv2 update-api --api-id <api-id> --no-disable-execute-api-endpoint
+```
 
 ## Failed webhooks
 
@@ -130,7 +145,8 @@ npm run operator -- unsuspend --workspace <workspace-id> --apply
 | One workspace's notifications | `suspend --workspace`. Its members cannot open it either |
 | One person's dashboard access | `suspend --user <user-id>`. Their workspaces keep sending unless you suspend those too |
 | New accounts | `npm run signup:mode -- --mode paused --yes` |
-| All incoming webhooks | Set both limits in [Request floods](#request-floods) to `0`, and back to `2` and `20` afterwards |
+| All incoming webhooks | Set both limits in [Request floods](#turn-the-webhook-api-back-on) to `0`, and back to `2` and `20` afterwards |
+| All dashboard use | `aws apigatewayv2 update-api --api-id <api-id> --disable-execute-api-endpoint`, and [turn it back on](#turn-the-dashboard-api-back-on) afterwards |
 
 The workspace and user IDs are in the log groups `/syncro/webhook-handler` (`workspaceId` beside the repository name) and `/syncro/dashboard-api` (`userId` and `workspaceId` of every change). A suspension takes effect on the next request. Events that arrive for a suspended workspace are ignored and are not sent later.
 

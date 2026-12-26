@@ -83,7 +83,7 @@ describe("dashboard flag", () => {
     expect(JSON.stringify(off.toJSON())).not.toContain("dashboard");
   });
 
-  it("adds only the dashboard function, its role and log group when enabled", () => {
+  it("adds only the dashboard's own resources when enabled", () => {
     const off = synth().toJSON().Resources as Record<string, { Type: string }>;
     const on = synth({ dashboard: DASHBOARD_CONFIG }).toJSON().Resources as Record<string, { Type: string }>;
     const added = Object.keys(on).filter((id) => !(id in off));
@@ -320,7 +320,10 @@ describe("dashboard HTTP API", () => {
     const perms = Object.values(template.findResources("AWS::Lambda::Permission")) as Array<{
       Properties: { FunctionName: unknown; Principal: string; SourceArn: unknown };
     }>;
-    const dashboard = perms.filter((p) => JSON.stringify(p.Properties.FunctionName).includes("Dashboard"));
+    const [fn] = Object.keys(
+      template.findResources("AWS::Lambda::Function", { Properties: { FunctionName: "syncro-dashboard-api" } }),
+    );
+    const dashboard = perms.filter((p) => JSON.stringify(p.Properties.FunctionName) === `{"Fn::GetAtt":["${fn}","Arn"]}`);
     expect(dashboard).toHaveLength(15);
     for (const p of dashboard) {
       expect(p.Properties.Principal).toBe("apigateway.amazonaws.com");
