@@ -303,6 +303,22 @@
     min-width: 0;
   }
 
+  /* Never wider than its own pixels, which would blur the text in it. */
+  .docs-picture {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .docs-picture > img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--ru);
+    border-radius: 3px;
+  }
+  .docs-text * + .docs-picture {
+    margin-top: 12px;
+  }
+
   .docs-note {
     padding: 14px 18px 16px;
     border-block: 1px solid var(--ru);

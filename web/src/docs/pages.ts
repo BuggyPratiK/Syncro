@@ -52,6 +52,25 @@ export interface DocsSite {
 /** Files in web/public that a page may offer. Their links save the file instead of opening it. */
 export const DOWNLOADS: readonly string[] = ["/syncro-logo.png"];
 
+/**
+ * Pictures in web/public/docs-images with their size in pixels, so that the
+ * page keeps their place free while they load.
+ */
+export const PICTURES: Readonly<Record<string, { width: number; height: number }>> = {
+  "discord-server-menu.webp": { width: 446, height: 421 },
+  "discord-integrations.webp": { width: 1232, height: 964 },
+  "discord-webhook.webp": { width: 876, height: 518 },
+  "github-repository-access.webp": { width: 1040, height: 520 },
+};
+/** How a page names a picture: as a path between the files, so that it also shows on GitHub. */
+const PICTURE_FOLDER = "../public/docs-images/";
+
+export function findPicture(href: string): { src: string; width: number; height: number } {
+  const name = href.startsWith(PICTURE_FOLDER) ? href.slice(PICTURE_FOLDER.length) : "";
+  if (!Object.hasOwn(PICTURES, name)) throw new Error(`the docs have no picture ${href}`);
+  return { src: `/docs-images/${name}`, ...PICTURES[name] };
+}
+
 /** The text of inline Markdown, without its formatting. */
 export function plainText(tokens: Token[]): string {
   return tokens

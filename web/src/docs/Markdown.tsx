@@ -6,7 +6,7 @@
 
 import type { Token, Tokens } from "marked";
 import { Fragment, type ReactNode } from "react";
-import { DOWNLOADS, headingId, plainText } from "./pages";
+import { DOWNLOADS, findPicture, headingId, plainText } from "./pages";
 
 type Resolve = (href: string) => string | null;
 
@@ -72,6 +72,17 @@ function Inline({ tokens, resolve }: { tokens: Token[]; resolve: Resolve }) {
   });
 }
 
+/** Opens at full size when chosen, because the text in a screenshot is small on a phone. */
+function Picture({ href, text }: Tokens.Image) {
+  if (!text) throw new Error(`the picture ${href} has no description`);
+  const { src, width, height } = findPicture(href);
+  return (
+    <a href={src} className="docs-picture">
+      <img src={src} alt={text} width={width} height={height} loading="lazy" decoding="async" />
+    </a>
+  );
+}
+
 /** A note keeps its mark out of the text and says what it is in words. */
 function Note({ kind, tokens, resolve }: { kind: string; tokens: Token[]; resolve: Resolve }) {
   return (
@@ -97,8 +108,13 @@ export function Markdown({ tokens, resolve }: { tokens: Token[]; resolve: Resolv
     switch (token.type) {
       case "space":
         return null;
-      case "paragraph":
-        return <p key={i}>{inline((token as Tokens.Paragraph).tokens)}</p>;
+      case "paragraph": {
+        const { tokens: content } = token as Tokens.Paragraph;
+        if (content.length === 1 && content[0].type === "image") {
+          return <Picture key={i} {...(content[0] as Tokens.Image)} />;
+        }
+        return <p key={i}>{inline(content)}</p>;
+      }
       // The text of a list item without blank lines around it.
       case "text": {
         const { tokens: nested } = token as Tokens.Text;

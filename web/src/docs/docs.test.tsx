@@ -20,7 +20,7 @@ import {
 import { LINKS } from "../links";
 import { DocsLayout } from "./DocsLayout";
 import { MENU } from "./menu";
-import { DOWNLOADS, readPage, readSite } from "./pages";
+import { DOWNLOADS, PICTURES, readPage, readSite } from "./pages";
 import { renderDocs } from "./prerender";
 
 const NAMES = MENU.flatMap((group) => group.pages);
@@ -120,6 +120,9 @@ describe("a mistake in a page", () => {
     ["raw HTML in text", "a <b>x</b>", 'do not support "html"'],
     ["a character code", "a&nbsp;b", "write the character itself"],
     ["a quote that is not a note", "> x", "must start with"],
+    ["a picture that is not in the list", "![x](../public/docs-images/nope.webp)", "have no picture"],
+    ["a picture without a description", "![](../public/docs-images/discord-webhook.webp)", "has no description"],
+    ["a picture in the middle of a sentence", "See ![x](../public/docs-images/discord-webhook.webp).", 'do not support "image"'],
   ])("%s is refused", (_name, text, reason) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => show(text)).toThrow(reason);
@@ -148,6 +151,23 @@ describe("a page", () => {
     expect(page.getByRole("link", { name: "logo" })).toHaveAttribute("download");
     expect(page.getByRole("link", { name: "app" })).not.toHaveAttribute("download");
     for (const path of DOWNLOADS) expect(existsSync(join(process.cwd(), "public", path)), path).toBe(true);
+  });
+
+  it("shows a picture inside a step, and opens it at full size", () => {
+    const page = show("1. First\n\n   ![A menu](../public/docs-images/discord-webhook.webp)\n\n2. Second");
+    const picture = within(page.getAllByRole("listitem")[0]).getByRole("img", { name: "A menu" });
+    expect(picture).toHaveAttribute("src", "/docs-images/discord-webhook.webp");
+    expect(picture.closest("a")).toHaveAttribute("href", "/docs-images/discord-webhook.webp");
+  });
+
+  it("keeps the right amount of space free for each picture", () => {
+    for (const [name, size] of Object.entries(PICTURES)) {
+      const bytes = readFileSync(join(process.cwd(), "public/docs-images", name));
+      // Lossless WebP: width and height minus one, 14 bits each, after the signature byte.
+      expect(bytes.toString("latin1", 12, 16), name).toBe("VP8L");
+      const bits = bytes.readUInt32LE(21);
+      expect({ width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }, name).toEqual(size);
+    }
   });
 
   it("shows a link to a draft as text, until drafts are shown", () => {
