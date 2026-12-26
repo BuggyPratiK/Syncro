@@ -31,7 +31,7 @@ GitHub stops sending events to Syncro. Your settings and the last 30 days of act
 
 ## Delete your account
 
-Syncro has no button for this yet. [Write to us](mailto:pratikmahajan2435@gmail.com), if possible from the address you sign in with, so that it is clear the account is yours. You get an answer within 30 days.
+Syncro has no button for this yet. [Write to us](mailto:syncro-relay-support@googlegroups.com), if possible from the address you sign in with, so that it is clear the account is yours. You get an answer within 30 days.
 
 These are deleted: your workspace, repositories, destinations with their webhook URLs, your activity and your sign-in. This can’t be undone. Technical logs expire by themselves after 30 days. The [privacy notice](/privacy) names the one exception, for suspended accounts.
 

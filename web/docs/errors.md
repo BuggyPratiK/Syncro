@@ -21,7 +21,7 @@ Use your browser’s search (Ctrl+F, or Command+F on a Mac) to find the words yo
 - **This account is suspended.** \
   See [what happens when the rules are broken](fair-use.md#what-happens).
 - **Your workspace isn’t available. Contact the Syncro maintainers if this continues.** \
-  Reload the page. If it stays, [write to us](mailto:pratikmahajan2435@gmail.com).
+  Reload the page. If it stays, [write to us](mailto:syncro-relay-support@googlegroups.com).
 
 ## GitHub
 
@@ -76,7 +76,7 @@ Use your browser’s search (Ctrl+F, or Command+F on a Mac) to find the words yo
 - **This workspace has the maximum of 20 saved destinations, including inactive ones. To use a new channel, replace the webhook URL of one you no longer need.** \
   [How to do that](destinations.md#deactivate-and-reactivate).
 - **Syncro can’t add new destinations right now. Try again later.** \
-  Syncro’s storage for webhook URLs is full. Existing destinations keep working. If it lasts, [write to us](mailto:pratikmahajan2435@gmail.com).
+  Syncro’s storage for webhook URLs is full. Existing destinations keep working. If it lasts, [write to us](mailto:syncro-relay-support@googlegroups.com).
 - **This destination isn’t active, so it can’t be used or changed.** \
   Open [Destinations](/destinations) and choose **Reactivate** first.
 - **Syncro is busy saving webhook URLs. Try again in a moment.** \
@@ -89,9 +89,9 @@ Use your browser’s search (Ctrl+F, or Command+F on a Mac) to find the words yo
 - **Couldn’t reach Syncro. Check your connection and try again.** \
   Your browser got no answer. A browser extension or a company network can also block Syncro.
 - **Something went wrong on our side. Try again.** \
-  If it keeps happening, [write to us](mailto:pratikmahajan2435@gmail.com) and say what you were doing.
+  If it keeps happening, [write to us](mailto:syncro-relay-support@googlegroups.com) and say what you were doing.
 - **Syncro sent an unexpected response. Try again.** \
-  Reload the page. If it stays, [write to us](mailto:pratikmahajan2435@gmail.com).
+  Reload the page. If it stays, [write to us](mailto:syncro-relay-support@googlegroups.com).
 - **Too many requests. Wait a moment and try again.** \
   You made many changes in one minute. Syncro usually says how many seconds to wait. [Limits](limits.md#limits-of-a-workspace).
 - **Syncro can’t accept changes right now. Try again shortly.** \

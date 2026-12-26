@@ -47,7 +47,7 @@ A GitHub account, an installation and a repository can each belong to only one S
 
 Most often, you signed in to Syncro before with a different Google account. Sign out and sign in with that one. If a colleague connected it, they can add the repository in their workspace.
 
-If you no longer have that Google account, [write to us](mailto:pratikmahajan2435@gmail.com). We can release the connection after checking that the GitHub account is yours.
+If you no longer have that Google account, [write to us](mailto:syncro-relay-support@googlegroups.com). We can release the connection after checking that the GitHub account is yours.
 
 ## A repository needs admin access
 

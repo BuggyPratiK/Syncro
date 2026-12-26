@@ -33,8 +33,8 @@ Open the row and read **Error**.
 | Not sent: the webhook belongs to a forum channel, and Syncro can only post to text channels | [Use a webhook of a text channel](discord-problems.md#forum-and-media-channels) |
 | Not sent: the setup of the Discord destination is incomplete | Add the destination again and assign the new one |
 | Not sent: the saved webhook URL could not be read | Open [Destinations](/destinations), choose **Replace URL** and paste the URL again |
-| Not sent: Discord refused the message | Check in Discord that the webhook and its channel still exist. If they do, [write to us](mailto:pratikmahajan2435@gmail.com) with the numbers in brackets |
-| Not sent: something went wrong while sending the message | [Write to us](mailto:pratikmahajan2435@gmail.com). This is a fault in Syncro |
+| Not sent: Discord refused the message | Check in Discord that the webhook and its channel still exist. If they do, [write to us](mailto:syncro-relay-support@googlegroups.com) with the numbers in brackets |
+| Not sent: something went wrong while sending the message | [Write to us](mailto:syncro-relay-support@googlegroups.com). This is a fault in Syncro |
 
 **Anything else is temporary**, for example “Discord did not accept the message (temporary problem)”. Syncro [tries again by itself](retries.md#later) for up to a day. You don’t have to do anything. If the message gets through, the row changes to **Processed**.
 
@@ -49,7 +49,7 @@ Processed means that Discord accepted the message. So it was posted, but not whe
 
 ## Still stuck
 
-[Write to us](mailto:pratikmahajan2435@gmail.com) with:
+[Write to us](mailto:syncro-relay-support@googlegroups.com) with:
 
 - the name of the repository;
 - what you did and roughly when, with your time zone;
