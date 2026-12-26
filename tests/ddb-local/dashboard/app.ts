@@ -23,7 +23,6 @@ import { resolveWorkspaceContext } from "../../../src/tenancy/context";
 import { fakeWriter, type FakeWriter } from "../fixtures";
 
 export const ISSUER = "https://tenant.logto.app/oidc";
-const AUDIENCE = "https://api.syncro.test";
 const CLIENT_ID = "spaclientid01";
 export const APP_ID = "123456";
 export const OAUTH_CLIENT_SECRET = "local-oauth-client-secret";
@@ -161,13 +160,13 @@ async function keys(): Promise<{ signingKey: CryptoKey; keySet: JWTVerifyGetKey 
   return { signingKey, keySet };
 }
 
-/** A Logto-style access token for `userId` (`logto:<sub>`). */
+/** A Logto-style ID token for `userId` (`logto:<sub>`). */
 export async function tokenFor(userId: string): Promise<string> {
   const { signingKey } = await keys();
-  return new SignJWT({ client_id: CLIENT_ID })
-    .setProtectedHeader({ alg: "ES384", kid: "local", typ: "at+jwt" })
+  return new SignJWT()
+    .setProtectedHeader({ alg: "ES384", kid: "local" })
     .setIssuer(ISSUER)
-    .setAudience(AUDIENCE)
+    .setAudience(CLIENT_ID)
     .setSubject(userId.replace(/^logto:/, ""))
     .setIssuedAt()
     .setExpirationTime("1h")
@@ -177,7 +176,7 @@ export async function tokenFor(userId: string): Promise<string> {
 /** The real Logto token verifier, trusting only the local test key. */
 export async function localAuthenticator() {
   const { keySet } = await keys();
-  return createAuthenticator({ issuer: ISSUER, audience: AUDIENCE, clientId: CLIENT_ID, jwksUri: "https://unused.invalid/jwks" }, keySet);
+  return createAuthenticator({ issuer: ISSUER, clientId: CLIENT_ID, jwksUri: "https://unused.invalid/jwks" }, keySet);
 }
 
 export interface DashboardApp {
@@ -199,7 +198,7 @@ export async function dashboardApp(o: { writer?: FakeWriter; github?: FakeGitHub
     githubTransport: () => github.transport,
   };
   const deps = {
-    authenticate: createAuthenticator({ issuer: ISSUER, audience: AUDIENCE, clientId: CLIENT_ID, jwksUri: "https://unused.invalid/jwks" }, keySet),
+    authenticate: createAuthenticator({ issuer: ISSUER, clientId: CLIENT_ID, jwksUri: "https://unused.invalid/jwks" }, keySet),
     resolveWorkspaceContext,
     consumeRateLimit: (userId: string, bucket: Parameters<typeof consumeRateLimit>[1]) => consumeRateLimit(userId, bucket),
     handlers: createRouteHandlers(services),

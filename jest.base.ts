@@ -8,7 +8,7 @@ import type { Config } from "jest";
 /**
  * ESM-only packages that tests import. Jest runs tests as CommonJS, so these
  * are transpiled to CommonJS for tests only (the Lambda bundle and `tsc` use
- * them unchanged). `jose` verifies Logto access tokens.
+ * them unchanged). `jose` verifies Logto ID tokens.
  */
 const ESM_PACKAGES = ["jose"];
 

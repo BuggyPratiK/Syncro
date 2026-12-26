@@ -19,8 +19,8 @@
  *
  * Usage (DynamoDB Local running via `npm run local:dynamo`):
  *   npx ts-node -P scripts/tsconfig.json scripts/dev-dashboard-runner.ts [--open-signups] [--port 8787]
- * Required environment: LOGTO_ISSUER, LOGTO_JWKS_URI, API_AUDIENCE,
- * LOGTO_SPA_CLIENT_ID, GITHUB_APP_ID, GITHUB_APP_CLIENT_ID, GITHUB_APP_SLUG.
+ * Required environment: LOGTO_ISSUER, LOGTO_JWKS_URI, LOGTO_SPA_CLIENT_ID,
+ * GITHUB_APP_ID, GITHUB_APP_CLIENT_ID, GITHUB_APP_SLUG.
  * Optional: CORS_ORIGIN (default http://localhost:5173), DYNAMODB_ENDPOINT
  * (default http://localhost:8000), DYNAMODB_TABLE_NAME (default syncro-local),
  * DEV_GITHUB_OAUTH_CLIENT_SECRET (needed only for the claim and listing routes).
@@ -44,7 +44,7 @@ export interface RunnerConfig {
   corsOrigin: string;
   dynamodbEndpoint: string;
   tableName: string;
-  logto: { issuer: string; jwksUri: string; audience: string; clientId: string };
+  logto: { issuer: string; jwksUri: string; clientId: string };
   githubApp: { appId: string; clientId: string; slug: string };
   oauthClientSecret: string | undefined;
   openSignups: boolean;
@@ -65,7 +65,6 @@ export function loadRunnerConfig(env: NodeJS.ProcessEnv, argv: string[] = []): R
   const logto = {
     issuer: need("LOGTO_ISSUER"),
     jwksUri: need("LOGTO_JWKS_URI"),
-    audience: need("API_AUDIENCE"),
     clientId: need("LOGTO_SPA_CLIENT_ID"),
   };
   const githubApp = { appId: need("GITHUB_APP_ID"), clientId: need("GITHUB_APP_CLIENT_ID"), slug: need("GITHUB_APP_SLUG") };

@@ -44,7 +44,7 @@ describe("contract constants (guard against accidental changes)", () => {
     expect(RELAY.githubRequestTimeoutMs).toBe(3000); // GitHub request timeout
     expect(RELAY.persistedErrorMaxChars).toBe(500); // stored error message cap
     expect(RELAY.enrichmentCap).toBe(5);
-    expect(AUTH.accessTokenTtlSeconds).toBe(3600); // access-token lifetime
+    expect(AUTH.idTokenTtlSeconds).toBe(3600); // ID-token lifetime
     expect(REQUEST_LIMITS.cursorMaxLength).toBe(1024); // cursor length cap
     expect(Object.keys(RATE_LIMITS).sort()).toEqual(["bootstrap", "github", "write"]); // no per-user read bucket
     expect(RATE_LIMITS).toEqual({ bootstrap: 5, github: 10, write: 30 });

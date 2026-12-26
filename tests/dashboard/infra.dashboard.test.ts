@@ -31,7 +31,6 @@ const DASHBOARD_CONFIG: NonNullable<SyncroStackProps["dashboard"]> = {
   githubAppSlug: "syncro-test",
   logtoIssuer: "https://tenant.logto.app/oidc",
   logtoJwksUri: "https://tenant.logto.app/oidc/jwks",
-  apiAudience: "https://api.syncro.test",
   logtoSpaClientId: "spaclientid01",
   corsOrigin: "https://syncro.vercel.app",
 };

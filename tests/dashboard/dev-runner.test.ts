@@ -24,7 +24,6 @@ import {
 const BASE_ENV = {
   LOGTO_ISSUER: "https://dev-tenant.logto.app/oidc",
   LOGTO_JWKS_URI: "https://dev-tenant.logto.app/oidc/jwks",
-  API_AUDIENCE: "https://api.syncro.local",
   LOGTO_SPA_CLIENT_ID: "devspaclient01",
   GITHUB_APP_ID: "777",
   GITHUB_APP_CLIENT_ID: "Iv23liDevApp01",
@@ -140,7 +139,6 @@ describe("parity with the deployed API", () => {
         githubAppSlug: "syncro-test",
         logtoIssuer: "https://tenant.logto.app/oidc",
         logtoJwksUri: "https://tenant.logto.app/oidc/jwks",
-        apiAudience: "https://api.syncro.test",
         logtoSpaClientId: "spaclientid01",
         corsOrigin: "https://syncro.vercel.app",
       },
