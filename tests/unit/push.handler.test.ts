@@ -130,10 +130,11 @@ describe("handlePushEvent", () => {
 
     await handlePushEvent({ ...basePayload, commits }, "deliv-ff", 100);
 
-    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-ff", {
-      ...stamp,
-      summary: { ...stamp.summary, commit_count: count },
-    });
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith(
+      "deliv-ff",
+      { ...stamp, summary: { ...stamp.summary, commit_count: count } },
+      undefined,
+    );
   });
 
   it("executes the full pipeline: enrich, notify, mark processed with the workspace stamp, then save commits", async () => {
@@ -168,12 +169,29 @@ describe("handlePushEvent", () => {
     expect(commitOps.saveCommits).toHaveBeenCalledTimes(1);
     expect(commitOps.saveCommits).toHaveBeenCalledWith("12345", "deliv-4", "main", mockSummary.commits, WS, undefined);
     expect(notificationEngine.dispatchPushNotification).toHaveBeenCalledWith(mockSummary, target, undefined);
-    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-4", stamp);
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-4", stamp, undefined);
 
     const order = [notificationEngine.dispatchPushNotification, deliveryOps.markDeliveryProcessed, commitOps.saveCommits].map(
       (fn) => (fn as jest.Mock).mock.invocationCallOrder[0],
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("records why no message was sent, and does not report the event as a success", async () => {
+    const log = jest.spyOn(logger, "info").mockImplementation();
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValueOnce({ ok: true, target });
+    jest.spyOn(enrichmentService, "enrichPushEvent").mockResolvedValueOnce({ commits: [] } as unknown as PushEventSummary);
+    jest.spyOn(notificationEngine, "dispatchPushNotification").mockResolvedValueOnce("Not sent: refused");
+
+    await handlePushEvent(basePayload, "deliv-refused", 100);
+
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-refused", stamp, "Not sent: refused");
+    expect(deliveryOps.markDeliveryFailed).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      "Push event finished without a message",
+      expect.objectContaining({ workspaceId: WS, reason: "Not sent: refused" }),
+    );
+    log.mockRestore();
   });
 
   it("does no work for an event above the workspace's limit, and marks it failed", async () => {

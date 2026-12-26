@@ -5,7 +5,8 @@
  * Tokens are never held here: `getAccessToken` asks the SDK each time, and the
  * SDK manages its own session storage.
  *
- * The app never starts a sign-in on its own. A missing or rejected token only
+ * The app never starts a sign-in on its own, except on `/sign-in`, which people
+ * open to do exactly that (see SignInStart). A missing or rejected token only
  * ends the session in the UI (`endSession`), and the user chooses to sign in
  * again. Automatic redirects could race a sign-out in progress and silently
  * sign the user back in, or loop when the identity provider keeps refusing.

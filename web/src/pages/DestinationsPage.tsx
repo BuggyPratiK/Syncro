@@ -347,7 +347,7 @@ function DestinationBlock({
         </h2>
         <span className="inline-flex items-center gap-2 self-center">
           <span
-            key={seal ? `stamp-${seal.n}` : "rest"}
+            key={seal ? `stamp-${seal.n}` : "status"}
             className={seal?.stamp ? "stamp" : undefined}
           >
             <StatusMark {...status} />
@@ -356,7 +356,7 @@ function DestinationBlock({
               Inactive: a pause mark in the same slot. */}
           {active ? <PulseMark running /> : null}
           {destination.status === "inactive" ? (
-            <PauseMark key={seal?.stamp ? `drawn-${seal.n}` : "rest"} drawn={seal?.stamp} />
+            <PauseMark key={seal?.stamp ? `drawn-${seal.n}` : "pause"} drawn={seal?.stamp} />
           ) : null}
         </span>
       </div>

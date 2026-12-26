@@ -26,7 +26,7 @@ import { EmptyState, ErrorLine, PageHeader, SuccessLine } from "../components/ui
 import { copyText } from "../lib/clipboard";
 import { DELIVERY_GRID } from "../lib/delivery-grid";
 import { describeEvent, formatRelative, formatTime, formatUtc } from "../lib/format";
-import { duration, ease, prefersReducedMotion } from "../lib/motion";
+import { turnOnce } from "../lib/motion";
 import { deliveryStatus } from "../lib/status";
 import { useLoading } from "../lib/use-loading";
 import { useNow } from "../lib/use-now";
@@ -396,17 +396,4 @@ function Detail({ label, value, mono, error, copy, index }: DetailField & { inde
       </dd>
     </>
   );
-}
-
-/**
- * One clockwise turn of the Refresh icon as press feedback. It runs once per
- * accepted click, never as a spinner for the request; nothing under reduced
- * motion.
- */
-function turnOnce(icon: SVGSVGElement | null) {
-  if (!icon || prefersReducedMotion() || typeof icon.animate !== "function") return;
-  icon.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
-    duration: duration.count,
-    easing: ease.out,
-  });
 }

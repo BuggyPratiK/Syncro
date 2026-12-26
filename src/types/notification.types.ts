@@ -56,6 +56,8 @@ export interface NotificationResult {
   retried?: boolean;
   retryCount?: number;
   statusCode?: number;
+  /** On failure: the service's own error code, if it gave one. */
+  code?: number;
 }
 
 export interface SendOptions {

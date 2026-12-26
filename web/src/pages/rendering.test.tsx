@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createFixtureApi } from "../dev/fixture-api";
+import { LINKS } from "../links";
 import { fakeAuth, renderApp } from "../test/render";
 
 const MARKUP = '<img src=x onerror="window.__xss=1"><b>bold</b>';
@@ -52,6 +53,7 @@ describe("destination turned off by Syncro", () => {
     ["says why when the webhook was deleted in Discord", { inactiveReason: "webhook_deleted" as const }, 1],
     ["gives no reason when a user turned it off", {}, 0],
   ])("%s", async (_label, extra, shown) => {
+    const errors = vi.spyOn(console, "error");
     const api = createFixtureApi({ seeded: true });
     const real = await api.listDestinations("ws_6f1c2d3e-4a5b-4c6d-8e7f-901234567890");
     vi.spyOn(api, "listDestinations").mockResolvedValue({
@@ -61,6 +63,8 @@ describe("destination turned off by Syncro", () => {
 
     expect(await screen.findByRole("button", { name: "Reactivate" })).toBeVisible();
     expect(screen.queryAllByText(/no longer exists in Discord/)).toHaveLength(shown);
+    // React reports marks that share a key here; it could then repeat or drop one.
+    expect(errors).not.toHaveBeenCalled();
   });
 });
 
@@ -87,7 +91,16 @@ describe("route guard", () => {
   it("keeps the legal pages public", async () => {
     renderApp({ path: "/privacy", auth: fakeAuth({ isAuthenticated: false }) });
     expect(await screen.findByRole("heading", { name: "Privacy notice" })).toBeVisible();
-    expect(screen.getAllByText("FOUNDER TEXT REQUIRED").length).toBe(4);
+    expect(screen.getByText(/stores its data in Sydney/)).toBeVisible();
+  });
+
+  it.each(["/privacy", "/terms"])("says who runs Syncro and how to reach them on %s", async (path) => {
+    renderApp({ path, auth: fakeAuth({ isAuthenticated: false }) });
+    expect((await screen.findAllByText(/run by Pratik Mahajan/))[0]).toBeVisible();
+    for (const link of screen.getAllByRole("link", { name: /@/ })) {
+      expect(link).toHaveAttribute("href", LINKS.contact);
+    }
+    expect(screen.queryByText(/TEXT REQUIRED/)).not.toBeInTheDocument();
   });
 
   it("puts the vermilion backdrop on the sign-in screen only", async () => {

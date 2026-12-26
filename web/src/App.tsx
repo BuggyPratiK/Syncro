@@ -1,7 +1,8 @@
-import { lazy, Suspense, ViewTransition, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useState, ViewTransition, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useRepos } from "./api/queries";
 import { RequireAuth } from "./auth/RequireAuth";
+import { SignInStart } from "./auth/SignInStart";
 import {
   ActivitySkeleton,
   AppLoader,
@@ -47,7 +48,7 @@ function WorkspaceRoute({ children, loading }: { children: ReactNode; loading: R
   );
 }
 
-/** `/`: new workspaces start in onboarding; everyone else lands on Repositories. */
+/** `/app`: new workspaces start in onboarding; everyone else lands on Repositories. */
 function Home() {
   const { workspaceId } = useWorkspace();
   const repos = useRepos(workspaceId);
@@ -85,6 +86,8 @@ function NotFound() {
  * fallback.
  */
 export function App({ callback }: { callback: ReactNode }) {
+  const [signInTried, setSignInTried] = useState(false);
+  const onSignInTry = useCallback(() => setSignInTried(true), []);
   return (
     <Suspense fallback={<AppLoader />}>
       <ViewTransition default="none" update="route-fade">
@@ -93,8 +96,12 @@ export function App({ callback }: { callback: ReactNode }) {
           <Route path={PATHS.terms} element={<TermsPage />} />
           <Route path={PATHS.callback} element={callback} />
 
+          <Route path={PATHS.signIn} element={<SignInStart tried={signInTried} onTry={onSignInTry} />} />
+          {/* The server answers "/" with the landing page; this covers a navigation inside the app. */}
+          <Route path={PATHS.home} element={<Navigate to={PATHS.app} replace />} />
+
           <Route
-            path={PATHS.home}
+            path={PATHS.app}
             element={
               <WorkspaceRoute loading={<AppLoader />}>
                 <Home />

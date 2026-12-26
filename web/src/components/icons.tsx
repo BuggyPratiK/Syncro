@@ -1,8 +1,11 @@
 /**
  * Interface icons, inlined from Phosphor Icons (regular weight, MIT licence)
- * so the dashboard ships only the few paths it uses and needs no package.
+ * so the site ships only the few paths it uses and needs no package.
  * They draw in currentColor and are decorative: the control next to them
  * carries the accessible name.
+ *
+ * Some are drawn as lines where Phosphor has outlines. They look the same, and
+ * their parts have class names, so that the landing page can move them.
  */
 
 import { useId, type ReactNode, type Ref, type SVGProps } from "react";
@@ -25,36 +28,40 @@ function Icon({ size = 16, children, ...rest }: IconProps & { children: ReactNod
   );
 }
 
+const LINE = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  strokeWidth: 16,
+} as const;
+
 export function GithubLogoIcon(props: IconProps) {
   return (
     <Icon {...props}>
-      <path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z" />
+      <path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v40a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z" />
+      <path {...LINE} className="icon-tail" d="M104,208H72a32,32,0,0,1-32-32,32,32,0,0,0-32-32" />
     </Icon>
   );
 }
 
 export function DiscordLogoIcon(props: IconProps) {
-  const line = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    strokeWidth: 16,
-  } as const;
   return (
     <Icon {...props}>
-      <circle cx="92" cy="140" r="12" />
-      <circle cx="164" cy="140" r="12" />
+      <g className="icon-eyes">
+        <circle cx="92" cy="140" r="12" />
+        <circle cx="164" cy="140" r="12" />
+      </g>
       <path
-        {...line}
+        {...LINE}
         d="M153.44,73.69l5-19.63a8.1,8.1,0,0,1,9.21-6L203.69,54A8.08,8.08,0,0,1,210.23,60l29.53,116.37a8,8,0,0,1-4.55,9.24l-67,29.7a8.15,8.15,0,0,1-11-4.56L147,183.06"
       />
       <path
-        {...line}
+        {...LINE}
         d="M102.56,73.69l-5-19.63a8.1,8.1,0,0,0-9.21-6L52.31,54A8.08,8.08,0,0,0,45.77,60L16.24,176.35a8,8,0,0,0,4.55,9.24l67,29.7a8.15,8.15,0,0,0,11-4.56L109,183.06"
       />
-      <path {...line} d="M80,78.31A178.94,178.94,0,0,1,128,72a178.94,178.94,0,0,1,48,6.31" />
-      <path {...line} d="M176,177.69A178.94,178.94,0,0,1,128,184a178.94,178.94,0,0,1-48-6.31" />
+      <path {...LINE} d="M80,78.31A178.94,178.94,0,0,1,128,72a178.94,178.94,0,0,1,48,6.31" />
+      <path {...LINE} d="M176,177.69A178.94,178.94,0,0,1,128,184a178.94,178.94,0,0,1-48-6.31" />
     </Icon>
   );
 }
@@ -140,6 +147,61 @@ export function ArrowClockwiseIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z" />
+    </Icon>
+  );
+}
+
+export function XLogoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path {...LINE} d="M48,40H96L208,216H160Z" />
+      <path {...LINE} className="icon-arm" pathLength={1} d="M148,106L208,40" />
+      <path {...LINE} className="icon-arm" pathLength={1} d="M108,150L48,216" />
+    </Icon>
+  );
+}
+
+export function EnvelopeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path {...LINE} d="M32,56H224V192a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8Z" />
+      <path {...LINE} className="icon-flap" d="M224,56L128,144L32,56" />
+    </Icon>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect {...LINE} x="40" y="88" width="176" height="128" rx="8" />
+      <path {...LINE} className="icon-shackle" d="M88,88V56a40,40,0,0,1,80,0V88" />
+    </Icon>
+  );
+}
+
+export function SkipForwardIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M200,32a8,8,0,0,0-8,8v69.23L72.43,34.45A15.95,15.95,0,0,0,48,47.88V208.12a16,16,0,0,0,24.43,13.43L192,146.77V216a8,8,0,0,0,16,0V40A8,8,0,0,0,200,32ZM64,207.93V48.05l127.84,80Z" />
+    </Icon>
+  );
+}
+
+export function ArrowsHorizontalIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M237.66,133.66l-32,32a8,8,0,0,1-11.32-11.32L212.69,136H43.31l18.35,18.34a8,8,0,0,1-11.32,11.32l-32-32a8,8,0,0,1,0-11.32l32-32a8,8,0,0,1,11.32,11.32L43.31,120H212.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,237.66,133.66Z" />
+    </Icon>
+  );
+}
+
+/** Phosphor ArrowsSplit, turned to run from left to right. */
+export function SplitIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <g className="icon-split">
+        <path transform="rotate(-90 128 128)" d="M229.66,189.66l-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L184,196.69V139.31l-56-56-56,56v57.38l18.34-18.35a8,8,0,0,1,11.32,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L56,196.69V136a8,8,0,0,1,2.34-5.66L120,68.69V24a8,8,0,0,1,16,0V68.69l61.66,61.65A8,8,0,0,1,200,136v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32Z" />
+      </g>
     </Icon>
   );
 }
