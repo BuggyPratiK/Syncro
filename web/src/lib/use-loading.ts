@@ -47,6 +47,17 @@ function holdRemaining(): number {
   return Math.max(0, startedAt + APPEAR_AFTER + MIN_VISIBLE - performance.now());
 }
 
+/**
+ * Counts the placeholder already in the page's HTML as the start of the first
+ * wait, so the app's own placeholder carries its animation on.
+ */
+export function continueWaitOf(placeholder: Element | null): void {
+  const began = placeholder?.getAnimations?.()[0]?.startTime;
+  if (typeof began !== "number") return;
+  startedAt = began;
+  endedAt = performance.now();
+}
+
 /** For placeholders: how far into the wait this one was mounted, in milliseconds. */
 export function useWaitElapsed(): number {
   const [elapsed] = useState(joinWait);

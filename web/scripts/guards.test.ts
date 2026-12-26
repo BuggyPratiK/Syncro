@@ -288,15 +288,28 @@ describe("boot script", () => {
 describe("vercel.json check", () => {
   const committed = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "vercel.json"), "utf8"));
 
+  const committedHost: string = committed.headers.find((r: { has?: unknown }) => r.has).has[0].value;
+
+  /** The committed file with example addresses, whichever real ones it already holds. */
   function filled(): typeof committed {
-    const text = JSON.stringify(committed)
-      .replaceAll("__PRODUCTION_HOST__", "syncro.example.com")
-      .replaceAll("__VERCEL_APP_HOST__", "syncro-app.vercel.app")
-      .replaceAll("__PROD_API_ORIGIN__", "https://prod.execute-api.ap-southeast-2.amazonaws.com")
-      .replaceAll("__PROD_LOGTO_ORIGIN__", "https://prodtenant.logto.app")
-      .replaceAll("__PREVIEW_API_ORIGIN__", "https://dev.execute-api.ap-southeast-2.amazonaws.com")
-      .replaceAll("__DEV_LOGTO_ORIGIN__", "https://devtenant.logto.app");
-    return JSON.parse(text);
+    const config = JSON.parse(JSON.stringify(committed).replaceAll(committedHost, "syncro.example.com"));
+    config.redirects[0].has[0].value = "syncro-app.vercel.app";
+    const allow = (rule: { headers: { value: string }[] }, api: string, logto: string) => {
+      rule.headers[0].value = rule.headers[0].value
+        .replace(/connect-src [^;]*/, `connect-src 'self' ${api} ${logto}`)
+        .replace(/form-action [^;]*/, `form-action 'self' ${logto}`);
+    };
+    allow(
+      config.headers.find((r: { has?: unknown }) => r.has),
+      "https://prod.execute-api.ap-southeast-2.amazonaws.com",
+      "https://prodtenant.logto.app",
+    );
+    allow(
+      config.headers.find((r: { missing?: unknown }) => r.missing),
+      "https://dev.execute-api.ap-southeast-2.amazonaws.com",
+      "https://devtenant.logto.app",
+    );
+    return config;
   }
 
   it("accepts the committed file outside Vercel", () => {
@@ -334,7 +347,7 @@ describe("vercel.json check", () => {
     const elsewhere = [{ ...committed.redirects[0], destination: "https://other.example/:path*" }];
     expect(checkVercelConfig({ ...committed, redirects: elsewhere }, {})).toEqual([problem]);
 
-    const without = JSON.parse(JSON.stringify(committed).replaceAll("__PRODUCTION_HOST__", "syncro-app.vercel.app"));
+    const without = JSON.parse(JSON.stringify(committed).replaceAll(committedHost, "syncro-app.vercel.app"));
     expect(checkVercelConfig(without, {})).toEqual([problem]);
     expect(checkVercelConfig({ ...without, redirects: [] }, {})).toEqual([]);
   });

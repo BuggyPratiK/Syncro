@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router";
-import { PlainLayout } from "../components/PlainLayout";
+import { AppLoader } from "../components/loading";
 import { PATHS } from "../paths";
 import { useAuth } from "./auth-context";
 import { SignInPage } from "./RequireAuth";
@@ -51,11 +51,5 @@ export function SignInStart() {
 
   if (auth.isAuthenticated) return <Navigate to={PATHS.app} replace />;
   if (!automatic || auth.sessionEnded) return <SignInPage />;
-  return (
-    <PlainLayout>
-      <p role="status" className="text-mu">
-        Opening sign-in…
-      </p>
-    </PlainLayout>
-  );
+  return <AppLoader label="Opening sign-in…" />;
 }

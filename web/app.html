@@ -14,7 +14,17 @@
     <title>Syncro</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The app replaces this mark, a copy of AppLoader's, with its first screen. -->
+    <div id="root">
+      <div class="loading-appear grid min-h-dvh place-items-center">
+        <svg width="56" height="56" viewBox="216 232 576 576" aria-hidden="true" focusable="false">
+          <path d="M395 718.5H732.5V512H291.5V305.5H645" fill="none" stroke="var(--ru)" stroke-width="45"></path>
+          <path class="route-signal" d="M395 718.5H732.5V512H291.5V305.5H645" pathLength="100" fill="none" stroke="var(--ac)" stroke-width="45"></path>
+          <rect x="238.5" y="651.5" width="134" height="134" fill="var(--bg)" stroke="var(--ink)" stroke-width="45"></rect>
+          <rect class="route-end" x="645" y="232" width="147" height="147" fill="var(--ac)"></rect>
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

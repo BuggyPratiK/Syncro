@@ -10,15 +10,7 @@ import { useAuth } from "./auth-context";
  */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  if (auth.isSigningOut) {
-    return (
-      <PlainLayout>
-        <p role="status" className="text-mu">
-          Signing out…
-        </p>
-      </PlainLayout>
-    );
-  }
+  if (auth.isSigningOut) return <AppLoader label="Signing out…" />;
   // Not the page frame: the visitor may turn out to be signed out.
   if (auth.isLoading) return <AppLoader />;
   if (!auth.isAuthenticated) return <SignInPage />;

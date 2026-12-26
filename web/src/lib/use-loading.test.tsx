@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useLoading, useWaitElapsed } from "./use-loading";
+import { continueWaitOf, useLoading, useWaitElapsed } from "./use-loading";
 
 function Placeholder({ name }: { name: string }) {
   return <p data-testid={name}>{useWaitElapsed()}</p>;
@@ -15,10 +15,13 @@ function Screen({ pending }: { pending: boolean }) {
 const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 describe("loading timing", () => {
+  let clock = 0;
   beforeEach(() => {
     vi.useFakeTimers({ now: 1_000_000 });
-    // Away from whatever wait an earlier test left behind.
-    vi.advanceTimersByTime(10_000);
+    // The fake clock restarts at zero for each test, but the shared wait does
+    // not: begin later than any earlier test ended.
+    clock += 100_000;
+    vi.advanceTimersByTime(clock);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -48,6 +51,20 @@ describe("loading timing", () => {
     rerender(<Screen pending={false} />);
     pass(0);
     expect(screen.getByText("arriving")).toBeVisible();
+  });
+
+  it("carries on from the placeholder in the page's HTML", () => {
+    const inPage = document.createElement("div");
+    inPage.getAnimations = () => [{ startTime: performance.now() - 700 } as unknown as Animation];
+    continueWaitOf(inPage);
+    render(<Placeholder name="first" />);
+    expect(screen.getByTestId("first")).toHaveTextContent("700");
+  });
+
+  it("starts from zero when the page's HTML holds no placeholder", () => {
+    continueWaitOf(null);
+    render(<Placeholder name="first" />);
+    expect(screen.getByTestId("first")).toHaveTextContent(/^0$/);
   });
 
   it("continues one wait across placeholders and starts afresh later", () => {
