@@ -122,21 +122,34 @@ export async function claimDelivery(
 }
 
 /**
- * Marks a delivery as successfully processed, clearing the error of an earlier failed attempt.
+ * Marks a delivery as finished, so that it is never processed again, and clears
+ * the error of an earlier failed attempt.
+ *
+ * `notSentReason` is for a delivery that ended without a message, for example
+ * because Discord refused it. It stays finished, but the workspace's history
+ * lists it as failed with this reason, which is masked and capped like any error.
  */
-export async function markDeliveryProcessed(deliveryId: string, stamp?: DeliveryStamp): Promise<void> {
+export async function markDeliveryProcessed(
+  deliveryId: string,
+  stamp?: DeliveryStamp,
+  notSentReason?: string,
+): Promise<void> {
   const itemKeys = keys.delivery(deliveryId);
   const s = stampParts(stamp);
   await ddb.send(
     new UpdateCommand({
       TableName: tableName(),
       Key: itemKeys,
-      UpdateExpression: "SET #status = :status, processed_at = :processedAt" + s.set + " REMOVE error_message",
+      UpdateExpression:
+        "SET #status = :status, processed_at = :processedAt" +
+        s.set +
+        (notSentReason ? ", error_message = :reason" : " REMOVE error_message"),
       ...(s.condition ? { ConditionExpression: s.condition } : {}),
       ExpressionAttributeNames: { "#status": "status" },
       ExpressionAttributeValues: {
         ":status": "processed",
         ":processedAt": new Date().toISOString(),
+        ...(notSentReason ? { ":reason": sanitizeErrorForStorage(notSentReason) } : {}),
         ...s.values,
       },
     }),

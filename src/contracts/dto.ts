@@ -124,6 +124,10 @@ export interface DestinationDto {
 
 // ─── History (ledger) ────────────────────────────────────────────────────────
 
+/**
+ * `processed`: the message is in the channel. `failed`: nothing was sent, and
+ * `errorMessage` says why. That includes deliveries that are tried again later.
+ */
 export type LedgerDeliveryStatus = "processed" | "failed";
 
 /** Non-sensitive delivery summary; optional fields are omitted when not applicable. */

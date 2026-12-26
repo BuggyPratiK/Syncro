@@ -1,11 +1,9 @@
 /**
  * Status vocabulary. Every label is paired with a glyph by `StatusMark`.
  *
- * The delivery list returns only `processed` and `failed` deliveries.
- * `processed` means the delivery went through the pipeline, not that the
- * Discord message was delivered (a failed send is recorded on the
- * notification, which the API does not list yet), so it is labelled
- * "Processed" rather than "Delivered".
+ * The delivery list returns only `processed` and `failed` deliveries. A
+ * delivery that ended without a Discord message is listed as failed with the
+ * reason, whether it is tried again later or not.
  */
 
 import type { DestinationStatus, LedgerDeliveryStatus } from "@contracts";
