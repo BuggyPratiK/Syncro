@@ -53,7 +53,7 @@ If you think a URL leaked, [replace it](discord-problems.md#my-url-was-leaked).
 | What | How long |
 |---|---|
 | Your sign-in and GitHub user number, repositories, destinations and settings | Until you ask for deletion |
-| Activity: repository, branch, time and result of each event, and for pushes the commit messages, authors’ names, file names and line counts | 30 days |
+| Activity: repository, branch, time and result of each event. For pull requests also the title and whether it was merged. For pushes also the commit messages, authors’ names, file names and line counts | 30 days |
 | Technical logs | 30 days |
 | Your code | Not stored |
 
