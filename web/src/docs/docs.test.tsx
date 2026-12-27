@@ -17,6 +17,7 @@ import {
   WORKSPACE_EVENT_LIMIT,
   WORKSPACE_LIMITS,
 } from "@contracts";
+import { deliveryStatus, destinationStatus } from "../lib/status";
 import { LINKS } from "../links";
 import { DocsLayout } from "./DocsLayout";
 import { MENU } from "./menu";
@@ -79,6 +80,19 @@ describe("what the pages say about the app", () => {
       ["Commits with line counts", RELAY.enrichmentCap],
     ];
     for (const [name, value] of limits) expect(page).toContain(`| ${name} | ${value} |`);
+  });
+
+  it("uses the status words the app shows", () => {
+    const sent = deliveryStatus("processed").label;
+    const failed = deliveryStatus("failed").label;
+    expect(text("activity")).toContain(`| ${sent} | Discord accepted the message |`);
+    expect(text("activity")).toContain(`| ${failed} | `);
+    expect(text("no-message")).toContain(`## It says ${sent}, but the channel is empty`);
+    expect(text("no-message")).toContain(`## It says ${failed}`);
+    expect(text("quick-start")).toContain(`listed there as **${sent}**`);
+    for (const status of ["active", "inactive", "pending_secret"] as const) {
+      expect(text("destinations")).toContain(`| ${destinationStatus(status).label} | `);
+    }
   });
 
   it("repeats those numbers correctly on other pages", () => {

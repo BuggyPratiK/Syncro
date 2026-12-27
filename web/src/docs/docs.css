@@ -44,6 +44,10 @@
     @variant sm {
       padding-left: 16px;
     }
+    /* The narrowest phones have no room for it; the menu below leads there too. */
+    @media (width < 360px) {
+      display: none;
+    }
   }
   /* The switch needs the page's script, which shows it once it is set. */
   .docs-switch {

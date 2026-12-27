@@ -8,6 +8,8 @@
  */
 
 import { RELAY } from "../contracts/constants";
+import { stripHiddenCharacters } from "../contracts/hidden-characters";
+import { clip } from "./format";
 
 const REDACTED = "[REDACTED]";
 
@@ -112,4 +114,18 @@ export function sanitizeErrorForStorage(message: unknown): string {
   }
   const max = RELAY.persistedErrorMaxChars;
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/**
+ * Prepares a commit message or pull request title for storage: its first line
+ * with text, or undefined if there is none. Hidden characters are removed
+ * before masking, because one inside a token would keep it from being found,
+ * and the text is cut last, so that no part of a token is left at the end.
+ */
+export function sanitizeTitleForStorage(text: string): string | undefined {
+  const line = text
+    .split(/\r?\n/)
+    .map((part) => stripHiddenCharacters(part).trim())
+    .find((part) => part !== "");
+  return line === undefined ? undefined : clip(redactText(line), RELAY.persistedTitleMaxChars);
 }

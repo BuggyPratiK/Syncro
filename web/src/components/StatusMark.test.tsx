@@ -39,8 +39,8 @@ describe("status vocabulary", () => {
     expect(ignoredStatus("Branch dev not watched")).toEqual({ kind: "ignored", label: "Ignored · Branch dev not watched" });
   });
 
-  it("labels processed deliveries as Processed, never Delivered", () => {
-    expect(deliveryStatus("processed")).toEqual({ kind: "ok", label: "Processed" });
+  it("labels processed deliveries as Sent", () => {
+    expect(deliveryStatus("processed")).toEqual({ kind: "ok", label: "Sent" });
     expect(deliveryStatus("failed")).toEqual({ kind: "failed", label: "Failed" });
   });
 

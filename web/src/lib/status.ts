@@ -3,7 +3,8 @@
  *
  * The delivery list returns only `processed` and `failed` deliveries. A
  * delivery that ended without a Discord message is listed as failed with the
- * reason, whether it is tried again later or not.
+ * reason, whether it is tried again later or not, so `processed` means that
+ * Discord accepted the message.
  */
 
 import type { DestinationStatus, LedgerDeliveryStatus } from "@contracts";
@@ -32,7 +33,7 @@ export function ignoredStatus(reason: string): StatusView {
 }
 
 export function deliveryStatus(status: LedgerDeliveryStatus): StatusView {
-  return status === "processed" ? { kind: "ok", label: "Processed" } : { kind: "failed", label: "Failed" };
+  return status === "processed" ? { kind: "ok", label: "Sent" } : { kind: "failed", label: "Failed" };
 }
 
 export function repoStatus(isActive: boolean): StatusView {

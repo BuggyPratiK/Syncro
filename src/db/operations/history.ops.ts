@@ -21,7 +21,7 @@ import type { PageRequest, WorkspaceContext } from "../../contracts/data-ops";
 import type { DeliveryDto, DeliverySummaryDto, Page } from "../../contracts/dto";
 import type { CommitItem, DeliveryItem, NotificationItem } from "../../types/dynamodb.types";
 import type { DeliverySummaryAttribute } from "../../types/tenant.types";
-import { sanitizeErrorForStorage } from "../../utils/redact";
+import { redactText, sanitizeErrorForStorage } from "../../utils/redact";
 
 /**
  * Reading one delivery's commits is bounded: at most `maxPages` pages of
@@ -58,6 +58,9 @@ function toSummaryDto(s: DeliverySummaryAttribute | undefined, fallbackEvent: st
     ...(s?.commit_count !== undefined ? { commitCount: s.commit_count } : {}),
     ...(s?.head_short_sha !== undefined ? { headShortSha: s.head_short_sha } : {}),
     ...(s?.pr_number !== undefined ? { prNumber: s.pr_number } : {}),
+    // Masked again on read, like the error text below.
+    ...(s?.title !== undefined ? { title: redactText(s.title) } : {}),
+    ...(s?.merged !== undefined ? { merged: s.merged } : {}),
   };
 }
 

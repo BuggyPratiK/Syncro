@@ -23,6 +23,7 @@ import {
 } from "../../db/operations/delivery.ops";
 import { branchFromRef, shortSha } from "../../utils/format";
 import { logger } from "../../utils/logger";
+import { sanitizeTitleForStorage } from "../../utils/redact";
 import type { Deadline } from "../../utils/deadline";
 
 export async function handlePushEvent(
@@ -60,6 +61,10 @@ export async function handlePushEvent(
     return;
   }
 
+  // GitHub lists commits oldest first, so the last one is the head.
+  const headCommit = payload.head_commit ?? payload.commits[payload.commits.length - 1];
+  const title = sanitizeTitleForStorage(headCommit.message);
+
   const stamp: DeliveryStamp = {
     workspaceId: target.repo.workspace_id,
     summary: {
@@ -68,6 +73,7 @@ export async function handlePushEvent(
       branch,
       commit_count: announcedCommits(payload.commits).length,
       head_short_sha: shortSha(payload.after),
+      ...(title ? { title } : {}),
     },
   };
 

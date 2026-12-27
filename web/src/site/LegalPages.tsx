@@ -10,7 +10,7 @@ import { LINKS } from "../links";
 import { PATHS } from "../paths";
 
 const OPERATOR = "Pratik Mahajan";
-const UPDATED = { iso: "2026-12-26", text: "26 December 2026" };
+const UPDATED = { iso: "2026-12-27", text: "27 December 2026" };
 
 function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   return (
@@ -81,7 +81,7 @@ export function PrivacyPage() {
             ["Your Discord channels", "the name you give each one, and its webhook URL. The URL is stored encrypted and is never shown again."],
             [
               "What happened",
-              "for each push or pull request: the repository, branch, time and result. For pushes also the commit messages, the authors’ names, the changed file names and the line counts. Syncro does not store your code or the authors’ email addresses.",
+              "for each push or pull request: the repository, branch, time and result. For pull requests also the title and whether it was merged. For pushes also the commit messages, the authors’ names, the changed file names and the line counts. Syncro does not store your code or the authors’ email addresses.",
             ],
             ["Technical logs", "repository names, workspace and user IDs, and errors. Syncro’s own logs do not record IP addresses."],
           ]}

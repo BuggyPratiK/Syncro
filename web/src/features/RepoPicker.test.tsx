@@ -55,6 +55,27 @@ describe("repository chooser", () => {
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
     expect(register.mock.calls[0][0]).toBe(FIXTURE_WORKSPACE_ID);
   });
+
+  it("presets the only active destination, and leaves several to the user", async () => {
+    const api = createFixtureApi({ seeded: true });
+    const repos = [{ repoId: "502", fullName: "octo-dev/web", admin: true }];
+    setListing(listing(repos));
+    const first = renderApp({ path: "/repositories/add", api });
+    const only = await screen.findByLabelText("Destination");
+    await waitFor(() => expect(only).toHaveDisplayValue("core-commits"));
+    await userEvent.selectOptions(only, "No destination yet");
+    expect(only).toHaveDisplayValue("No destination yet");
+    first.unmount();
+
+    await api.createDestination(FIXTURE_WORKSPACE_ID, {
+      displayName: "releases",
+      webhookUrl: "https://discord.com/api/webhooks/222/token",
+    });
+    setListing(listing(repos));
+    renderApp({ path: "/repositories/add", api });
+    await screen.findByRole("option", { name: "releases" });
+    expect(screen.getByLabelText("Destination")).toHaveDisplayValue("No destination yet");
+  });
 });
 
 describe("the limit of GitHub installations", () => {

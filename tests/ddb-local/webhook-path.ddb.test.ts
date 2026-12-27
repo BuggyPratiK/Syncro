@@ -167,13 +167,20 @@ describe("workspace delivery path", () => {
       status: "processed",
       workspace_id: w.ctx.workspaceId,
       GSI1PK: `WS#${w.ctx.workspaceId}#DELIVERY`,
-      summary: { repo_full_name: "acme/r", event_type: "push", branch: "main", commit_count: 1, head_short_sha: "bbbbbbb" },
+      summary: {
+        repo_full_name: "acme/r",
+        event_type: "push",
+        branch: "main",
+        commit_count: 1,
+        head_short_sha: "bbbbbbb",
+        title: "feat: ship it",
+      },
     });
     expect(d?.created_at).toBe(d?.received_at); // created_at taken from received_at
 
     const history = await listDeliveries(w.ctx, { limit: 10 });
     expect(history.items.map((i) => i.deliveryId)).toEqual([deliveryId]);
-    expect(history.items[0]).toMatchObject({ status: "processed", summary: { repoFullName: "acme/r", commitCount: 1 } });
+    expect(history.items[0]).toMatchObject({ status: "processed", summary: { repoFullName: "acme/r", commitCount: 1, title: "feat: ship it" } });
 
     const children = await getDeliveryChildren(w.ctx, deliveryId);
     expect(children?.notifications).toEqual([expect.objectContaining({ channel: "discord", destinationId: w.destinationId, status: "sent" })]);

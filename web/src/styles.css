@@ -690,6 +690,7 @@
   .bell-slash {
     display: inline-flex;
     flex-shrink: 0;
+    align-self: center;
   }
   .bell-slash svg {
     display: block;
@@ -1015,7 +1016,7 @@
     top: 0;
     left: -14px;
     width: 7px;
-    height: calc(var(--n) * 100% + (var(--n) - 1) * var(--gap, 0px));
+    height: calc(var(--n) * 100%);
   }
   .skeleton-track::before {
     content: "";
@@ -1139,7 +1140,7 @@
       transform: scaleX(1);
     }
   }
-  /* An expanded row (no cell border to carry it) shows the bar in --ac. */
+  /* An open row shows the bar in --ac, in one piece down to the end of its details. */
   .row-bar[data-expanded]::before {
     background: var(--ac);
     opacity: 1;
@@ -1286,13 +1287,6 @@
     animation-delay: calc(min(var(--i, 0), 5) * var(--stagger-step));
   }
 
-  kbd {
-    border: 1px solid var(--ru);
-    border-radius: 3px;
-    padding: 0 4px;
-    font-family: inherit;
-    font-size: 11px;
-  }
   .seal-bar {
     position: absolute;
     top: 0;
@@ -1532,12 +1526,10 @@
     transform: none;
   }
 }
+/* No end state: it fades to the row's own background, also while a row is open. */
 @keyframes ink-in {
   from {
     background-color: var(--sf);
-  }
-  to {
-    background-color: transparent;
   }
 }
 /* From just past the start (no round-cap dot) to fully drawn. */

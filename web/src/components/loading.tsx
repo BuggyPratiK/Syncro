@@ -8,8 +8,9 @@
  */
 
 import type { CSSProperties, ReactNode } from "react";
-import { DELIVERY_GRID } from "../lib/delivery-grid";
+import { DELIVERY_COLUMNS, DELIVERY_ROW } from "../lib/delivery-grid";
 import { staggerDelay } from "../lib/motion";
+import { REPOSITORY_GRID } from "../lib/repository-list";
 import { useWaitElapsed } from "../lib/use-loading";
 import { PlainLayout } from "./PlainLayout";
 import { Shell } from "./Shell";
@@ -55,10 +56,13 @@ function Ink({ w }: { w: number }) {
   );
 }
 
-/** The relay's margin line. It sits in the first row and spans all of them. */
-function Track({ gap = "0px" }: { gap?: string }) {
+/**
+ * The relay's margin line. It sits in the first row and spans all of them, or
+ * with `block` runs beside the one block it is placed in.
+ */
+function Track({ block = false }: { block?: boolean }) {
   return (
-    <span className="skeleton-track" style={{ "--gap": gap } as CSSProperties}>
+    <span className="skeleton-track" style={block ? ({ "--n": 1 } as CSSProperties) : undefined}>
       <i />
     </span>
   );
@@ -157,11 +161,13 @@ export function RepoTableHead() {
   return (
     <thead>
       <tr className="border-b border-ink">
-        <th className="label py-2 font-normal md:w-[36%]">Repository</th>
+        {/* In line with the names below: 12px padding plus the inner half of
+            the bar's collapsed 3px border. */}
+        <th className="label py-2 pl-3.25 font-normal md:w-[36%]">Repository</th>
         <th className="label hidden py-2 font-normal sm:table-cell md:w-[16%]">Status</th>
         <th className="label hidden py-2 font-normal xl:table-cell xl:w-[14%]">Branch</th>
         <th className="label hidden py-2 font-normal md:table-cell">Destination</th>
-        <th className="py-2">
+        <th className="py-2 pr-3">
           <span className="sr-only">Actions</span>
         </th>
       </tr>
@@ -186,7 +192,7 @@ export function RepositoriesSkeleton() {
           {REPO_ROWS.map(([name, destination], i) => (
             <tr
               key={i}
-              className="skeleton-row border-b border-transparent align-top"
+              className="skeleton-row border-b border-transparent align-baseline"
               style={rowStyle(i)}
             >
               <td className="relative border-l-3 border-l-transparent py-2.75 pl-3 pr-3">
@@ -207,8 +213,8 @@ export function RepositoriesSkeleton() {
               <td className="hidden py-2.75 pr-3 md:table-cell">
                 <Ink w={destination} />
               </td>
-              <td className="py-2.75 text-right">
-                <span className="tap-target">
+              <td className="py-2.75 pr-3 text-right">
+                <span className="inline-flex min-h-6 items-center">
                   <Ink w={26} />
                 </span>
               </td>
@@ -220,36 +226,39 @@ export function RepositoriesSkeleton() {
   );
 }
 
-function StatusInk() {
+function StatusInk({ w = 66 }: { w?: number }) {
   return (
     <span className="inline-flex items-center text-[12.5px]">
-      <Ink w={66} />
+      <Ink w={w} />
     </span>
   );
 }
 
 export function DeliveryListHead() {
   return (
+    // In line with the rows, whose first 3px are the bar.
     <div
       aria-hidden="true"
-      className="hidden gap-4 border-b border-ink py-2 md:grid md:grid-cols-[96px_80px_190px_1fr_130px]"
+      className={`hidden border-b border-ink py-2 pl-3.25 pr-3 md:grid ${DELIVERY_COLUMNS}`}
     >
-      <span className="label md:col-span-2">Time / ID</span>
-      <span className="label">Repository</span>
+      <span className="label">Time</span>
       <span className="label">Event</span>
+      <span className="label">Repository</span>
+      <span className="label whitespace-nowrap">Commit / PR</span>
+      <span className="label hidden xl:block">Branch</span>
       <span className="label">Status</span>
     </div>
   );
 }
 
 const DELIVERY_ROWS = [
-  [118, 190],
-  [92, 150],
-  [136, 210],
-  [118, 164],
-  [104, 184],
-  [92, 150],
-  [128, 172],
+  [128, 190, 118],
+  [92, 150, 92],
+  [136, 210, 136],
+  [92, 164, 118],
+  [128, 184, 104],
+  [92, 150, 92],
+  [136, 172, 128],
 ] as const;
 
 export function ActivitySkeleton() {
@@ -257,28 +266,34 @@ export function ActivitySkeleton() {
     <Placeholder rows={DELIVERY_ROWS.length}>
       <DeliveryListHead />
       <div aria-hidden="true" className="border-t border-ink md:border-t-0">
-        {DELIVERY_ROWS.map(([repo, event], i) => (
+        {DELIVERY_ROWS.map(([event, title, repo], i) => (
           <div
             key={i}
-            className="skeleton-row border-b border-transparent"
+            className="skeleton-row border-b border-l-3 border-transparent"
             style={rowStyle(i)}
           >
             {i === 0 ? <Track /> : null}
-            <div className={DELIVERY_GRID}>
-              <span className="font-mono text-[12px] [grid-area:time]">
-                <Ink w={52} />
+            <div className={DELIVERY_ROW}>
+              <span className="justify-self-end text-[13px] [grid-area:time] md:justify-self-start">
+                <Ink w={60} />
               </span>
-              <span className="font-mono text-[12px] [grid-area:id]">
-                <Ink w={56} />
+              <span className="min-w-0 pl-6 [grid-area:event]">
+                <Ink w={event} />
+                <span className="block text-[13px]">
+                  <Ink w={title} />
+                </span>
               </span>
               <span className="font-mono text-[12px] [grid-area:repo]">
                 <Ink w={repo} />
               </span>
-              <span className="min-w-0 font-mono text-[12px] [grid-area:event]">
-                <Ink w={event} />
+              <span className="hidden font-mono text-[12px] [grid-area:ref] md:block">
+                <Ink w={50} />
               </span>
-              <span className="[grid-area:status]">
-                <StatusInk />
+              <span className="hidden font-mono text-[12px] [grid-area:branch] xl:block">
+                <Ink w={30} />
+              </span>
+              <span className="justify-self-end [grid-area:status] md:justify-self-start">
+                <StatusInk w={46} />
               </span>
             </div>
           </div>
@@ -288,27 +303,47 @@ export function ActivitySkeleton() {
   );
 }
 
+const DESTINATION_REPOS = [96, 74, 128, 104, 88, 118] as const;
+
 export function DestinationsSkeleton() {
   return (
-    <Placeholder rows={2}>
-      <div className="flex flex-col gap-10" aria-hidden="true">
-        {[128, 104].map((name, i) => (
-          <div key={i} className="relative border-t border-ink pt-4" style={rowStyle(i)}>
-            {i === 0 ? <Track gap="2.5rem" /> : null}
-            <p className="font-serif text-[22px] lg:text-[24px]">
-              <Ink w={name} />
+    <Placeholder rows={4}>
+      <div className="relative border-t border-ink pt-4" aria-hidden="true">
+        <Track block />
+        <div
+          className="flex flex-wrap items-baseline justify-between gap-x-7 gap-y-1"
+          style={rowStyle(0)}
+        >
+          <p className="font-serif text-[22px] lg:text-[24px]">
+            <Ink w={128} />
+          </p>
+          <p className="flex gap-x-5 text-[13px]">
+            {[46, 72, 66].map((w) => (
+              <span key={w} className="tap-target">
+                <Ink w={w} />
+              </span>
+            ))}
+          </p>
+        </div>
+        <p className="mt-1 text-[13px]" style={rowStyle(1)}>
+          <Ink w={240} />
+        </p>
+        <div
+          className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-ru pb-2 text-[13px]"
+          style={rowStyle(2)}
+        >
+          <Ink w={170} />
+          <span className="tap-target">
+            <Ink w={120} />
+          </span>
+        </div>
+        <div className={REPOSITORY_GRID} style={rowStyle(3)}>
+          {DESTINATION_REPOS.map((w) => (
+            <p key={w} className="border-b border-ru py-3.5 font-mono text-[12px] sm:py-1.75">
+              <Ink w={w} />
             </p>
-            <p className="mt-2 font-mono text-[11px] sm:text-[12px]">
-              <Ink w={270} />
-            </p>
-            <p className="mt-3 text-[13px]">
-              <Ink w={i === 0 ? 220 : 160} />
-            </p>
-            <p className="mt-4 text-[13px]">
-              <Ink w={250} />
-            </p>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </Placeholder>
   );

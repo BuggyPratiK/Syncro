@@ -158,12 +158,18 @@ function ChooserForm({
   const destinationId = useId();
   const [selected, setSelected] = useState<Set<string>>(() => preselect(listing, activeIds));
   const [branch, setBranch] = useState<string>(DEFAULT_WATCHED_BRANCH);
-  const [destination, setDestination] = useState("");
+  // Null until the user picks something, "No destination yet" included.
+  const [pickedDestination, setPickedDestination] = useState<string | null>(null);
   const [results, setResults] = useState<Record<string, RowResult>>({});
   const [busy, setBusy] = useState(false);
   const [stopError, setStopError] = useState<unknown>(null);
 
   const activeDestinations = (destinations.data ?? []).filter((d) => d.status === "active");
+  // With one active destination there is nothing to choose, so it is preset:
+  // a repository added without one would send nothing.
+  const destination =
+    pickedDestination ??
+    (activeDestinations.length === 1 ? activeDestinations[0].destinationId : "");
   const sorted = [...listing.repos].sort((a, b) => a.fullName.localeCompare(b.fullName));
   const remaining = WORKSPACE_LIMITS.activeRepos - activeIds.size;
   const overLimit = selected.size > remaining;
@@ -299,7 +305,7 @@ function ChooserForm({
           <Select
             id={destinationId}
             value={destination}
-            onChange={(e) => setDestination(e.target.value)}
+            onChange={(e) => setPickedDestination(e.target.value)}
           >
             <option value="">No destination yet</option>
             {activeDestinations.map((d) => (

@@ -96,7 +96,14 @@ describe("handlePullRequestEvent", () => {
   const target = { repo: mockRepo };
   const stamp = {
     workspaceId: WS,
-    summary: { repo_full_name: "acme/syncro", event_type: "pull_request", branch: "main", action: "opened", pr_number: 42 },
+    summary: {
+      repo_full_name: "acme/syncro",
+      event_type: "pull_request",
+      branch: "main",
+      action: "opened",
+      pr_number: 42,
+      title: "feat: add oauth2 support",
+    },
   };
 
   beforeEach(() => {
@@ -164,6 +171,21 @@ describe("handlePullRequestEvent", () => {
       undefined,
     );
     expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith("deliv-pr-4", stamp, undefined);
+  });
+
+  it.each([true, false])("records whether a closed pull request was merged (%s)", async (merged) => {
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValue({ ok: true, target });
+    jest.spyOn(notificationEngine, "dispatchPullRequestNotification").mockResolvedValue(undefined);
+    jest.spyOn(deliveryOps, "markDeliveryProcessed").mockResolvedValue();
+    const closed = { ...basePrPayload, action: "closed", pull_request: { ...basePrPayload.pull_request, merged } };
+
+    await handlePullRequestEvent(closed, "deliv-pr-closed", 100);
+
+    expect(deliveryOps.markDeliveryProcessed).toHaveBeenCalledWith(
+      "deliv-pr-closed",
+      { ...stamp, summary: { ...stamp.summary, action: "closed", merged } },
+      undefined,
+    );
   });
 
   it("records why no message was sent", async () => {

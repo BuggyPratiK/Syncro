@@ -1,47 +1,44 @@
 /**
- * Activity: the workspace's GitHub deliveries, newest first, with cursor
- * paging. Ignored deliveries are not listed by the API, and per-notification
- * detail is not available yet, so an expanded row shows the delivery's own
- * stored summary and (masked) error text.
+ * Activity: the workspace's GitHub events, newest first, with cursor paging.
+ * Ignored events are not listed by the API. A row says what happened in plain
+ * words; opening it adds the exact times, the delivery ID and a link to GitHub.
  *
  * There is no realtime channel. Refresh re-reads the loaded pages; only rows
  * that the refresh actually returned for the first time get the Ink-in
  * highlight, and the "Updated" line reports what changed.
- *
- * Keyboard (only while focus is on a row, so the keys never act globally):
- * j and k move between rows, Enter expands, c copies the row's short commit
- * SHA, Esc collapses.
  */
 
-import type { DeliveryDto } from "@contracts";
-import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { HISTORY_RETENTION_DAYS, type DeliveryDto } from "@contracts";
+import { Fragment, useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useDeliveries } from "../api/queries";
 import { Button } from "../components/Button";
 import { CopyButton } from "../components/CopyButton";
-import { ArrowClockwiseIcon } from "../components/icons";
+import { ArrowClockwiseIcon, GitCommitIcon, GitPullRequestIcon } from "../components/icons";
 import { ActivitySkeleton, DeliveryListHead, ReservedAction } from "../components/loading";
 import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
 import { EmptyState, ErrorLine, PageHeader, SuccessLine } from "../components/ui";
-import { copyText } from "../lib/clipboard";
-import { DELIVERY_GRID } from "../lib/delivery-grid";
-import { describeEvent, formatRelative, formatTime, formatUtc } from "../lib/format";
+import { DELIVERY_DETAIL_INSET, DELIVERY_ROW } from "../lib/delivery-grid";
+import {
+  describeEvent,
+  eventLink,
+  eventReference,
+  formatExactTime,
+  formatRelative,
+  formatUtc,
+} from "../lib/format";
 import { turnOnce } from "../lib/motion";
 import { deliveryStatus } from "../lib/status";
 import { useLoading } from "../lib/use-loading";
 import { useNow } from "../lib/use-now";
 import { useWorkspace } from "../workspace/workspace-context";
 
-/** Leading characters of the delivery ID shown in the row; the detail has it in full. */
-const SHORT_ID = 8;
-const KEY_NOTE_MS = 1200;
-
 export function ActivityIntro() {
   return (
     <>
       <p className="mt-2 text-[13px] text-mu">
-        GitHub events Syncro processed for your repositories, newest first. Events Syncro ignores
-        (for example on unwatched branches) aren’t listed.
+        Pushes and pull requests from your repositories, newest first. Kept for{" "}
+        {HISTORY_RETENTION_DAYS} days.
       </p>
       {/* Phones have no room beside Refresh: the "Updated" line's slot. */}
       <div aria-hidden="true" className="h-7 sm:hidden" />
@@ -59,8 +56,6 @@ export function ActivityPage() {
   const [updated, setUpdated] = useState<string | null>(null);
   const [refreshError, setRefreshError] = useState<Error | null>(null);
   const [fresh, setFresh] = useState<string[]>([]);
-  const [keyNote, setKeyNote] = useState("");
-  const keyNoteTimer = useRef<number | undefined>(undefined);
   const refreshIcon = useRef<SVGSVGElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const clearUpdated = useCallback(() => setUpdated(null), []);
@@ -172,48 +167,12 @@ export function ActivityPage() {
     });
   }
 
-  function toggle(id: string, open?: boolean) {
+  function toggle(id: string) {
     setExpanded((prev) => {
       const next = new Set(prev);
-      const shouldOpen = open ?? !next.has(id);
-      if (shouldOpen) next.add(id);
-      else next.delete(id);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
-  }
-
-  function note(message: string) {
-    setKeyNote(message);
-    window.clearTimeout(keyNoteTimer.current);
-    keyNoteTimer.current = window.setTimeout(() => setKeyNote(""), KEY_NOTE_MS);
-  }
-
-  function onListKey(event: KeyboardEvent<HTMLOListElement>) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const target = event.target as HTMLElement;
-    const id = target.dataset.rowToggle;
-    if (!id) return;
-    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-row-toggle]")];
-    const index = rows.indexOf(target);
-    if (event.key === "j" || event.key === "k") {
-      event.preventDefault();
-      rows[
-        event.key === "j" ? Math.min(index + 1, rows.length - 1) : Math.max(index - 1, 0)
-      ]?.focus();
-    } else if (event.key === "Escape" && expanded.has(id)) {
-      event.preventDefault();
-      toggle(id, false);
-    } else if (event.key === "c") {
-      event.preventDefault();
-      const sha = items.find((d) => d.deliveryId === id)?.summary.headShortSha;
-      if (!sha) {
-        note("This event has no commit SHA to copy");
-        return;
-      }
-      void copyText(sha).then((ok) =>
-        note(ok ? `Copied ${sha}` : "Copying isn’t allowed in this browser"),
-      );
-    }
   }
 
   return (
@@ -222,8 +181,7 @@ export function ActivityPage() {
       <DeliveryListHead />
       <ol
         ref={listRef}
-        aria-label="Deliveries"
-        onKeyDown={onListKey}
+        aria-label="Events"
         className={`border-t border-ink md:border-t-0 ${arriving ? "arrive" : ""}`}
       >
         {items.map((d) => (
@@ -257,13 +215,6 @@ export function ActivityPage() {
           <ErrorLine error={deliveries.error} onRetry={() => void deliveries.fetchNextPage()} />
         </div>
       ) : null}
-      <p className="mt-6 hidden text-[12px] text-mu md:block">
-        On a row: <kbd>j</kbd> <kbd>k</kbd> move · <kbd>Enter</kbd> expand · <kbd>c</kbd> copy
-        commit SHA · <kbd>Esc</kbd> collapse
-        <span role="status" className="ml-3 text-ink">
-          {keyNote}
-        </span>
-      </p>
     </Shell>
   );
 }
@@ -282,14 +233,21 @@ function DeliveryRow({
   freshIndex: number;
   onToggle: () => void;
 }) {
-  const status = deliveryStatus(delivery.status);
+  const { summary } = delivery;
+  const failed = delivery.status === "failed";
+  const { what, amount } = describeEvent(summary);
+  const EventIcon = summary.eventType === "pull_request" ? GitPullRequestIcon : GitCommitIcon;
   const detailsId = `delivery-${delivery.deliveryId}`;
-  const fields = detailFields(delivery);
-  const failedCause =
-    delivery.status === "failed" ? delivery.errorMessage?.split("\n")[0]?.trim() : undefined;
+  // The stored, already-masked reason matters more than the title when nothing was sent.
+  const note = failed ? delivery.errorMessage?.trim() : summary.title;
+  // A closed row keeps to one line per text; opening it shows each in full.
+  const fit = open ? "wrap-anywhere" : "truncate";
   return (
     <li
-      className={`border-b border-ru ${freshIndex >= 0 ? "ink-in" : ""}`}
+      data-expanded={open || undefined}
+      className={`row-bar border-b border-l-3 border-b-ru border-l-transparent ${open ? "bg-sf" : ""} ${
+        freshIndex >= 0 ? "ink-in" : ""
+      }`}
       style={freshIndex >= 0 ? ({ "--i": freshIndex } as CSSProperties) : undefined}
     >
       <button
@@ -298,102 +256,126 @@ function DeliveryRow({
         aria-expanded={open}
         aria-controls={detailsId}
         data-row-toggle={delivery.deliveryId}
-        data-expanded={open || undefined}
-        className={`row-bar active:bg-sf ${DELIVERY_GRID}`}
+        // The focus ring stays inside the row, clear of the bar and the rules.
+        className={`-outline-offset-2 active:bg-sf ${DELIVERY_ROW}`}
       >
         <time
           dateTime={delivery.receivedAt}
           title={formatUtc(delivery.receivedAt)}
-          className="text-right font-mono text-[12px] text-mu [grid-area:time] md:text-left"
+          className="justify-self-end whitespace-nowrap text-[13px] text-mu [grid-area:time] md:justify-self-start"
         >
           {formatRelative(delivery.receivedAt, now)}
         </time>
-        <span className="font-mono text-[12px] text-mu [grid-area:id]">
-          {delivery.deliveryId.slice(0, SHORT_ID)}
+        <span className="flex min-w-0 items-baseline gap-2 [grid-area:event]">
+          <EventIcon size={16} className="mt-0.75 shrink-0 self-start text-mu" />
+          <span className="min-w-0 flex-1">
+            {what}
+            {amount ? <span className="text-mu"> · {amount}</span> : null}
+            {note ? (
+              <span
+                className={`block text-[13px] ${failed ? "text-er" : "text-mu"} ${
+                  open ? "whitespace-pre-line" : ""
+                } ${fit}`}
+              >
+                {open ? note : note.split("\n")[0]}
+              </span>
+            ) : null}
+          </span>
         </span>
-        <span className="truncate font-mono text-[12px] text-mu [grid-area:repo] before:content-['·_'] md:text-ink md:before:content-none">
-          {delivery.summary.repoFullName}
+        <span className={`font-mono text-[12px] [grid-area:repo] ${fit}`}>
+          {summary.repoFullName}
         </span>
-        <span className="min-w-0 font-mono text-[12px] [grid-area:event]">
-          {describeEvent(delivery.summary)}
-          {/* From md up a failed row carries its cause, so failures can be
-              scanned without opening each one. The text is the stored,
-              already-masked error; the detail shows it in full. */}
-          {failedCause ? (
-            <span className="hidden truncate font-sans text-er md:block">{failedCause}</span>
-          ) : null}
+        <span className="hidden font-mono text-[12px] [grid-area:ref] md:block">
+          {eventReference(summary)}
         </span>
-        <span className="[grid-area:status]">
-          <StatusMark {...status} />
+        <span className={`hidden font-mono text-[12px] [grid-area:branch] xl:block ${fit}`}>
+          {summary.branch}
+        </span>
+        <span className="justify-self-end [grid-area:status] md:justify-self-start">
+          <StatusMark {...deliveryStatus(delivery.status)} />
         </span>
       </button>
       <div id={detailsId} className="expand" data-open={open || undefined} inert={!open}>
         <div>
-          <dl
-            className={`mb-3 grid grid-cols-[110px_1fr] gap-x-4 gap-y-1.5 border-l-3 bg-sf px-4 py-3 text-[13px] ${
-              delivery.status === "failed" ? "border-l-er" : "border-l-ac"
-            }`}
-          >
-            {fields.map((field, i) => (
-              <Detail key={field.label} index={i} {...field} />
-            ))}
-          </dl>
+          <DeliveryDetails delivery={delivery} />
         </div>
       </div>
     </li>
   );
 }
 
-interface DetailField {
-  label: string;
-  value: string;
-  mono?: boolean;
-  error?: boolean;
-  /** Accessible name for a copy action; only for non-secret identifiers. */
-  copy?: string;
-}
-
-function detailFields(d: DeliveryDto): DetailField[] {
-  const s = d.summary;
-  const fields: DetailField[] = [
-    { label: "Delivery ID", value: d.deliveryId, mono: true, copy: "Copy delivery ID" },
-    { label: "Event", value: s.eventType, mono: true },
+/** What the row itself has no room for. */
+function DeliveryDetails({ delivery }: { delivery: DeliveryDto }) {
+  const { summary } = delivery;
+  const failed = delivery.status === "failed";
+  const link = eventLink(summary);
+  const fields: { label: string; value: ReactNode; className?: string }[] = [
+    { label: "Received", value: <ExactTime iso={delivery.receivedAt} /> },
   ];
-  if (s.branch) fields.push({ label: "Branch", value: s.branch, mono: true });
-  if (s.headShortSha)
+  if (delivery.processedAt) {
     fields.push({
-      label: "Head commit",
-      value: s.headShortSha,
-      mono: true,
-      copy: "Copy commit SHA",
+      label: failed ? "Last tried" : "Sent",
+      value: <ExactTime iso={delivery.processedAt} />,
     });
-  if (s.commitCount !== undefined) fields.push({ label: "Commits", value: String(s.commitCount) });
-  if (s.prNumber !== undefined)
-    fields.push({ label: "Pull request", value: `#${s.prNumber}`, mono: true });
-  if (s.action) fields.push({ label: "Action", value: s.action, mono: true });
-  fields.push({ label: "Received", value: formatTime(d.receivedAt), mono: true });
-  if (d.processedAt)
-    fields.push({ label: "Processed", value: formatTime(d.processedAt), mono: true });
-  if (d.errorMessage) fields.push({ label: "Error", value: d.errorMessage, error: true });
-  return fields;
+  }
+  // A failed row shows the reason where others show the title.
+  if (failed && summary.title) fields.push({ label: "Title", value: summary.title });
+  if (summary.branch) {
+    fields.push({
+      label: "Branch",
+      value: <span className="font-mono text-[12px]">{summary.branch}</span>,
+      className: "xl:hidden",
+    });
+  }
+  fields.push({
+    label: "Delivery ID",
+    value: (
+      <>
+        <span className="mr-2.5 font-mono text-[12px]">{delivery.deliveryId}</span>
+        <CopyButton value={delivery.deliveryId} label="Copy delivery ID" />
+        <span className="block text-mu">Include this ID if you ask for help.</span>
+      </>
+    ),
+  });
+  return (
+    <div className={`pb-1 pt-1.5 text-[13px] sm:pb-4 ${DELIVERY_DETAIL_INSET}`}>
+      <dl className="grid grid-cols-[88px_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 sm:grid-cols-[110px_minmax(0,1fr)]">
+        {fields.map(({ label, value, className = "" }, i) => {
+          const step = { "--i": i } as CSSProperties;
+          return (
+            <Fragment key={label}>
+              <dt className={`settle label ${className}`} style={step}>
+                {label}
+              </dt>
+              <dd className={`settle wrap-anywhere ${className}`} style={step}>
+                {value}
+              </dd>
+            </Fragment>
+          );
+        })}
+      </dl>
+      {link ? (
+        <a
+          href={link.href}
+          target="_blank"
+          rel="noreferrer"
+          className="settle text-action tap-target sm:mt-3"
+          style={{ "--i": fields.length } as CSSProperties}
+        >
+          <span>
+            {link.label} on GitHub <span aria-hidden="true">↗</span>
+            <span className="sr-only">(opens in a new tab)</span>
+          </span>
+        </a>
+      ) : null}
+    </div>
+  );
 }
 
-function Detail({ label, value, mono, error, copy, index }: DetailField & { index: number }) {
-  const step = { "--i": index } as CSSProperties;
+function ExactTime({ iso }: { iso: string }) {
   return (
-    <>
-      <dt className="settle label self-center" style={step}>
-        {label}
-      </dt>
-      <dd
-        className={`settle flex flex-wrap items-center gap-x-3 break-all ${mono ? "font-mono text-[12px]" : ""} ${
-          error ? "text-er" : ""
-        }`}
-        style={step}
-      >
-        <span>{value}</span>
-        {copy ? <CopyButton value={value} label={copy} /> : null}
-      </dd>
-    </>
+    <time dateTime={iso} title={formatUtc(iso)}>
+      {formatExactTime(iso)}
+    </time>
   );
 }

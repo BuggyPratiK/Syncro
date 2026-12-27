@@ -120,14 +120,18 @@ describe("confirmed writes", () => {
 });
 
 describe("destination block", () => {
-  it("shows Send test disabled with its reason, and the planned providers", async () => {
+  it("offers only actions that work, and names the planned providers", async () => {
     renderApp({ path: "/destinations" });
-    const sendTest = await screen.findByRole("button", { name: "Send test" });
-    expect(sendTest).toHaveAttribute("aria-disabled", "true");
-    expect(sendTest).toHaveAccessibleDescription("Not available yet");
-    const planned = screen.getByRole("region", { name: "Planned providers" });
-    expect(within(planned).getByText("Slack · planned")).toBeInTheDocument();
-    expect(within(planned).getByText("Telegram · planned")).toBeInTheDocument();
+    const block = await screen.findByRole("region", { name: "core-commits" });
+    const actions = within(block).getAllByRole("button");
+    expect(actions.map((b) => b.textContent)).toEqual([
+      "Rename",
+      "Replace URL",
+      "Deactivate",
+      "Choose repositories",
+    ]);
+    for (const action of actions) expect(action).toBeEnabled();
+    expect(screen.getByText("Slack and Telegram are planned.")).toBeInTheDocument();
   });
 
   it("replaces the URL in a sheet on phones and returns focus on Esc", async () => {

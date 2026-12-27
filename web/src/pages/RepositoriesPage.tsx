@@ -9,6 +9,9 @@
  * back to the row's Edit button on close. A pointer click anywhere on a row
  * opens it too; keyboard users reach the same action through Edit, so the
  * row adds no extra tab stop.
+ *
+ * An active repository that sends nothing says so in its row and offers the
+ * fix there (MissingDestination).
  */
 
 import {
@@ -29,13 +32,13 @@ import {
   type MouseEvent,
   type RefObject,
 } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useApi } from "../api/api-context";
 import { ApiError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
-import { BellSlashMark, PlusIcon, PulseMark } from "../components/icons";
+import { PlusIcon, PulseMark } from "../components/icons";
 import { RepositoriesSkeleton, RepoTableHead, ReservedLine } from "../components/loading";
 import { Shell } from "../components/Shell";
 import { StatusMark } from "../components/StatusMark";
@@ -50,21 +53,24 @@ import {
   SuccessLine,
 } from "../components/ui";
 import { Wordmark } from "../components/Wordmark";
+import { MissingDestination } from "../features/MissingDestination";
+import { notSending, type NotSendingReason } from "../lib/not-sending";
 import { repoStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
 import { useLoading } from "../lib/use-loading";
 import { useSeal } from "../lib/use-seal";
-import { SM_UP, useMediaQuery } from "../lib/use-media-query";
+import { MD_UP, SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { PATHS } from "../paths";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
+import { ADD_DESTINATION_STATE } from "./destinations-state";
+import { repositoryToEdit } from "./repositories-state";
 
 /** Room for the page's opening sentence while its numbers load. */
 export function RepositoriesIntroSpace() {
   return (
     <ReservedLine>
-      0 of {WORKSPACE_LIMITS.activeRepos} active repositories. Paused repositories don’t count toward
-      the limit.
+      0 of {WORKSPACE_LIMITS.activeRepos} active.
     </ReservedLine>
   );
 }
@@ -76,10 +82,17 @@ export function RepositoriesPage() {
   const destinations = useDestinations(workspaceId);
   const { loading, arriving } = useLoading(repos.isPending || destinations.isPending);
   const wide = useMediaQuery(SM_UP);
+  const hasDestinationColumn = useMediaQuery(MD_UP);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const askedToEdit = repositoryToEdit(location.state);
   // selectedId: the open panel. panelId: what the panel shows, kept while
   // the phone sheet animates out. session: remounts the form on every open.
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panelId, setPanelId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(askedToEdit);
+  const [panelId, setPanelId] = useState<string | null>(askedToEdit);
+  useEffect(() => {
+    if (askedToEdit) void navigate(location.pathname, { replace: true, state: null });
+  }, [askedToEdit, navigate, location.pathname]);
   const [session, setSession] = useState(0);
   const [panelDirty, setPanelDirty] = useState(false);
   const guard = useDiscardGuard(selectedId !== null && panelDirty);
@@ -87,25 +100,25 @@ export function RepositoriesPage() {
   const returnTo = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const { seal, mark: markSealed, clear: clearSeal } = useSeal();
   // The repository whose confirmed save just stopped it sending: its bell's
   // slash draws once.
   const [silenced, setSilenced] = useState<string | null>(null);
   const clearSaved = useCallback(() => {
-    setSaved(false);
+    setSaved(null);
     setSilenced(null);
     clearSeal();
   }, [clearSeal]);
 
   function openPanel(repoId: string) {
-    returnTo.current = editButtons.current.get(repoId) ?? null;
     setSelectedId(repoId);
     setPanelId(repoId);
     setSession((n) => n + 1);
     setPanelDirty(false);
   }
   function closePanel() {
+    returnTo.current = editButtons.current.get(selectedId ?? "") ?? null;
     setSelectedId(null);
     setPanelDirty(false);
   }
@@ -119,10 +132,10 @@ export function RepositoriesPage() {
     wasOpen.current = selectedId !== null;
   }, [selectedId, wide]);
 
-  const silentCount =
-    repos.data && destinations.data
-      ? repos.data.filter((r) => notSending(r.isActive, r.destinationId, destinations.data)).length
-      : 0;
+  const activeCount = repos.data?.filter((r) => r.isActive).length ?? 0;
+  const silentReasons = (repos.data ?? [])
+    .map((r) => (destinations.data ? notSending(r, destinations.data) : null))
+    .filter((reason) => reason !== null);
 
   const header = (
     <PageHeader
@@ -139,21 +152,18 @@ export function RepositoriesPage() {
       {repos.isPending ? <RepositoriesIntroSpace /> : null}
       {repos.data ? (
         <p className="mt-2 text-[13px] text-mu">
-          {repos.data.filter((r) => r.isActive).length} of {WORKSPACE_LIMITS.activeRepos} active
-          repositories. Paused repositories don’t count toward the limit.
-          {silentCount > 0 ? (
-            <span className="text-wa">
-              {" "}
-              {silentCount === 1
-                ? "1 active repository sends nothing: give it an active destination."
-                : `${silentCount} active repositories send nothing: give them an active destination.`}
-            </span>
+          {activeCount} of {WORKSPACE_LIMITS.activeRepos} active.
+          {activeCount >= WORKSPACE_LIMITS.activeRepos
+            ? " That’s the maximum: pause one to add another."
+            : null}
+          {silentReasons.length > 0 ? (
+            <span className="text-wa"> {silentNotice(silentReasons)}</span>
           ) : null}
         </p>
       ) : null}
       {saved ? (
         <div className="mt-3">
-          <SuccessLine message="Saved" onDone={clearSaved} />
+          <SuccessLine message={saved} onDone={clearSaved} />
         </div>
       ) : null}
     </PageHeader>
@@ -212,12 +222,12 @@ export function RepositoriesPage() {
       repo={panelRepo}
       destinations={destinations.data}
       canWrite={canWrite}
-      activeCount={repos.data.filter((r) => r.isActive).length}
+      activeCount={activeCount}
       onCancel={closePanel}
       onRequestClose={() => guard.attempt(closePanel)}
       onDirtyChange={setPanelDirty}
       onSaved={(statusChanged, stoppedSending) => {
-        setSaved(true);
+        setSaved("Saved");
         setSilenced(stoppedSending ? panelRepo.repoId : null);
         markSealed(panelRepo.repoId, statusChanged);
         closePanel();
@@ -238,12 +248,24 @@ export function RepositoriesPage() {
                 const destination = repo.destinationId ? byId.get(repo.destinationId) : undefined;
                 const isSelected = repo.repoId === selectedId;
                 const sealed = seal?.id === repo.repoId ? seal : null;
-                const silent = notSending(repo.isActive, repo.destinationId, destinations.data);
-                const silentNote = silent ? (
-                  <NotSending
+                const silent = notSending(repo, destinations.data);
+                const missing = silent ? (
+                  <MissingDestination
                     key={sealed ? `slash-${sealed.n}` : "rest"}
+                    workspaceId={workspaceId}
+                    repo={repo}
                     reason={silent}
+                    destinations={destinations.data}
+                    // While its editor is open, the destination is set there.
+                    canFix={canWrite && !isSelected}
                     drawn={sealed !== null && silenced === repo.repoId}
+                    onFixed={(message) => {
+                      setSaved(message);
+                      setSilenced(null);
+                      markSealed(repo.repoId, false);
+                      // The control that was used is gone from the row.
+                      editButtons.current.get(repo.repoId)?.focus();
+                    }}
                   />
                 ) : null;
                 const toggle = () =>
@@ -259,7 +281,7 @@ export function RepositoriesPage() {
                 return (
                   <tr
                     key={repo.repoId}
-                    className={`cursor-pointer border-b border-ru align-top transition-colors active:bg-sf ${
+                    className={`cursor-pointer border-b border-ru align-baseline transition-colors active:bg-sf ${
                       isSelected ? "bg-sf" : ""
                     }`}
                     onClick={(event: MouseEvent) => {
@@ -277,34 +299,47 @@ export function RepositoriesPage() {
                       {sealed ? (
                         <span key={sealed.n} aria-hidden="true" className="seal-bar -left-0.75" />
                       ) : null}
-                      <span className="block truncate font-mono text-[12px]">{repo.fullName}</span>
+                      {/* Long names wrap: a table cell grows instead of cutting them off,
+                          which made the page scroll sideways on phones. */}
+                      <span className="block font-mono text-[12px] wrap-anywhere">
+                        {repo.fullName}
+                      </span>
                       <span className="mt-1 block sm:hidden">{mark}</span>
-                      {silentNote ? (
-                        <span className="mt-1 block md:hidden">{silentNote}</span>
-                      ) : null}
+                      {hasDestinationColumn ? null : (
+                        <span className="mt-1 block">
+                          {missing ??
+                            (repo.isActive ? (
+                              <span className="text-[13px]">
+                                <span className="text-mu">Sends to </span>
+                                {destination?.displayName}
+                              </span>
+                            ) : null)}
+                        </span>
+                      )}
                     </td>
                     <td className="hidden py-2.75 pr-3 sm:table-cell">{mark}</td>
                     <td className="hidden py-2.75 pr-3 font-mono text-[12px] xl:table-cell">
                       {repo.watchedBranch}
                     </td>
                     <td className="hidden py-2.75 pr-3 md:table-cell">
-                      {silent === "none" ? (
-                        silentNote
-                      ) : (
-                        <>
-                          <DestinationName destination={destination} hideState={silent !== null} />
-                          {silentNote ? <span className="mt-1 block">{silentNote}</span> : null}
-                        </>
-                      )}
+                      {silent !== "none" ? (
+                        <DestinationName destination={destination} hideState={silent !== null} />
+                      ) : null}
+                      {hasDestinationColumn && missing ? (
+                        <span className={silent === "none" ? undefined : "mt-1 block"}>
+                          {missing}
+                        </span>
+                      ) : null}
                     </td>
-                    <td className="py-2.75 text-right">
+                    <td className="py-2.75 pr-3 text-right">
                       <button
                         type="button"
                         ref={(el) => {
                           if (el) editButtons.current.set(repo.repoId, el);
                           else editButtons.current.delete(repo.repoId);
                         }}
-                        className="text-action tap-target"
+                        // On the name's line; the invisible hit area reaches 44px on phones.
+                        className="text-action hit-area inline-flex min-h-6 items-center text-[13px] [--hit-x:-8px] [--hit-y:-10px] sm:[--hit-y:0px]"
                         onClick={toggle}
                         aria-expanded={isSelected}
                       >
@@ -333,7 +368,7 @@ export function RepositoriesPage() {
       {!wide ? (
         <Dialog
           variant="sheet"
-          open={selectedId !== null}
+          open={selectedId !== null && panel !== null}
           onRequestClose={() => guard.attempt(closePanel)}
           labelledBy={headingId}
           initialFocus={headingRef}
@@ -349,31 +384,12 @@ export function RepositoriesPage() {
   );
 }
 
-/**
- * Why an active repository sends nothing: it has no destination, or its
- * destination is inactive. Null when it sends, or when it is paused (the
- * Paused status already says so).
- */
-function notSending(
-  isActive: boolean,
-  destinationId: string | null | undefined,
-  destinations: DestinationDto[],
-): "none" | "inactive" | null {
-  if (!isActive) return null;
-  const destination = destinationId
-    ? destinations.find((d) => d.destinationId === destinationId)
-    : undefined;
-  if (!destination) return "none";
-  return destination.status === "active" ? null : "inactive";
-}
-
-function NotSending({ reason, drawn }: { reason: "none" | "inactive"; drawn: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-wa">
-      <BellSlashMark drawn={drawn} />
-      {reason === "none" ? "Not sending · no destination" : "Not sending · destination inactive"}
-    </span>
-  );
+/** Counts the active repositories that send nothing. The fix is in their rows. */
+function silentNotice(reasons: NotSendingReason[]): string {
+  const what = reasons.every((r) => r === "none") ? "no destination" : "no active destination";
+  return reasons.length === 1
+    ? `1 active repository isn’t sending because it has ${what}.`
+    : `${reasons.length} active repositories aren’t sending because they have ${what}.`;
 }
 
 function DestinationName({
@@ -381,7 +397,7 @@ function DestinationName({
   hideState = false,
 }: {
   destination: DestinationDto | undefined;
-  /** The not-sending note below already explains an inactive destination. */
+  /** The note below already explains an inactive destination. */
   hideState?: boolean;
 }) {
   if (!destination) return <span className="text-[13px] text-mu">No destination</span>;
@@ -467,8 +483,8 @@ function EditPanel({
     const result = await action.run(() => api.updateRepo(workspaceId, repo.repoId, patch));
     if (result.ok) {
       await invalidate();
-      const wasSilent = notSending(repo.isActive, repo.destinationId, destinations) !== null;
-      const nowSilent = notSending(isActive, destination || null, destinations) !== null;
+      const wasSilent = notSending(repo, destinations) !== null;
+      const nowSilent = notSending({ isActive, destinationId: destination || undefined }, destinations) !== null;
       onSaved(patch.isActive !== undefined, nowSilent && !wasSilent);
     }
   }
@@ -584,6 +600,14 @@ function EditPanel({
             ))}
           </Select>
         </Field>
+        {canWrite && choices.length === 0 ? (
+          <p className="text-[13px]">
+            You have no active destination yet.{" "}
+            <Link className="text-action" to={PATHS.destinations} state={ADD_DESTINATION_STATE}>
+              Add a destination
+            </Link>
+          </p>
+        ) : null}
 
         {action.error && !branchError ? <ErrorLine error={action.error} /> : null}
         {!canWrite ? (

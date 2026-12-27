@@ -1,7 +1,7 @@
 ---
 title: Quick start
 description: From signing in to the first message in Discord, in five steps.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 ## Before you start
@@ -31,7 +31,7 @@ When Syncro says **You’re set up**, it is running. You can close the page and 
 
 1. Push a small commit to the watched branch.
 2. Look at the Discord channel. The message normally arrives within seconds.
-3. Open [Activity](/activity) in Syncro. The push is listed there as **Processed**.
+3. Open [Activity](/activity) in Syncro. The push is listed there as **Sent**.
 
 Events from before you finished the setup are not posted.
 

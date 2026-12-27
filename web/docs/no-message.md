@@ -1,7 +1,7 @@
 ---
 title: Nothing appears in Discord
 description: Find out why a push or pull request did not reach your channel, starting from the Activity page.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 Open [Activity](/activity) and choose **Refresh**. Look for your push or pull request. What you see there tells you where to look next.
@@ -21,7 +21,7 @@ If all of that is right, wait a little and refresh. If GitHub could not reach Sy
 
 ## It says Failed
 
-Open the row and read **Error**.
+The reason is in the row, below what happened. Open the row to read all of it.
 
 **If it starts with “Not sent”**, the reason is final. Fix the cause, and the next event is posted. This one is not sent later.
 
@@ -36,11 +36,11 @@ Open the row and read **Error**.
 | Not sent: Discord refused the message | Check in Discord that the webhook and its channel still exist. If they do, [write to us](mailto:syncro-relay-support@googlegroups.com) with the numbers in brackets |
 | Not sent: something went wrong while sending the message | [Write to us](mailto:syncro-relay-support@googlegroups.com). This is a fault in Syncro |
 
-**Anything else is temporary**, for example “Discord did not accept the message (temporary problem)”. Syncro [tries again by itself](retries.md#later) for up to a day. You don’t have to do anything. If the message gets through, the row changes to **Processed**.
+**Anything else is temporary**, for example “Discord did not accept the message (temporary problem)”. Syncro [tries again by itself](retries.md#later) for up to a day. You don’t have to do anything. If the message gets through, the row changes to **Sent**.
 
-## It says Processed, but the channel is empty
+## It says Sent, but the channel is empty
 
-Processed means that Discord accepted the message. So it was posted, but not where you are looking, or you can’t see it.
+Sent means that Discord accepted the message. So it was posted, but not where you are looking, or you can’t see it.
 
 - **Another channel.** A webhook’s channel can be changed in Discord. Open **Server Settings**, **Integrations**, **Webhooks** and look at the channel of this webhook.
 - **Another destination.** Open [Repositories](/repositories) and check which destination the repository uses.

@@ -63,6 +63,8 @@ function fakeUuid(): string {
 export interface FixtureOptions {
   /** Start with a finished setup (repositories, a destination and activity). */
   seeded?: boolean;
+  /** With `seeded`: more repositories and a second destination, to see the lists full. */
+  crowded?: boolean;
   /** Artificial delay per call, to see loading states. */
   latencyMs?: number;
   now?: () => number;
@@ -133,17 +135,71 @@ export function createFixtureApi(options: FixtureOptions = {}): FixtureApi {
         updatedAt: iso(-84_000_000),
       },
     );
+    if (options.crowded) {
+      const second: DestinationDto = {
+        ...dest,
+        destinationId: fakeUuid(),
+        displayName: "team-alerts",
+        webhookUrlMasked: "discord.com/api/webhooks/9876543210/••••",
+      };
+      destinations.push(second);
+      const names = [
+        "admin",
+        "billing",
+        "design-system",
+        "docs-site",
+        "import-worker",
+        "infrastructure",
+        "mobile",
+        "notes",
+        "playground",
+        "search-indexer-and-ranking-service",
+      ];
+      names.forEach((name, i) => {
+        repos.push({
+          repoId: String(510 + i),
+          fullName: `octo-dev/${name}`,
+          installationId: "1001",
+          watchedBranch: "main",
+          isActive: name !== "playground",
+          ...(name === "notes" ? {} : { destinationId: (name === "mobile" ? second : dest).destinationId }),
+          createdAt: iso(-83_000_000),
+          updatedAt: iso(-83_000_000),
+        });
+      });
+    }
+    const titles = [
+      "Keep people signed in after a deploy",
+      "Add image upload",
+      "Fix the header overlapping the menu on phones when the page is scrolled and the address bar is hidden",
+      "Update the project list",
+    ];
+    const pullActions = [{ action: "closed", merged: true }, { action: "opened" }, { action: "closed", merged: false }];
     for (let i = 0; i < 30; i++) {
       const push = i % 3 !== 1;
+      const failed = i % 7 === 3;
       deliveries.push({
         deliveryId: `d0000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
-        status: i % 7 === 3 ? "failed" : "processed",
+        status: failed ? "failed" : "processed",
         receivedAt: iso(-i * 3_600_000),
         processedAt: iso(-i * 3_600_000 + 900),
-        summary: push
-          ? { repoFullName: "octo-dev/api", eventType: "push", branch: "main", commitCount: (i % 4) + 1, headShortSha: `a1b2c${String(i).padStart(2, "0")}` }
-          : { repoFullName: "octo-dev/api", eventType: "pull_request", action: "opened", prNumber: 40 + i },
-        ...(i % 7 === 3 ? { errorMessage: "Commit enrichment timed out" } : {}),
+        summary: {
+          repoFullName: "octo-dev/api",
+          branch: "main",
+          ...(push
+            ? { eventType: "push", commitCount: (i % 4) + 1, headShortSha: `a1b2c${String(i).padStart(2, "0")}` }
+            : { eventType: "pull_request", prNumber: 40 + i, ...pullActions[Math.floor(i / 3) % pullActions.length]! }),
+          // Events recorded before titles were stored have none.
+          ...(i < 20 ? { title: titles[i % titles.length]! } : {}),
+        },
+        ...(failed
+          ? {
+              errorMessage:
+                i % 2 === 1
+                  ? "Not sent: this repository has no Discord destination"
+                  : "Discord did not accept the message (temporary problem, status 503)",
+            }
+          : {}),
       });
     }
   }

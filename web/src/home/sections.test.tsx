@@ -30,6 +30,11 @@ async function open() {
   return { user, ...view };
 }
 
+function activityRow(time: string): HTMLElement {
+  const rows = within(screen.getByRole("list", { name: "Example: recorded deliveries" })).getAllByRole("listitem");
+  return rows.find((row) => within(row).queryByText(time))!;
+}
+
 describe("the visitor's push", () => {
   it("reaches the film, the channel and the Activity rows", async () => {
     const { user } = await open();
@@ -38,7 +43,7 @@ describe("the visitor's push", () => {
     expect(film.push).toHaveBeenCalledTimes(1);
     const channel = screen.getByRole("tabpanel", { name: "A push" });
     expect(within(channel).getByText(sha).closest("li")).toHaveTextContent(`${sha} fix the login`);
-    expect(screen.getByText(`push main ${sha} 1 commit`)).toBeInTheDocument();
+    expect(activityRow("02:14")).toHaveTextContent(`Push · 1 commit ${sha}`);
     expect(screen.getByText("Your push has been in the channel since 02:14.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "skip to 09:00" }));
     expect(film.skip).toHaveBeenCalledTimes(1);
@@ -54,7 +59,7 @@ describe("the visitor's push", () => {
     const { user } = await open();
     await user.click(screen.getByRole("button", { name: "Push" }));
     expect(film.push).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(`push main ${SAMPLE.sha} 1 commit`)).toBeInTheDocument();
+    expect(activityRow("02:14")).toHaveTextContent(`Push · 1 commit ${SAMPLE.sha}`);
   });
 
   it("shows what is typed as text, never as markup", async () => {
@@ -219,6 +224,7 @@ describe("Activity rows", () => {
     expect(rows).toHaveLength(4);
     const failed = rows.filter((r) => within(r).queryByText("Failed"));
     expect(failed).toHaveLength(1);
+    expect(activityRow("08:44")).toHaveTextContent("Pull request merged #41");
     expect(failed[0]).toHaveTextContent("Discord did not accept the message (temporary problem, status 503)");
     expect(screen.getByText("Sample rows from the Activity screen.")).toBeInTheDocument();
   });

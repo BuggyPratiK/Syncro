@@ -1,6 +1,5 @@
 /**
- * Copies a non-secret identifier (a delivery ID or commit SHA) to the
- * clipboard. Never use it for webhook URLs, masked or not.
+ * Copies a non-secret identifier, such as a delivery ID, to the clipboard. Never use it for webhook URLs, masked or not.
  *
  * "Copy", "Copied" and "Couldn't copy" share one grid cell, so the button
  * keeps the width of the longest label and nothing around it moves. The
@@ -37,7 +36,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       <button
         type="button"
         // 24px tall in the row; the invisible hit area reaches 44px on phones.
-        className="text-action hit-area inline-grid min-h-6 items-center font-sans text-[12px] [--hit-y:-12px] sm:[--hit-y:-4px]"
+        className="text-action hit-area inline-grid min-h-6 items-center justify-items-start font-sans text-[12px] [--hit-y:-12px] sm:[--hit-y:-4px]"
         aria-label={label}
         onClick={() => void copy()}
       >
