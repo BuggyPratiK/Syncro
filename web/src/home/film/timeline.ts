@@ -10,22 +10,22 @@ import { NINE, PUSHED } from "../times";
  */
 export const FILM = 8;
 /** Screens of scroll the film takes. The height of .film in home.css is this plus one screen. */
-export const FILM_SCREENS = 5.6;
+export const FILM_SCREENS = 7.7;
 /**
- * Screens of scroll to film clock. The captions take a little over half a screen
- * each. The night runs at an even speed, so that the hours pass alike, and rests
- * for a moment at 09:00.
+ * Screens of scroll to film clock. The captions take most of a screen each, so
+ * that one swipe on a touchpad does not carry past them. The night runs at an even
+ * speed, so that the hours pass alike, and rests for a moment at 09:00.
  */
 export const PACE: Key[] = [
   [-1, 0],
   [0, 1],
-  [2.25, 5],
+  [3.4, 5],
   // The last step is longer: the slip opens in it.
-  [3.1, 6],
-  [3.85, 7],
-  [4.6, 8],
-  [5.2, 8.75],
-  [5.45, 1 + FILM],
+  [4.6, 6],
+  [5.5, 7],
+  [6.4, 8],
+  [7.1, 8.75],
+  [7.4, 1 + FILM],
   [FILM_SCREENS, 1 + FILM],
 ];
 /* tau, turn, height, distance, lens, shift x, shift y, follow. The turn only ever grows, so the shot never doubles back. */
@@ -54,6 +54,8 @@ export const MARK_UNTIL = 9.75;
 export const WORD_FROM = 10.9;
 /** Where the posted slip opens and shows the message inside. */
 export const OPEN = [5.3, 5.62] as const;
+/** Screens of scroll into the close at which the timeline ends. The height of .close in home.css is this plus 1.2 screens. */
+export const CLOSE_SCREENS = 0.8;
 /** While the sun goes down behind it, the word comes up. */
 export const RISE = [11.4, 11.84] as const;
 /* On a phone the caption, the slip, the mark and the clock stack, so the mark keeps below the first two. */

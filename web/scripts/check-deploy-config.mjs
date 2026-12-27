@@ -113,7 +113,10 @@ export function checkVercelConfig(config, env = {}) {
     if (prodHost !== otherHost) problems.push("the production and preview host conditions must name the same host");
     const redirects = config.redirects ?? [];
     const from = redirects[0]?.has?.find((c) => c.type === "host")?.value;
-    const toProduction = from && from !== prodHost && redirects[0].destination === `https://${prodHost}/:path*`;
+    // Vercel's "/:path*" does not match the bare "/", so the home page would stay on the old address.
+    const everyPath = redirects[0]?.source === "/:path(.*)";
+    const toProduction =
+      from && from !== prodHost && everyPath && redirects[0].destination === `https://${prodHost}/:path*`;
     // A site without a domain of its own lives at its vercel.app address, and has nothing to redirect.
     const wanted = prodHost.endsWith(".vercel.app") ? redirects.length === 0 : redirects.length === 1 && toProduction;
     if (!wanted) problems.push("the only redirect must send the vercel.app address to the production host");

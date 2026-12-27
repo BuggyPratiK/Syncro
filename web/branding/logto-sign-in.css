@@ -17,7 +17,7 @@
  *
  * The Paper and Ink colours are repeated here, because the page cannot read
  * Syncro's CSS variables. Keep them in step with src/styles.css. The picture
- * and the fonts come from the site (public/sign-in.webp, public/fonts);
+ * and the fonts come from the site (public/sign-in.webp, public/hosted, public/fonts);
  * vercel.json lets other origins load the fonts. Without them the page falls
  * back to a plain night colour and the system font.
  */
@@ -83,6 +83,218 @@ body.desktop #app main[class*="main"] {
   body.desktop #app main[class*="main"] {
     align-self: flex-start;
     margin-left: clamp(48px, 7vw, 136px) !important;
+  }
+}
+
+/*
+ * An owl sits on the form's top edge: on the card on desktop, on the edge of the
+ * water on phones. It is the wrapper's ::before, and its blink the ::after, both
+ * placed against main.
+ *
+ * owl-head.webp is a strip of 16 heads, each 104 x 80px: 0 looks at the form,
+ * 8 looks ahead, 14 has its eyes shut, and the ones between are the way there.
+ * 15 is number 0 with its eyes shut, for blinking. The page cannot run a
+ * script, so the owl follows the field that has the focus. A whole-number
+ * --owl makes a transition step from head to head; browsers without @property
+ * change pose at once.
+ */
+@property --owl {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 8;
+}
+@keyframes syncro-blink {
+  0%,
+  41%,
+  43.4%,
+  91%,
+  93.4%,
+  94.4%,
+  96.8%,
+  100% {
+    opacity: 0;
+  }
+  42%,
+  42.4%,
+  92%,
+  92.4%,
+  95.4%,
+  95.8% {
+    opacity: 1;
+  }
+}
+/* The same blink under a second name: changing the name starts it over, so it never falls into a turn. */
+@keyframes syncro-blink-reading {
+  0%,
+  61%,
+  63.4%,
+  100% {
+    opacity: 0;
+  }
+  62%,
+  62.4% {
+    opacity: 1;
+  }
+}
+#app main[class*="main"] {
+  --owl: 8;
+  transition: --owl 380ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+#app main[class*="main"]:has(input:focus) {
+  --owl: 0;
+}
+/* By name, not by type: a shown password is a text field. */
+#app main[class*="main"]:has(input[name*="assword"]:focus) {
+  --owl: 14;
+}
+#app main > div[class*="wrapper"]::before,
+#app main > div[class*="wrapper"]::after {
+  position: absolute;
+  z-index: 1;
+  width: 104px;
+  height: 139px;
+  /* The feet, which stay on the edge when the owl is drawn smaller. */
+  transform-origin: 50% 125px;
+  background:
+    url("https://syncro.pratikdev.me/hosted/owl-head.webp") calc(var(--owl) * -104px) 0 / 1664px 80px no-repeat,
+    url("https://syncro.pratikdev.me/hosted/owl-body.webp") 0 0 / 100% 100% no-repeat;
+  content: "";
+  pointer-events: none;
+}
+#app main > div[class*="wrapper"]::after {
+  background: url("https://syncro.pratikdev.me/hosted/owl-head.webp") -1144px 0 / 1664px 80px no-repeat;
+  opacity: 0;
+  animation: syncro-blink 11s linear infinite;
+}
+#app main:has(input:focus) > div[class*="wrapper"]::after {
+  background-position-x: -1560px;
+  animation: syncro-blink-reading 7s linear infinite;
+}
+#app main:has(input[name*="assword"]:focus) > div[class*="wrapper"]::after {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app main[class*="main"] {
+    transition: none;
+  }
+  #app main > div[class*="wrapper"]::after {
+    animation: none !important;
+  }
+}
+
+/*
+ * Desktop: the card hangs in night fog, thick behind it (main::before) and thin
+ * in front of it and the owl (main::after). The numbers place each picture
+ * against the card's edges; the card is always 440px wide.
+ */
+@keyframes syncro-drift {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(9px);
+  }
+}
+body.desktop #app main[class*="main"] {
+  overflow: visible !important;
+}
+body.desktop #app main > div[class*="wrapper"]::before,
+body.desktop #app main > div[class*="wrapper"]::after {
+  top: -125px;
+  left: 298px;
+}
+body.desktop #app main[class*="main"]::before,
+body.desktop #app main[class*="main"]::after {
+  position: absolute;
+  inset: -140px -170px -130px -160px;
+  content: "";
+  pointer-events: none;
+  animation: syncro-drift 38s ease-in-out infinite alternate;
+}
+body.desktop #app main[class*="main"]::before {
+  z-index: -1;
+  background:
+    url("https://syncro.pratikdev.me/hosted/fog-top-back.webp") 70px 0 / 700px 280px no-repeat,
+    url("https://syncro.pratikdev.me/hosted/fog-bottom-back.webp") 0 100% / 750px 260px no-repeat;
+}
+body.desktop #app main[class*="main"]::after {
+  z-index: 2;
+  background:
+    url("https://syncro.pratikdev.me/hosted/fog-top-front.webp") 70px 0 / 700px 280px no-repeat,
+    url("https://syncro.pratikdev.me/hosted/fog-bottom-front.webp") 0 100% / 750px 260px no-repeat;
+  animation-direction: alternate-reverse;
+  animation-duration: 29s;
+}
+/* "Powered by Logto" stands on the fog, so it is lighter than Logto's grey in both themes. */
+body.desktop #app div[class*="logto_signature"] {
+  z-index: 3;
+}
+body.desktop #app div[class*="logto_signature"] :is(a, span, svg) {
+  color: #c4c1ba !important;
+  opacity: 1 !important;
+}
+
+/*
+ * The card stays in the middle of the window, but always leaves room for the
+ * owl above and the fog and Logto's line below. Low windows get a tighter card,
+ * and the lowest ones a smaller owl, so laptops need no scrolling.
+ */
+body.desktop #app div[class*="logto_page-container"] {
+  --owl-room: 134px;
+  justify-content: flex-start !important;
+  height: auto !important;
+  min-height: 100% !important;
+  padding-block: 0 !important;
+  /* The fog reaches past the window's edge; that alone must not make the page scroll. */
+  overflow: clip;
+}
+body.desktop #app div[class*="logto_page-container"]::before,
+body.desktop #app div[class*="logto_page-container"]::after {
+  flex: 1 1 0;
+  min-height: var(--owl-room);
+  content: "";
+}
+body.desktop #app div[class*="logto_page-container"]::after {
+  min-height: 60px;
+}
+@media (max-height: 800px) {
+  body.desktop #app main[class*="main"] {
+    padding-block: 8px !important;
+  }
+  body.desktop #app main > div[class*="wrapper"] {
+    padding-block: 14px !important;
+  }
+  /* The tighter card has its last line nearer the edge, so the fog hangs lower. */
+  body.desktop #app main[class*="main"]::before,
+  body.desktop #app main[class*="main"]::after {
+    bottom: -146px;
+  }
+}
+@media (max-height: 724px) {
+  body.desktop #app div[class*="logto_page-container"] {
+    --owl-room: 94px;
+  }
+  body.desktop #app div[class*="logto_page-container"]::after {
+    min-height: 40px;
+  }
+  body.desktop #app main > div[class*="wrapper"] {
+    padding-block: 8px !important;
+  }
+  body.desktop #app div[class*="logto_branding-header"] {
+    margin-bottom: 12px !important;
+  }
+  body.desktop #app div[class*="logto_signature"] {
+    translate: 0 -14px;
+  }
+  body.desktop #app main > div[class*="wrapper"]::before,
+  body.desktop #app main > div[class*="wrapper"]::after {
+    scale: 0.7;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.desktop #app main[class*="main"]::before,
+  body.desktop #app main[class*="main"]::after {
+    animation: none;
   }
 }
 
@@ -222,6 +434,14 @@ body.mobile #app main[class*="main"]::before {
     content: "";
     pointer-events: none;
   }
+}
+/* Between the left trickle and the mark in the picture, so it covers neither. */
+body.mobile #app main > div[class*="wrapper"]::before,
+body.mobile #app main > div[class*="wrapper"]::after {
+  z-index: 2;
+  top: calc(var(--syncro-picture) - 125px);
+  left: calc(38% - 52px);
+  scale: 0.64;
 }
 @media (prefers-reduced-motion: reduce) {
   body.mobile #app main[class*="main"]::before,
