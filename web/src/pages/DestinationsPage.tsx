@@ -19,6 +19,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useApi } from "../api/api-context";
 import { ApiError, describeError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
@@ -48,6 +49,7 @@ import { useLoading } from "../lib/use-loading";
 import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { useSeal, type Seal } from "../lib/use-seal";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
+import { wantsToAddDestination } from "./destinations-state";
 
 /** Room for the page's opening sentence while its numbers load. */
 export function DestinationsIntroSpace() {
@@ -64,7 +66,13 @@ export function DestinationsPage() {
   const destinations = useDestinations(workspaceId);
   const repos = useRepos(workspaceId);
   const { loading, arriving } = useLoading(destinations.isPending || repos.isPending);
-  const [adding, setAdding] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const askedToAdd = canWrite && wantsToAddDestination(location.state);
+  const [adding, setAdding] = useState(askedToAdd);
+  useEffect(() => {
+    if (askedToAdd) void navigate(location.pathname, { replace: true, state: null });
+  }, [askedToAdd, navigate, location.pathname]);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   // The Add destination button is hidden while the form is open; once the
   // form closes (cancelled or saved), focus goes back to it.
