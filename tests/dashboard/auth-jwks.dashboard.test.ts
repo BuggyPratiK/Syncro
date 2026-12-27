@@ -11,7 +11,6 @@ import { createAuthenticator } from "../../src/dashboard/auth";
 it("fetches the configured JWKS URI with a 3-second timeout", () => {
   createAuthenticator({
     issuer: "https://tenant.logto.app/oidc",
-    audience: "https://api.syncro.test",
     clientId: "spaclientid01",
     jwksUri: "https://tenant.logto.app/oidc/jwks",
   });

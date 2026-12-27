@@ -41,4 +41,4 @@ If there is more, the message says so and links to GitHub. Very long names and t
 - **Events per minute:** nothing is lost. The rest are [sent later](retries.md#later).
 - **Changes per minute:** Syncro asks you to wait and says for how long.
 
-If you need more for a real project, [write to us](mailto:pratikmahajan2435@gmail.com) and say what for. Please don’t open several accounts to get around a limit. That is against the [fair use rules](fair-use.md#what-is-not).
+If you need more for a real project, [write to us](mailto:syncro-relay-support@googlegroups.com) and say what for. Please don’t open several accounts to get around a limit. That is against the [fair use rules](fair-use.md#what-is-not).

@@ -1,15 +1,22 @@
 /**
- * Logto access-token verification.
+ * Logto ID-token verification.
+ *
+ * The dashboard and this API are one application, so the API accepts the ID
+ * token issued to the dashboard. Logto signs access tokens as JWTs only for a
+ * registered API resource, which its free plan does not include; without one
+ * they are opaque and cannot be verified here. An API with other clients
+ * should go back to access tokens.
  *
  * A request is authenticated only when its bearer token:
  * - is signed with ES384 (no other algorithm, never `none` or HMAC) by a key
  *   from the tenant's JWKS, fetched with a 3-second timeout;
- * - has exactly the configured issuer and the API's audience;
- * - was issued to the dashboard's client application (`client_id`);
+ * - has exactly the configured issuer;
+ * - was issued to the dashboard's client application and to no other (`aud`,
+ *   and `azp` if present);
  * - has a `sub` in Logto's user-ID format;
  * - is within its validity period, allowing 5 seconds of clock skew;
- * - declares `typ: at+jwt` if it declares a type at all, so an ID token
- *   cannot be used in place of an access token.
+ * - declares `typ: JWT` if it declares a type at all, so that other tokens the
+ *   tenant signs (access tokens, logout tokens) cannot be used in its place.
  *
  * Everything else fails closed. Token problems are `invalid_token`; a JWKS
  * that cannot be fetched or parsed is `jwks_unavailable`, so an outage is not
@@ -21,7 +28,7 @@ import { AUTH } from "../contracts/constants";
 
 export interface AuthConfig {
   issuer: string;
-  audience: string;
+  /** Logto application ID of the dashboard. */
   clientId: string;
   jwksUri: string;
 }
@@ -46,12 +53,9 @@ export class AuthError extends Error {
 
 export type Authenticate = (authorizationHeader: string | undefined) => Promise<AuthenticatedUser>;
 
-/** Upper bound on a token's length; Logto access tokens are far smaller. */
+/** Upper bound on a token's length; Logto ID tokens are far smaller. */
 const MAX_TOKEN_LENGTH = 8192;
 const BEARER = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i;
-
-/** Accepted `typ` header values (compared case-insensitively). */
-const ACCESS_TOKEN_TYPES = new Set(["at+jwt", "application/at+jwt"]);
 
 /**
  * JOSE error codes caused by the token itself. Anything else (a JWKS timeout,
@@ -94,9 +98,9 @@ export function createAuthenticator(config: AuthConfig, keys: JWTVerifyGetKey = 
       const result = await jwtVerify(match[1], keys, {
         algorithms: [...AUTH.allowedAlgorithms],
         issuer: config.issuer,
-        audience: config.audience,
+        audience: config.clientId,
         clockTolerance: AUTH.clockToleranceSeconds,
-        requiredClaims: ["exp", "sub", AUTH.clientIdClaim],
+        requiredClaims: ["exp", "iat", "sub"],
       });
       payload = result.payload;
       typ = result.protectedHeader.typ;
@@ -104,10 +108,12 @@ export function createAuthenticator(config: AuthConfig, keys: JWTVerifyGetKey = 
       throw new AuthError(isTokenError(error) ? "invalid_token" : "jwks_unavailable");
     }
 
-    if (typ !== undefined && (typeof typ !== "string" || !ACCESS_TOKEN_TYPES.has(typ.toLowerCase()))) {
+    if (typ !== undefined && (typeof typ !== "string" || typ.toUpperCase() !== "JWT")) {
       throw new AuthError("invalid_token");
     }
-    if (payload[AUTH.clientIdClaim] !== config.clientId) throw new AuthError("invalid_token");
+    // The library accepts a token that names this application among others.
+    if ([payload.aud].flat().some((audience) => audience !== config.clientId)) throw new AuthError("invalid_token");
+    if (payload.azp !== undefined && payload.azp !== config.clientId) throw new AuthError("invalid_token");
     const sub = payload.sub;
     if (typeof sub !== "string" || !AUTH.subPattern.test(sub)) throw new AuthError("invalid_token");
 

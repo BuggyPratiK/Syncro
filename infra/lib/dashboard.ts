@@ -99,7 +99,6 @@ export interface DashboardApiProps {
   githubAppSlug: string;
   logtoIssuer: string;
   logtoJwksUri: string;
-  apiAudience: string;
   logtoSpaClientId: string;
   /** Exact browser origin of the dashboard; never a wildcard. */
   corsOrigin: string;
@@ -117,7 +116,6 @@ function validate(props: DashboardApiProps): void {
     ["githubAppSlug", /^[a-z0-9][a-z0-9-]{0,99}$/.test(props.githubAppSlug)],
     ["logtoIssuer", HTTPS_URL.test(props.logtoIssuer)],
     ["logtoJwksUri", HTTPS_URL.test(props.logtoJwksUri)],
-    ["apiAudience", props.apiAudience.length >= 1 && props.apiAudience.length <= 256],
     ["logtoSpaClientId", /^[A-Za-z0-9_-]{1,64}$/.test(props.logtoSpaClientId)],
     // Deployed dashboards are https only; localhost is for the local runner, never CDK.
     ["corsOrigin", /^https:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(props.corsOrigin)],
@@ -243,7 +241,6 @@ export class DashboardApi extends Construct {
         GITHUB_APP_SLUG: props.githubAppSlug,
         LOGTO_ISSUER: props.logtoIssuer,
         LOGTO_JWKS_URI: props.logtoJwksUri,
-        API_AUDIENCE: props.apiAudience,
         LOGTO_SPA_CLIENT_ID: props.logtoSpaClientId,
         CORS_ORIGIN: props.corsOrigin,
         ...(props.secretsEpoch ? { SECRETS_EPOCH: props.secretsEpoch } : {}),

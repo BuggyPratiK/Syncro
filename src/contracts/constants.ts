@@ -149,12 +149,10 @@ export const ORG_INSTALLATIONS_SUPPORTED = true;
 // ─── Authentication (Logto) ──────────────────────────────────────────────────
 
 export const AUTH = {
-  /** Lifetime of a Logto API access token, in seconds. */
-  accessTokenTtlSeconds: 3600,
+  /** Lifetime of a Logto ID token, in seconds. */
+  idTokenTtlSeconds: 3600,
   /** Only these JWT signing algorithms are accepted. */
   allowedAlgorithms: ["ES384"] as readonly string[],
-  /** Claim that binds an access token to the dashboard's client application. */
-  clientIdClaim: "client_id",
   /** Format of a Logto user ID (`sub` claim). */
   subPattern: /^[a-z0-9]{12}$/,
   /** Syncro user IDs are `"logto:" + sub`. */

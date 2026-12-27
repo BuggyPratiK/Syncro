@@ -7,7 +7,7 @@ import { rememberReturnPath } from "./return-path";
 
 type Phase = "active" | "signing_out" | "ended";
 
-function LogtoBridge({ resource, children }: { resource: string; children: ReactNode }) {
+function LogtoBridge({ children }: { children: ReactNode }) {
   const logto = useLogto();
   const [phase, setPhase] = useState<Phase>("active");
   // The SDK's functions are not referentially stable; keep the latest in a ref
@@ -20,10 +20,15 @@ function LogtoBridge({ resource, children }: { resource: string; children: React
   // (for example by a request still in flight) must never be sent.
   const signingOut = useRef(false);
 
+  const isAuthenticated = logto.isAuthenticated && phase === "active";
+  // The SDK also reports loading while it renews a session. That must not take
+  // a signed-in user's screen, and what they typed on it, away.
+  const isLoading = logto.isLoading && !isAuthenticated;
+
   const value = useMemo<AuthState>(
     () => ({
-      isAuthenticated: logto.isAuthenticated && phase === "active",
-      isLoading: logto.isLoading,
+      isAuthenticated,
+      isLoading,
       isSigningOut: phase === "signing_out",
       sessionEnded: phase === "ended",
       signIn: () => {
@@ -38,9 +43,14 @@ function LogtoBridge({ resource, children }: { resource: string; children: React
         void latest.current.signOut(`${window.location.origin}/`);
       },
       endSession: () => setPhase((p) => (p === "signing_out" ? p : "ended")),
-      getAccessToken: async () => (await latest.current.getAccessToken(resource)) ?? null,
+      getIdToken: async () => {
+        // Only asking for an access token makes the SDK renew an expired
+        // session. Logto issues both tokens together, for equally long.
+        const renewed = await latest.current.getAccessToken();
+        return renewed ? ((await latest.current.getIdToken()) ?? null) : null;
+      },
     }),
-    [logto.isAuthenticated, logto.isLoading, phase, resource],
+    [isAuthenticated, isLoading, phase],
   );
 
   return <AuthProvider value={value}>{children}</AuthProvider>;
@@ -51,13 +61,16 @@ export function LogtoAuth({ config, children }: { config: AppConfig; children: R
     () => ({
       endpoint: config.logtoEndpoint,
       appId: config.logtoAppId,
-      resources: [config.apiResource],
+      // Without the default "profile" scope: the ID token goes to the API with
+      // every request, and Syncro has no use for the user's name and picture.
+      includeReservedScopes: false,
+      scopes: ["openid", "offline_access"],
     }),
     [config],
   );
   return (
     <LogtoProvider config={logtoConfig}>
-      <LogtoBridge resource={config.apiResource}>{children}</LogtoBridge>
+      <LogtoBridge>{children}</LogtoBridge>
     </LogtoProvider>
   );
 }

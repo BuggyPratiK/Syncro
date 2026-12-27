@@ -4,7 +4,7 @@ description: Tell us about unwanted messages, misuse or a security hole. You don
 updated: 2026-12-26
 ---
 
-Send reports to [pratikmahajan2435@gmail.com](mailto:pratikmahajan2435@gmail.com). One person reads them, so an answer can take a few days.
+Send reports to [syncro-relay-support@googlegroups.com](mailto:syncro-relay-support@googlegroups.com). One person reads them, so an answer can take a few days.
 
 ## Syncro posts in my server and I don’t want it
 

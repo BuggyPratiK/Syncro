@@ -11,7 +11,7 @@ export const API_ERROR_STATUS = {
   // ── Generic ────────────────────────────────────────────────────────────────
   /** Request failed strict validation (unknown key, `workspace_id` in the body, string boolean, out of bounds). */
   invalid_request: 400,
-  /** Missing or invalid access token. */
+  /** Missing or invalid ID token. */
   unauthenticated: 401,
   /** Member of the workspace, but the role is not sufficient. */
   forbidden: 403,

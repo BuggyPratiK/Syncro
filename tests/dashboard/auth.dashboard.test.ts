@@ -1,5 +1,5 @@
 /**
- * Logto access-token verification: rejection matrix with locally generated
+ * Logto ID-token verification: rejection matrix with locally generated
  * keys. No network access.
  */
 
@@ -16,7 +16,6 @@ import { AuthError, createAuthenticator, type AuthConfig } from "../../src/dashb
 
 const CONFIG: AuthConfig = {
   issuer: "https://tenant.logto.app/oidc",
-  audience: "https://api.syncro.test",
   clientId: "spaclientid01",
   jwksUri: "https://tenant.logto.app/oidc/jwks",
 };
@@ -40,17 +39,17 @@ interface TokenOptions {
   key?: CryptoKey;
   sub?: string | null;
   issuer?: string;
-  audience?: string;
+  audience?: string | string[];
   expiresAt?: number;
   notBefore?: number;
 }
 
 async function token(o: TokenOptions = {}): Promise<string> {
   const nowS = Math.floor(Date.now() / 1000);
-  const jwt = new SignJWT({ client_id: CONFIG.clientId, ...o.claims })
-    .setProtectedHeader({ alg: "ES384", kid: "k1", typ: "at+jwt", ...o.header })
+  const jwt = new SignJWT({ auth_time: nowS, ...o.claims })
+    .setProtectedHeader({ alg: "ES384", kid: "k1", ...o.header })
     .setIssuer(o.issuer ?? CONFIG.issuer)
-    .setAudience(o.audience ?? CONFIG.audience)
+    .setAudience(o.audience ?? CONFIG.clientId)
     .setIssuedAt(nowS)
     .setExpirationTime(o.expiresAt ?? nowS + 3600);
   if (o.sub !== null) jwt.setSubject(o.sub ?? SUB);
@@ -70,14 +69,21 @@ async function reason(header: string | undefined, auth = authenticate()): Promis
 }
 
 describe("authenticate", () => {
-  it("accepts a valid Logto access token and returns the Syncro user ID", async () => {
+  it("accepts a valid Logto ID token and returns the Syncro user ID", async () => {
     const user = await authenticate()(`Bearer ${await token()}`);
     expect(user).toEqual({ userId: `logto:${SUB}`, issuer: CONFIG.issuer });
   });
 
-  it("accepts a token without a typ header and the lowercase bearer scheme", async () => {
-    const t = await token({ header: { typ: undefined } });
-    await expect(authenticate()(`bearer ${t}`)).resolves.toMatchObject({ userId: `logto:${SUB}` });
+  it.each<[string, TokenOptions]>([
+    ["a JWT typ header", { header: { typ: "JWT" } }],
+    ["its audience as a list of one", { audience: [CONFIG.clientId] }],
+    ["an azp naming the dashboard", { claims: { azp: CONFIG.clientId } }],
+  ])("accepts a token with %s", async (_label, options) => {
+    await expect(authenticate()(`Bearer ${await token(options)}`)).resolves.toMatchObject({ userId: `logto:${SUB}` });
+  });
+
+  it("accepts the lowercase bearer scheme", async () => {
+    await expect(authenticate()(`bearer ${await token()}`)).resolves.toMatchObject({ userId: `logto:${SUB}` });
   });
 
   it("allows 5 seconds of clock skew and no more", async () => {
@@ -101,17 +107,36 @@ describe("authenticate", () => {
 
   it.each<[string, TokenOptions]>([
     ["wrong issuer", { issuer: "https://other.logto.app/oidc" }],
-    ["wrong audience", { audience: "https://other.api" }],
-    ["another client", { claims: { client_id: "otherclient" } }],
-    ["no client_id", { claims: { client_id: undefined } }],
+    ["another application's audience", { audience: "otherclient" }],
+    ["another application beside the dashboard", { audience: [CONFIG.clientId, "otherclient"] }],
+    ["an azp naming another application", { claims: { azp: "otherclient" } }],
+    ["an API resource as its audience", { audience: "https://api.syncro.test", claims: { client_id: CONFIG.clientId } }],
     ["no sub", { sub: null }],
     ["sub in the wrong format", { sub: "ABCDEF123456" }],
     ["sub too short", { sub: "abc123" }],
-    ["an ID-token typ", { header: { typ: "JWT" } }],
+    ["an access-token typ", { header: { typ: "at+jwt" } }],
+    ["a logout-token typ", { header: { typ: "logout+jwt" } }],
     ["foreign signing key", { key: undefined }],
   ])("rejects a token with %s", async (label, options) => {
     const t = label === "foreign signing key" ? await token({ key: otherPrivateKey }) : await token(options);
     expect(await reason(`Bearer ${t}`)).toBe("invalid_token");
+  });
+
+  it("rejects a token that lacks a required claim", async () => {
+    const nowS = Math.floor(Date.now() / 1000);
+    const complete = { iss: CONFIG.issuer, aud: CONFIG.clientId, sub: SUB, iat: nowS, exp: nowS + 600 };
+    const sign = (claims: Record<string, unknown>) =>
+      new SignJWT(claims).setProtectedHeader({ alg: "ES384", kid: "k1" }).sign(privateKey);
+    await expect(authenticate()(`Bearer ${await sign(complete)}`)).resolves.toBeDefined();
+    for (const claim of Object.keys(complete)) {
+      const claims: Record<string, unknown> = { ...complete };
+      delete claims[claim];
+      expect([claim, await reason(`Bearer ${await sign(claims)}`)]).toEqual([claim, "invalid_token"]);
+    }
+  });
+
+  it("rejects an opaque access token", async () => {
+    expect(await reason("Bearer Vn2kF0Qm8yT3bX7cR1sL5wZ9aD4eG6hJ")).toBe("malformed_header");
   });
 
   it("rejects a tampered token", async () => {
@@ -124,13 +149,14 @@ describe("authenticate", () => {
   it("rejects alg none and HMAC tokens", async () => {
     const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
     const nowS = Math.floor(Date.now() / 1000);
-    const claims = enc({ iss: CONFIG.issuer, aud: CONFIG.audience, sub: SUB, client_id: CONFIG.clientId, exp: nowS + 600 });
+    const claims = enc({ iss: CONFIG.issuer, aud: CONFIG.clientId, sub: SUB, iat: nowS, exp: nowS + 600 });
     expect(await reason(`Bearer ${enc({ alg: "none" })}.${claims}.sig`)).toBe("invalid_token");
-    const hmac = await new SignJWT({ client_id: CONFIG.clientId })
+    const hmac = await new SignJWT()
       .setProtectedHeader({ alg: "HS256", kid: "k1" })
       .setSubject(SUB)
       .setIssuer(CONFIG.issuer)
-      .setAudience(CONFIG.audience)
+      .setAudience(CONFIG.clientId)
+      .setIssuedAt()
       .setExpirationTime("1h")
       .sign(new TextEncoder().encode("shared-secret-shared-secret-32by"));
     expect(await reason(`Bearer ${hmac}`)).toBe("invalid_token");

@@ -87,7 +87,6 @@ export const dashboardEnvSchema = baseEnvSchema
   .extend({
     LOGTO_ISSUER: httpsUrl,
     LOGTO_JWKS_URI: httpsUrl,
-    API_AUDIENCE: z.string().min(1).max(256),
     LOGTO_SPA_CLIENT_ID: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
     /** Exact origin; never a wildcard. `http://localhost:<port>` only for the local runner. */
     CORS_ORIGIN: z

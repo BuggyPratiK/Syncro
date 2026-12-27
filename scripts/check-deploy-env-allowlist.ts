@@ -1,15 +1,19 @@
 /**
- * CI guard: the Deploy workflow may pass only allowlisted, non-secret values
- * into the CDK deploy step.
+ * CI guard for the workflows.
  *
  *   npx ts-node scripts/check-deploy-env-allowlist.ts [path/to/deploy.yml]
  *
- * Fails (exit 1) when:
- * - the "CDK Deploy" step or its `env:` block cannot be found;
- * - the step's env contains a key that is not on the allowlist;
- * - a literal value looks like a secret (PEM key, GitHub token, Discord webhook URL);
- * - a GitHub Actions secret is mapped into a key other than AWS_REGION / LOG_LEVEL;
- * - the workflow references any of the retired application secrets.
+ * The Deploy workflow may pass only allowlisted, non-secret values into the
+ * stack. Fails (exit 1) when:
+ * - the "CDK Synth" step or its `env:` block cannot be found;
+ * - that env contains a key that is not on the allowlist, or a value that looks
+ *   like a secret (PEM key, GitHub token, Discord webhook URL);
+ * - the "CDK Deploy" step is missing or has settings of its own, which would
+ *   suggest that the stack is not the one the verify job built;
+ * - the workflow uses any GitHub Actions secret other than the AWS account ID.
+ *
+ * Every workflow must also pin the actions it uses to a commit, because a tag
+ * can be moved to different code after it was reviewed.
  *
  * Application secrets live in SSM Parameter Store and never pass through the
  * workflow. Deliberately dependency-free (a small line-based reader for this
@@ -19,7 +23,7 @@
 import * as fs from "fs";
 import * as path from "path";
 
-/** Keys the CDK deploy step may set. All values are non-secret. */
+/** Keys the CDK synth step may set. All values are non-secret. */
 export const DEPLOY_ENV_ALLOWLIST: readonly string[] = [
   "AWS_REGION",
   "LOG_LEVEL",
@@ -28,18 +32,14 @@ export const DEPLOY_ENV_ALLOWLIST: readonly string[] = [
   "GITHUB_APP_SLUG",
   "LOGTO_ISSUER",
   "LOGTO_JWKS_URI",
-  "API_AUDIENCE",
   "LOGTO_SPA_CLIENT_ID",
   "CORS_ORIGIN",
   "DASHBOARD_ENABLED",
   "SECRETS_EPOCH",
 ];
 
-/** Keys that may take their value from a GitHub Actions secret (historical; not sensitive). */
-const SECRET_SOURCED_KEYS = new Set(["AWS_REGION", "LOG_LEVEL"]);
-
-/** Application secrets that moved to SSM and must never reappear in the workflow. */
-const RETIRED_SECRETS = ["GH_APP_PRIVATE_KEY", "GH_WEBHOOK_SECRET", "DISCORD_WEBHOOK_URL"];
+/** Not sensitive, but stored as a secret so that GitHub hides it in the public log. */
+const ALLOWED_SECRET = "AWS_ACCOUNT_ID";
 
 export const SECRET_VALUE_PATTERNS: readonly RegExp[] = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
@@ -50,10 +50,10 @@ export const SECRET_VALUE_PATTERNS: readonly RegExp[] = [
 
 const indentOf = (line: string) => line.length - line.trimStart().length;
 
-/** The `env:` map of the step named "CDK Deploy", or null if it cannot be found. */
-export function deployStepEnv(workflow: string): Record<string, string> | null {
+/** The `env:` map of the named step: empty if it has none, null if there is no such step. */
+export function stepEnv(workflow: string, stepName: string): Record<string, string> | null {
   const lines = workflow.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^\s*-\s+name:\s*["']?CDK Deploy["']?\s*$/.test(l));
+  const start = lines.findIndex((l) => l.match(/^\s*-\s+name:\s*(.*?)\s*$/)?.[1].replace(/^(["'])(.*)\1$/, "$2") === stepName);
   if (start === -1) return null;
   const stepIndent = indentOf(lines[start]);
 
@@ -65,45 +65,68 @@ export function deployStepEnv(workflow: string): Record<string, string> | null {
     const indent = indentOf(line);
     if (indent <= stepIndent) break; // next step or end of the steps list
     if (envIndent === -1) {
-      if (/^\s*env:\s*$/.test(line)) envIndent = indent;
+      if (/^\s*env:/.test(line)) {
+        if (!/^\s*env:\s*$/.test(line)) throw new Error(`Unparseable env in the ${stepName} step: ${line.trim()}`);
+        envIndent = indent;
+      }
       continue;
     }
     if (indent <= envIndent) break; // left the env block
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*):\s*(.*)$/);
-    if (!m) throw new Error(`Unparseable env line in the CDK Deploy step: ${line.trim()}`);
+    if (!m) throw new Error(`Unparseable env line in the ${stepName} step: ${line.trim()}`);
     env[m[1]] = m[2].trim();
   }
-  return envIndent === -1 ? null : env;
+  return env;
 }
 
+/** Problems with the values the Deploy workflow passes on. */
 export function checkWorkflow(workflow: string): string[] {
   const problems: string[] = [];
-  let env: Record<string, string> | null;
+  let synth: Record<string, string> | null;
+  let deploy: Record<string, string> | null;
   try {
-    env = deployStepEnv(workflow);
+    synth = stepEnv(workflow, "CDK Synth");
+    deploy = stepEnv(workflow, "CDK Deploy");
   } catch (error) {
     return [(error as Error).message];
   }
-  if (!env) return ['Could not find the "CDK Deploy" step and its env block'];
+  if (!synth || Object.keys(synth).length === 0) return ['Could not find the "CDK Synth" step and its env block'];
+  if (!deploy) return ['Could not find the "CDK Deploy" step'];
 
-  for (const [key, value] of Object.entries(env)) {
-    if (!DEPLOY_ENV_ALLOWLIST.includes(key)) problems.push(`Key not allowlisted for the CDK deploy step: ${key}`);
+  for (const [key, value] of Object.entries(synth)) {
+    if (!DEPLOY_ENV_ALLOWLIST.includes(key)) problems.push(`Key not allowlisted for the CDK synth step: ${key}`);
     if (SECRET_VALUE_PATTERNS.some((p) => p.test(value))) problems.push(`Value of ${key} looks like a secret`);
-    if (/\$\{\{\s*secrets\./.test(value) && !SECRET_SOURCED_KEYS.has(key)) {
-      problems.push(`${key} must not be sourced from a GitHub Actions secret`);
-    }
+    if (/\bsecrets\b/.test(value)) problems.push(`${key} must not be sourced from a GitHub Actions secret`);
   }
-  for (const name of RETIRED_SECRETS) {
-    if (new RegExp(`secrets\\.${name}\\b`).test(workflow)) {
-      problems.push(`Workflow references the retired secret ${name} (application secrets live in SSM)`);
+  for (const key of Object.keys(deploy)) problems.push(`The CDK Deploy step must not set ${key}`);
+
+  // Covers secrets.NAME, secrets['NAME'], toJSON(secrets) and `secrets: inherit`.
+  for (const line of workflow.split(/\r?\n/)) {
+    if (line.trim().startsWith("#")) continue;
+    const expressions = [...line.matchAll(/\$\{\{(.*?)\}\}/g)].map((m) => m[1]).join(" ");
+    const rest = expressions.replace(new RegExp(`\\bsecrets\\.${ALLOWED_SECRET}\\b`, "g"), "");
+    if (/\bsecrets\b/.test(rest) || /^\s*secrets\s*:/.test(line)) {
+      problems.push(`Only the secret ${ALLOWED_SECRET} may be used (application secrets live in SSM): ${line.trim()}`);
     }
   }
   return problems;
 }
 
+/** Actions that are not pinned to a full commit ID. */
+export function checkPinnedActions(workflow: string): string[] {
+  return workflow
+    .split(/\r?\n/)
+    .map((line) => line.match(/^\s*(?:-\s+)?["']?uses["']?\s*:\s*["']?([^\s"'#]+)/)?.[1])
+    .filter((action) => action !== undefined && !action.startsWith("./") && !/@[0-9a-f]{40}$/.test(action))
+    .map((action) => `Action is not pinned to a commit ID: ${action}`);
+}
+
 function main(): void {
-  const file = process.argv[2] ?? path.resolve(__dirname, "../.github/workflows/deploy.yml");
-  const problems = checkWorkflow(fs.readFileSync(file, "utf8"));
+  const dir = path.resolve(__dirname, "../.github/workflows");
+  const problems = checkWorkflow(fs.readFileSync(process.argv[2] ?? path.join(dir, "deploy.yml"), "utf8"));
+  for (const file of fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))) {
+    problems.push(...checkPinnedActions(fs.readFileSync(path.join(dir, file), "utf8")).map((p) => `${file}: ${p}`));
+  }
   if (problems.length > 0) {
     problems.forEach((p) => console.error(`deploy env allowlist: ${p}`));
     process.exitCode = 1;

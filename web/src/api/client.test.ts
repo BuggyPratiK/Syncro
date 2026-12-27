@@ -12,10 +12,10 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
 
 function setup(response: () => Response | Promise<Response>, token: string | null = "tok-1") {
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => response());
-  const getAccessToken = vi.fn(async () => token);
+  const getIdToken = vi.fn(async () => token);
   const onSignInRequired = vi.fn();
-  const api = createHttpClient({ baseUrl: "https://api.example.com", getAccessToken, onSignInRequired, fetch: fetch as unknown as typeof globalThis.fetch });
-  return { api, fetch, getAccessToken, onSignInRequired };
+  const api = createHttpClient({ baseUrl: "https://api.example.com", getIdToken, onSignInRequired, fetch: fetch as unknown as typeof globalThis.fetch });
+  return { api, fetch, getIdToken, onSignInRequired };
 }
 
 async function caught(promise: Promise<unknown>): Promise<ApiError> {
@@ -45,10 +45,10 @@ describe("route table", () => {
 
 describe("requests", () => {
   it("asks for a token on every request and sends it only as a Bearer header", async () => {
-    const { api, fetch, getAccessToken } = setup(() => jsonResponse(200, { items: [] }));
+    const { api, fetch, getIdToken } = setup(() => jsonResponse(200, { items: [] }));
     await api.listRepos(WS);
     await api.listRepos(WS);
-    expect(getAccessToken).toHaveBeenCalledTimes(2);
+    expect(getIdToken).toHaveBeenCalledTimes(2);
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe(`https://api.example.com/api/workspaces/${WS}/repos`);
     expect(init.method).toBe("GET");

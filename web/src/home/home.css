@@ -1588,6 +1588,10 @@ body {
 .home .leaf-base {
   border-radius: 8px 8px 0 0;
 }
+/* Once the flap hangs in front, the upper half reaches under it, or the lake shines through the fold between two pixels. */
+.home .slip[data-over] .leaf-base {
+  bottom: -1px;
+}
 .home .leaf-back {
   border-radius: 0 0 8px 8px;
   transform: rotateX(180deg);

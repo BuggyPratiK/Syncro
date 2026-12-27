@@ -15,68 +15,50 @@
  * Logto's stylesheet can load after this one, so the few properties that
  * must win use !important.
  *
- * Colours repeat Syncro's Paper and Ink tokens, because the page cannot read
- * Syncro's CSS variables. Keep them in step with src/styles.css.
+ * The Paper and Ink colours are repeated here, because the page cannot read
+ * Syncro's CSS variables. Keep them in step with src/styles.css. The picture
+ * and the fonts come from the site (public/sign-in.webp, public/fonts);
+ * vercel.json lets other origins load the fonts. Without them the page falls
+ * back to a plain night colour and the system font.
  */
+
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://syncro.pratikdev.me/fonts/newsreader-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://syncro.pratikdev.me/fonts/instrument-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("https://syncro.pratikdev.me/fonts/instrument-sans-latin-500-normal.woff2") format("woff2");
+}
 
 html[data-theme] body {
   /* Paper */
   --syncro-bg: #f3eee4;
-  --syncro-sf: #fbf8f2;
-  --syncro-ac: #b8341a;
-  --syncro-glow: 12%;
-  --syncro-shadow-dark: rgb(0 0 0 / 0.1);
-  --syncro-shadow-accent: rgb(184 52 26 / 0.15);
-
-  /*
-   * The vermilion glow: eased stops, the same as Syncro's sign-in screen,
-   * pre-mixed in oklab so the fade has no visible edge and does not turn
-   * brown.
-   */
-  --syncro-glow-stops:
-    color-mix(in oklab, var(--syncro-ac) var(--syncro-glow), var(--syncro-bg)) 0%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.86), var(--syncro-bg)) 12%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.66), var(--syncro-bg)) 25%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.43), var(--syncro-bg)) 40%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.23), var(--syncro-bg)) 56%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.09), var(--syncro-bg)) 72%,
-    color-mix(in oklab, var(--syncro-ac) calc(var(--syncro-glow) * 0.025), var(--syncro-bg)) 86%,
-    var(--syncro-bg) 100%;
+  --syncro-ink: #1c1a17;
+  --syncro-sans: "Instrument Sans", system-ui, sans-serif;
+  background: #040a18 !important;
 }
 
 html[data-theme="dark"] body {
   /* Ink */
   --syncro-bg: #151310;
-  --syncro-sf: #1d1a16;
-  --syncro-ac: #f0795a;
-  --syncro-glow: 24%;
-  --syncro-shadow-dark: rgb(0 0 0 / 0.1);
-  --syncro-shadow-accent: rgb(240 121 90 / 0.15);
+  --syncro-ink: #ede6d8;
 }
 
-/* Desktop: the glow rises from the bottom edge behind the card. */
+/* The landing page's first scene: the lake at night, with the Syncro mark standing in it. */
 html[data-theme] body.desktop {
   min-height: 100vh;
-  background-color: var(--syncro-bg) !important;
-  background-image: radial-gradient(
-    150% 80% at 50% 100% in oklab,
-    var(--syncro-glow-stops)
-  ) !important;
-  background-attachment: fixed !important;
-}
-
-/*
- * Phones: the glow hangs from the top, behind the title, because the
- * on-screen keyboard covers the bottom half while someone signs in. It fades
- * out above the form, so the inputs sit on the plain page colour.
- */
-html[data-theme] body.mobile {
-  min-height: 100vh;
-  background-color: var(--syncro-bg) !important;
-  background-image: radial-gradient(
-    150% 55% at 50% 0% in oklab,
-    var(--syncro-glow-stops)
-  ) !important;
+  background: #040a18 url("https://syncro.pratikdev.me/sign-in.webp") 60% 50% / cover no-repeat fixed !important;
 }
 
 /* The scrolling layer over the body must stay see-through. */
@@ -84,18 +66,187 @@ html[data-theme] body.mobile {
   background: transparent !important;
 }
 
-/*
- * Desktop card: Syncro's surface colour, and a two-sided shadow, neutral up
- * and to the left, vermilion down and to the right.
- */
+/* The same surface as the screens that follow. */
+#app main[class*="main"] {
+  background: var(--syncro-bg) !important;
+  box-shadow: none !important;
+}
 body.desktop #app main[class*="main"] {
-  background: var(--syncro-sf) !important;
-  box-shadow:
-    -10px -10px 30px 4px var(--syncro-shadow-dark),
-    10px 10px 30px 4px var(--syncro-shadow-accent) !important;
+  width: 440px !important;
+  min-height: 0 !important;
+  padding: 24px 40px !important;
+  border-radius: 3px !important;
 }
 
-/* Phones have no card: the form sits directly on the backdrop. */
+/* Wide screens: the form stands where the landing page has its headline, clear of the mark. */
+@media (min-width: 1100px) {
+  body.desktop #app main[class*="main"] {
+    align-self: flex-start;
+    margin-left: clamp(48px, 7vw, 136px) !important;
+  }
+}
+
+/*
+ * Phones: the whole scene as a picture above the form. It scrolls with the
+ * form, and is lower when the on-screen keyboard leaves little room.
+ *
+ * The lake is a little too full: its lower edge spills over the form in a few
+ * trickles, which run down once when the page opens. They end above the title.
+ * The outline runs from right to left; each trickle is a lip, a neck, a bead and
+ * the way back up, and --d1 to --d3 say how far each one has run (0 to 1).
+ * Browsers without shape() keep a straight edge.
+ */
+@property --d1 {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --d2 {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --d3 {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@keyframes syncro-spill-1 {
+  from {
+    --d1: 0;
+  }
+}
+@keyframes syncro-spill-2 {
+  from {
+    --d2: 0;
+  }
+}
+@keyframes syncro-spill-3 {
+  from {
+    --d3: 0;
+  }
+}
+body.mobile {
+  --syncro-picture: min(60vw, 280px);
+  --syncro-drip: 1px;
+}
+@media (max-height: 600px) {
+  body.mobile {
+    --syncro-picture: 96px;
+    --syncro-drip: 0.5px;
+  }
+}
 body.mobile #app main[class*="main"] {
-  background: transparent !important;
+  position: relative;
+  padding-top: calc(var(--syncro-picture) + 12px) !important;
+}
+body.mobile #app main[class*="main"]::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: var(--syncro-picture);
+  /* The picture is 100% wide and 62.5% of that high; below it the water goes on. */
+  background: #030814 url("https://syncro.pratikdev.me/sign-in.webp") 50%
+    calc((var(--syncro-picture) - 62.5vw) * 0.72) / 100% auto no-repeat;
+  content: "";
+  pointer-events: none;
+}
+@supports (clip-path: shape(from 0 0, line to 1px 1px)) {
+  body.mobile #app main[class*="main"]::before,
+  body.mobile #app main[class*="main"]::after {
+    --edge: var(--syncro-picture);
+    --unit: var(--syncro-drip);
+    height: calc(var(--syncro-picture) + 60px);
+    clip-path: shape(
+      from 0% 0%,
+      line to 100% 0%,
+      line to 100% var(--edge),
+      line to calc(100% + 10px) var(--edge),
+      curve to calc(100% - 18.3px) calc(var(--edge) + var(--d3) * 9 * var(--unit)) with calc(100% - 5px) var(--edge) / calc(100% - 17.1px) calc(var(--edge) + var(--d3) * 3.1 * var(--unit)),
+      curve to calc(100% - 18.3px + var(--d3) * 2.2px) calc(var(--edge) + var(--d3) * 21.7 * var(--unit)) with calc(100% - 18.3px) calc(var(--edge) + var(--d3) * 16.2 * var(--unit)) / calc(100% - 18.3px + var(--d3) * 2.2px) calc(var(--edge) + var(--d3) * 18.1 * var(--unit)),
+      curve to calc(100% - 20px + var(--d3) * 0.6px) calc(var(--edge) + var(--d3) * 25 * var(--unit)) with calc(100% - 18.3px + var(--d3) * 2.2px) calc(var(--edge) + var(--d3) * 23.5 * var(--unit)) / calc(100% - 20px + var(--d3) * 2.4px) calc(var(--edge) + var(--d3) * 25 * var(--unit)),
+      curve to calc(100% - 21.7px + var(--d3) * -1px) calc(var(--edge) + var(--d3) * 21.7 * var(--unit)) with calc(100% - 20px + var(--d3) * -1.2px) calc(var(--edge) + var(--d3) * 25 * var(--unit)) / calc(100% - 21.7px + var(--d3) * -1px) calc(var(--edge) + var(--d3) * 23.5 * var(--unit)),
+      curve to calc(100% - 21.7px) calc(var(--edge) + var(--d3) * 9 * var(--unit)) with calc(100% - 21.7px + var(--d3) * -1px) calc(var(--edge) + var(--d3) * 18.1 * var(--unit)) / calc(100% - 21.7px) calc(var(--edge) + var(--d3) * 16.2 * var(--unit)),
+      curve to calc(100% - 37px) var(--edge) with calc(100% - 22.9px) calc(var(--edge) + var(--d3) * 3.1 * var(--unit)) / calc(100% - 28.5px) var(--edge),
+      line to calc(100% - 36px) var(--edge),
+      curve to calc(100% - 48.7px) calc(var(--edge) + var(--d2) * 13 * var(--unit)) with calc(100% - 43.5px) var(--edge) / calc(100% - 47.5px) calc(var(--edge) + var(--d2) * 4.5 * var(--unit)),
+      curve to calc(100% - 48.7px + var(--d2) * 1.3px) calc(var(--edge) + var(--d2) * 39.4 * var(--unit)) with calc(100% - 48.7px) calc(var(--edge) + var(--d2) * 27 * var(--unit)) / calc(100% - 48.7px + var(--d2) * 1.3px) calc(var(--edge) + var(--d2) * 34.3 * var(--unit)),
+      curve to calc(100% - 51px + var(--d2) * -1px) calc(var(--edge) + var(--d2) * 44 * var(--unit)) with calc(100% - 48.7px + var(--d2) * 1.3px) calc(var(--edge) + var(--d2) * 41.9 * var(--unit)) / calc(100% - 51px + var(--d2) * 1.5px) calc(var(--edge) + var(--d2) * 44 * var(--unit)),
+      curve to calc(100% - 53.3px + var(--d2) * -3.3px) calc(var(--edge) + var(--d2) * 39.4 * var(--unit)) with calc(100% - 51px + var(--d2) * -3.5px) calc(var(--edge) + var(--d2) * 44 * var(--unit)) / calc(100% - 53.3px + var(--d2) * -3.3px) calc(var(--edge) + var(--d2) * 41.9 * var(--unit)),
+      curve to calc(100% - 53.3px) calc(var(--edge) + var(--d2) * 13 * var(--unit)) with calc(100% - 53.3px + var(--d2) * -3.3px) calc(var(--edge) + var(--d2) * 34.3 * var(--unit)) / calc(100% - 53.3px) calc(var(--edge) + var(--d2) * 27 * var(--unit)),
+      curve to calc(100% - 97px) var(--edge) with calc(100% - 54.5px) calc(var(--edge) + var(--d2) * 4.5 * var(--unit)) / calc(100% - 74px) var(--edge),
+      line to calc(24% + 50px) var(--edge),
+      curve to calc(24% + 2.1px) calc(var(--edge) + var(--d1) * 12 * var(--unit)) with calc(24% + 25px) var(--edge) / calc(24% + 3.3px) calc(var(--edge) + var(--d1) * 4.2 * var(--unit)),
+      curve to calc(24% + 2.1px + var(--d1) * 3.1px) calc(var(--edge) + var(--d1) * 31.8 * var(--unit)) with calc(24% + 2.1px) calc(var(--edge) + var(--d1) * 22.8 * var(--unit)) / calc(24% + 2.1px + var(--d1) * 3.1px) calc(var(--edge) + var(--d1) * 27.2 * var(--unit)),
+      curve to calc(24% + 0px + var(--d1) * 1px) calc(var(--edge) + var(--d1) * 36 * var(--unit)) with calc(24% + 2.1px + var(--d1) * 3.1px) calc(var(--edge) + var(--d1) * 34.1 * var(--unit)) / calc(24% + 0px + var(--d1) * 3.3px) calc(var(--edge) + var(--d1) * 36 * var(--unit)),
+      curve to calc(24% - 2.1px + var(--d1) * -1.1px) calc(var(--edge) + var(--d1) * 31.8 * var(--unit)) with calc(24% + 0px + var(--d1) * -1.3px) calc(var(--edge) + var(--d1) * 36 * var(--unit)) / calc(24% - 2.1px + var(--d1) * -1.1px) calc(var(--edge) + var(--d1) * 34.1 * var(--unit)),
+      curve to calc(24% - 2.1px) calc(var(--edge) + var(--d1) * 12 * var(--unit)) with calc(24% - 2.1px + var(--d1) * -1.1px) calc(var(--edge) + var(--d1) * 27.2 * var(--unit)) / calc(24% - 2.1px) calc(var(--edge) + var(--d1) * 22.8 * var(--unit)),
+      curve to calc(24% - 30px) var(--edge) with calc(24% - 3.3px) calc(var(--edge) + var(--d1) * 4.2 * var(--unit)) / calc(24% - 15px) var(--edge),
+      line to 0% var(--edge),
+      close
+    );
+    animation:
+      syncro-spill-1 2.1s cubic-bezier(0.3, 0, 0.1, 1) 0.6s backwards,
+      syncro-spill-2 2.3s cubic-bezier(0.3, 0, 0.1, 1) 0.35s backwards,
+      syncro-spill-3 1.7s cubic-bezier(0.3, 0, 0.1, 1) 1.0s backwards;
+  }
+  /* Lighter where it runs thin, with the moon in each bead. */
+  body.mobile #app main[class*="main"]::before {
+    background:
+      radial-gradient(
+        1.5px 3.2px at calc(24% + 2.3px) calc(var(--edge) + var(--d1) * 30.8 * var(--unit)),
+        rgb(237 230 216 / var(--d1)),
+        transparent
+      ),
+      radial-gradient(
+        1.7px 3.4px at calc(100% - 50.6px) calc(var(--edge) + var(--d2) * 38.2 * var(--unit)),
+        rgb(237 230 216 / var(--d2)),
+        transparent
+      ),
+      radial-gradient(
+        1.2px 2.5px at calc(100% - 18.4px) calc(var(--edge) + var(--d3) * 20.9 * var(--unit)),
+        rgb(237 230 216 / var(--d3)),
+        transparent
+      ),
+      linear-gradient(transparent calc(var(--edge) - 2px), #27406d calc(var(--edge) + 44 * var(--unit))),
+      url("https://syncro.pratikdev.me/sign-in.webp") 50% calc((var(--syncro-picture) - 62.5vw) * 0.72) / 100% auto
+        no-repeat,
+      #030814;
+  }
+  /* Moonlight along the wet rim: the same water, a hair lower. */
+  body.mobile #app main[class*="main"]::after {
+    position: absolute;
+    inset: 0 0 auto;
+    background: linear-gradient(90deg, #34435f, #5d6f92 60%, #c9ccd4 88%, #8b98b3);
+    transform: translateY(1px);
+    content: "";
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.mobile #app main[class*="main"]::before,
+  body.mobile #app main[class*="main"]::after {
+    animation: none;
+  }
+}
+
+/* Syncro's type and shapes: a serif title at the left edge, sans text, crisp corners. */
+#app :is(main, input, button, a, label, span, div) {
+  font-family: var(--syncro-sans) !important;
+}
+#app div[class$="header"],
+#app div[class*="branding-header"] {
+  align-items: flex-start !important;
+}
+/* The logo file has empty space around the mark; this puts the mark itself on the title's edge. */
+#app img[class*="logo"] {
+  transform: translateX(-20%);
+}
+#app div[class$="headline"] {
+  color: var(--syncro-ink);
+  font: 400 30px / 36px "Newsreader", Georgia, serif !important;
+  text-align: left !important;
+}
+#app :is(input, button[class*="_button"], fieldset) {
+  border-radius: 3px !important;
 }

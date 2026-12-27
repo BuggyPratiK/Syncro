@@ -13,17 +13,25 @@ concurrency:
   group: syncro-production-deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
-    name: CDK Deploy to AWS
+  # Everything that runs package code (build, tests, bundling) happens here,
+  # where there is no way to sign in to AWS. The deploy job only publishes the
+  # result.
+  verify:
+    name: Test and synthesize
     runs-on: ubuntu-latest
-    environment: production
+    timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
           cache: "npm"
@@ -39,6 +47,73 @@ jobs:
 
       - name: Run Tests
         run: npm test
+
+      # Only allowlisted, non-secret values may reach the stack; application
+      # secrets live in SSM Parameter Store.
+      - name: Deploy env allowlist check
+        run: npx ts-node scripts/check-deploy-env-allowlist.ts
+
+      # No AWS account is set, so the stack is built for whichever account the
+      # deploy job signs in to and the public artifact does not name it.
+      - name: CDK Synth
+        run: npm run cdk:synth -- --quiet
+        # None of these is a secret: the browser or GitHub shows them to anyone.
+        # The two variables are repository variables, because this job does not
+        # belong to the `production` environment.
+        env:
+          AWS_REGION: ap-southeast-2
+          LOG_LEVEL: info
+          # Change this variable to make running Lambda containers re-read secrets after a rotation.
+          SECRETS_EPOCH: ${{ vars.SECRETS_EPOCH }}
+          GITHUB_APP_ID: "5412915"
+          # The dashboard is deployed only while this variable is exactly "true".
+          DASHBOARD_ENABLED: ${{ vars.DASHBOARD_ENABLED || 'false' }}
+          GITHUB_APP_CLIENT_ID: Iv23limxspm4PrMhU8Ym
+          GITHUB_APP_SLUG: syncro-relay
+          LOGTO_ISSUER: https://f4dgs1.logto.app/oidc
+          LOGTO_JWKS_URI: https://f4dgs1.logto.app/oidc/jwks
+          LOGTO_SPA_CLIENT_ID: zbwm07kd41xvprlmetu4u
+          CORS_ORIGIN: https://syncro.pratikdev.me
+
+      - name: Upload synthesized stack
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cdk-out
+          path: cdk.out
+          if-no-files-found: error
+          # Long enough for a run that waits for approval.
+          retention-days: 7
+
+  deploy:
+    name: CDK Deploy to AWS
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      # Lets this job, and no other, sign in to AWS. There is no stored AWS key.
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.21.0"
+
+      # Only the CDK CLI is needed here; no package may run an install script.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Download synthesized stack
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cdk-out
+          path: cdk.out
 
       # Stale-commit guard: a point-in-time check, NOT an atomic lock. It fails a
       # run whose commit is no longer the head of origin/main at the moment of the
@@ -64,11 +139,6 @@ jobs:
           fi
           echo "Run commit ${GITHUB_SHA} is the current main head."
 
-      # Only allowlisted, non-secret values may reach the CDK deploy step;
-      # application secrets live in SSM Parameter Store.
-      - name: Deploy env allowlist check
-        run: npx ts-node scripts/check-deploy-env-allowlist.ts
-
       # Cutover gate: this release delivers webhooks only for repositories owned
       # by a workspace; repositories registered the old way are ignored. Deploying
       # without first making every repository that must keep notifying
@@ -87,12 +157,16 @@ jobs:
           fi
           echo "Tenant cutover readiness confirmed."
 
+      # The role can only be used from this environment and this branch, and can
+      # only hand over to the CDK's deploy roles (infra/deploy-identity.yaml). The
+      # account ID is stored as a secret so that GitHub hides it in the public log.
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ secrets.AWS_REGION || 'ap-southeast-2' }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/syncro-github-deploy
+          role-session-name: syncro-deploy-${{ github.run_id }}
+          allowed-account-ids: ${{ secrets.AWS_ACCOUNT_ID }}
+          aws-region: ap-southeast-2
 
       - name: Stale-commit guard (immediately before deploy)
         shell: bash
@@ -113,14 +187,15 @@ jobs:
           fi
           echo "Run commit ${GITHUB_SHA} is the current main head."
 
+      # The stack was fixed by the verify job, so this step takes no settings.
+      # API addresses are hidden because this log is public and an address is all
+      # it takes to flood an API.
       - name: CDK Deploy
-        run: npm run cdk:deploy
-        # Non-secret values only (enforced by the allowlist check above). The
-        # GitHub App private key and webhook secret are read by the Lambda from
-        # SSM Parameter Store at runtime and never pass through this workflow.
-        env:
-          GITHUB_APP_ID: ${{ vars.GH_APP_ID }}
-          AWS_REGION: ${{ secrets.AWS_REGION || 'ap-southeast-2' }}
-          LOG_LEVEL: ${{ secrets.LOG_LEVEL || 'info' }}
-          # Change this variable to make running Lambda containers re-read secrets after a rotation.
-          SECRETS_EPOCH: ${{ vars.SECRETS_EPOCH }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run cdk:deploy -- --app cdk.out --outputs-file "${RUNNER_TEMP}/outputs.json" 2>&1 \
+            | sed -u -E 's#https://[a-z0-9]+\.execute-api\.#https://***.execute-api.#g'
+
+      - name: Release check
+        run: node scripts/check-release.ts "${RUNNER_TEMP}/outputs.json"

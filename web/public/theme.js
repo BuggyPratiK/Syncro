@@ -1,7 +1,9 @@
 /**
- * Applies a saved light or dark theme to a docs page before it is painted, so
- * that it does not flash in the other one. It is a file of its own, loaded in
- * <head>, because the Content Security Policy allows no inline script.
+ * Applies a saved light or dark theme before a docs page or the app is painted,
+ * so that it does not flash in the other one, and marks the way to the sign-in
+ * page, which starts on the landing page's night (see styles.css). It is a file
+ * of its own, loaded in <head>, because the Content Security Policy allows no
+ * inline script.
  *
  * The key and its values are those of src/lib/theme-store.ts.
  */
@@ -12,3 +14,4 @@ try {
 } catch {
   // Storage can be blocked. The page then follows the system's theme.
 }
+if (location.pathname === "/sign-in") document.documentElement.setAttribute("data-sign-in", "");

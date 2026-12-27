@@ -316,6 +316,16 @@ describe("vercel.json check", () => {
     expect(checkVercelConfig(committed, {})).toEqual([]);
   });
 
+  it("names the same site and Logto tenant as the API's deployment", () => {
+    // Different values would only show up as a blocked API or a failing sign-in.
+    const workflow = readFileSync(join(import.meta.dirname, "..", "..", ".github", "workflows", "deploy.yml"), "utf8");
+    const setting = (name: string) => new RegExp(`^ +${name}: (\\S+)$`, "m").exec(workflow)?.[1] ?? "";
+    const csp = parseCsp(committed.headers.find((r: { has?: unknown }) => r.has).headers[0].value);
+    expect(setting("CORS_ORIGIN")).toBe(`https://${committedHost}`);
+    expect(csp["form-action"]).toEqual(["'self'", new URL(setting("LOGTO_ISSUER")).origin]);
+    expect(csp["connect-src"]).toContain(new URL(setting("LOGTO_ISSUER")).origin);
+  });
+
   it("has the required CSP directives for production", () => {
     const rule = committed.headers.find((r: { has?: unknown }) => r.has);
     const csp = parseCsp(rule.headers[0].value);

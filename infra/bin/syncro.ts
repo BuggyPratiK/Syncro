@@ -28,7 +28,6 @@ const dashboard =
         githubAppSlug: required("GITHUB_APP_SLUG"),
         logtoIssuer: required("LOGTO_ISSUER"),
         logtoJwksUri: required("LOGTO_JWKS_URI"),
-        apiAudience: required("API_AUDIENCE"),
         logtoSpaClientId: required("LOGTO_SPA_CLIENT_ID"),
         corsOrigin: required("CORS_ORIGIN"),
       }

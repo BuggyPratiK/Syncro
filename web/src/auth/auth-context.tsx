@@ -2,8 +2,8 @@
  * Authentication seen by the rest of the app. The Logto implementation lives
  * in `logto-auth.tsx`; tests and fixture mode provide a fake one.
  *
- * Tokens are never held here: `getAccessToken` asks the SDK each time, and the
- * SDK manages its own session storage.
+ * Tokens are never held here: `getIdToken` asks the SDK each time, and the SDK
+ * manages its own session storage.
  *
  * The app never starts a sign-in on its own, except on `/sign-in`, which people
  * open to do exactly that (see SignInStart). A missing or rejected token only
@@ -28,7 +28,8 @@ export interface AuthState {
   signOut(): void;
   /** Marks the session as ended so the sign-in page is shown; never redirects. */
   endSession(): void;
-  getAccessToken(): Promise<string | null>;
+  /** A current ID token, which the dashboard API accepts as proof of sign-in; null when there is none. */
+  getIdToken(): Promise<string | null>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);

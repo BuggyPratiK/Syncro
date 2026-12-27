@@ -1,6 +1,6 @@
 ---
 title: Access, privacy and security
-description: What Syncro can see on GitHub, Google and Discord, and how it keeps your webhook URLs.
+description: What Syncro can see on GitHub and Discord and when you sign in, and how it keeps your webhook URLs.
 updated: 2026-12-26
 ---
 
@@ -21,9 +21,11 @@ GitHub’s **Contents** permission also covers the code itself. Syncro uses it o
 
 When you connect GitHub or load the list of repositories, Syncro is allowed to act for you for a moment, to check that the account is yours. That access is not kept.
 
-## Google
+## Signing in
 
-You sign in with Google through a service named Logto. Google shares your name, email address and profile picture. They are used only to sign you in. Syncro can’t see your mail, files or contacts.
+You sign in through a service named Logto, with your email address and a password or with Google. Syncro never sees your password.
+
+If you use Google, it shares your name, email address and profile picture. They are used only to sign you in. Syncro can’t see your mail, files or contacts.
 
 ## Discord
 

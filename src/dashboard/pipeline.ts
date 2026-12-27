@@ -6,7 +6,7 @@
  *    registered; otherwise 404 `not_found`.
  * 2. Body size: over 16,384 decoded bytes → 413 `payload_too_large`, before
  *    the token is verified or anything is parsed.
- * 3. Authentication: a valid Logto access token → user ID; otherwise 401
+ * 3. Authentication: a valid Logto ID token → user ID; otherwise 401
  *    `unauthenticated`. If the signing keys cannot be fetched → 500.
  * 4. Workspace routes: a suspended user → 403 `profile_suspended`; a malformed
  *    workspace or resource ID, no active membership, or an inactive workspace

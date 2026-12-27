@@ -28,7 +28,6 @@ const dashboardEnv = {
   SSM_PARAM_PREFIX: "/syncro/prod",
   LOGTO_ISSUER: "https://tenant.logto.app/oidc",
   LOGTO_JWKS_URI: "https://tenant.logto.app/oidc/jwks",
-  API_AUDIENCE: "https://api.syncro",
   LOGTO_SPA_CLIENT_ID: "spaclient123",
   CORS_ORIGIN: "https://syncro.vercel.app",
   GITHUB_APP_ID: "123456",

@@ -17,7 +17,7 @@ export function fakeAuth(overrides: Partial<AuthState> = {}): AuthState {
     signIn: () => {},
     signOut: () => {},
     endSession: () => {},
-    getAccessToken: async () => "test-token",
+    getIdToken: async () => "test-token",
     ...overrides,
   };
 }
