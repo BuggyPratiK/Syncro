@@ -514,13 +514,13 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       const y = phone && tau < 0.9 ? scrollY : st.y;
       const inHero = !st.sent ? 0 : phone ? (st.demoOn ? 1 : st.demo) * (1 - smooth(span(y - st.pushY, 40, 130))) : 1;
       const on = Math.max(inHero, smooth(span(tau, 0.9, 1.15))) * (1 - smooth(span(tau, 5.85, 6.1))) * (1 - st.away);
-      // In a short window it stays under the headline and covers the stone instead.
-      // On a phone the captions reach further down, so there it stays under them as well.
+      // On a phone it stays under the headline, and in the film under the captions, which reach further down there.
       const step = clamp(tau - 1, 0, caps.length - 1);
       const [cap, next] = [st.capEnd[Math.floor(step)] ?? 0, st.capEnd[Math.ceil(step)] ?? 0];
-      const below = tau < 0.5 ? st.h1End - y + 6 : phone ? lerp(cap, next, smooth(span(step % 1, 0.8, 1))) + 18 : 0;
+      const hero = tau < 0.5;
+      const below = hero ? st.h1End - y + 6 : lerp(cap, next, smooth(span(step % 1, 0.8, 1))) + 18;
       // Beside the text it only has to stay clear of the menu.
-      const under = low ? MENU : below;
+      const under = phone ? below : low || hero ? MENU : 0;
       const roof = under > 0 ? under + st.slipH + mast : 0;
       // Open: in the hero once the push has landed, and again in the film.
       const inFilm = reduced ? Number(tau > OPEN[0]) : smooth(span(tau, OPEN[0], OPEN[1]));
@@ -528,8 +528,14 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       // The flap falls towards the reader. On wide screens the slip rises as it opens, so the stone stays in view.
       let rise = phone || low ? 0 : st.slipH * fold;
       let px = lerp(st.from[0], spot[0], e);
-      let py = Math.max(lerp(st.from[1], spot[1], e) - Math.sin(e * Math.PI) * 60, roof * e);
+      let py = lerp(st.from[1], spot[1], e) - Math.sin(e * Math.PI) * 60;
       let hold = mast * e;
+      if (hero) {
+        // The pole's foot never leaves the light, and the pole reaches the slip however far that has opened.
+        // Without room above, the pole gets shorter, down to nothing, and the slip covers the stone.
+        hold = Math.min(hold + rise, py - (under + st.slipH) * e);
+        rise = 0;
+      } else py = Math.max(py, roof * e);
       if (!phone && inFilm > 0) {
         // Posted: the message lets go of the stone and hangs clear of the caption: beside it, or below where there is no room.
         const edge = Math.min(vw * (vw < 1100 ? 0.61 : 0.575), vw - wide - (low ? 16 : 36));
@@ -546,7 +552,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       slip.style.opacity = show(on);
       slip.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
       slipIn.style.transform = `translate(${(-100 * side * e).toFixed(2)}%, calc(-100% - ${(hold + rise).toFixed(1)}px))`;
-      pole.style.transform = `scaleY(${(hold / 64).toFixed(3)})`;
+      pole.style.transform = `scaleY(${(Math.max(0, hold) / 64).toFixed(3)})`;
       const far = flying ? 0 : prog / LENGTH;
       const count = [0.24, 0.46, 0.68, 0.985].filter((mark) => far > mark).length;
       if (count !== st.stamped) {

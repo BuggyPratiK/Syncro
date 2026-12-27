@@ -7,6 +7,7 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "../HomePage";
 import { startFilm, type Film } from "./film";
+import { Scene } from "./scene";
 import { FILM_SCREENS, FIRST } from "./timeline";
 
 const SCREEN = 700;
@@ -23,6 +24,7 @@ const LAYOUT: Record<string, [number, number]> = {
   notes: [AFTER + 4700, 250],
   close: [AFTER + 5100, 1120],
 };
+const { project } = Scene.prototype;
 const size = (el: Element) => LAYOUT[el.classList[0]] ?? [0, 0];
 
 /** Only the scene gets the card: the word is drawn on a 2D canvas, which jsdom does not have. */
@@ -148,6 +150,55 @@ describe("film", () => {
     expect(angles.size).toBeGreaterThan(5);
     expect(root).not.toHaveAttribute("data-demo");
     expect(slip).not.toHaveAttribute("data-open");
+  });
+
+  it.each([
+    ["a wide window", 1280, 720],
+    ["a phone", 360, SCREEN],
+  ])("keeps a push on the light in %s, and its slip on the pole, also while the page scrolls down and back up", (_name, width, height) => {
+    film.stop();
+    vi.stubGlobal("innerWidth", width);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(height);
+    // The headline ends lower than the far end of the mark, so a slip kept under it would leave the light.
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.tagName === "H1" ? 420 : this.className === "slip-in" ? 133 : size(this)[1];
+    });
+    // The light is the only point the film asks for without naming a camera.
+    let light = [NaN, NaN];
+    vi.spyOn(Scene.prototype, "project").mockImplementation(function (this: Scene, point, cam) {
+      const spot = project.call(this, point, cam);
+      if (!cam) light = spot;
+      return spot;
+    });
+    // jsdom throws away a transform with a calc() in it, so it is caught as it is set.
+    let card = "";
+    Object.defineProperty(root.querySelector<HTMLElement>(".slip-in")!.style, "transform", { set: (v: string) => (card = v) });
+    film = startFilm(root, null);
+    const style = (part: string) => root.querySelector<HTMLElement>(part)!.style.transform;
+    const check = () => {
+      const [x, y] = style(".slip").match(/-?[\d.]+(?=px)/g)!.map(Number);
+      expect(Math.hypot(x - light[0], y - light[1])).toBeLessThan(0.2);
+      const above = Number(card.match(/- (-?[\d.]+)px/)![1]);
+      const pole = Number(style(".slip-pole").match(/[\d.]+/)![0]) * 64;
+      expect(Math.abs(pole - Math.max(0, above))).toBeLessThan(0.2);
+    };
+    film.push(new DOMRect(24, 560, 312, 50));
+    // It has taken off from the form and landed on the light.
+    vi.advanceTimersByTime(800);
+    for (let t = 0; t < 5400; t += 100) {
+      vi.advanceTimersByTime(100);
+      check();
+    }
+    expect(root.querySelector(".slip")).toHaveAttribute("data-open");
+    for (const part of [0.08, 0.16, 0.24, 0.4, 0.24, 0.16, 0.08, 0]) {
+      vi.stubGlobal("scrollY", part * SCREEN);
+      window.dispatchEvent(new Event("scroll"));
+      for (let i = 0; i < 6; i++) {
+        vi.advanceTimersByTime(50);
+        check();
+      }
+    }
   });
 
   it.each([
