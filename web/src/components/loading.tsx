@@ -157,11 +157,13 @@ export function RepoTableHead() {
   return (
     <thead>
       <tr className="border-b border-ink">
-        <th className="label py-2 font-normal md:w-[36%]">Repository</th>
+        {/* In line with the names below: 12px padding plus the inner half of
+            the bar's collapsed 3px border. */}
+        <th className="label py-2 pl-3.25 font-normal md:w-[36%]">Repository</th>
         <th className="label hidden py-2 font-normal sm:table-cell md:w-[16%]">Status</th>
         <th className="label hidden py-2 font-normal xl:table-cell xl:w-[14%]">Branch</th>
         <th className="label hidden py-2 font-normal md:table-cell">Destination</th>
-        <th className="py-2">
+        <th className="py-2 pr-3">
           <span className="sr-only">Actions</span>
         </th>
       </tr>
@@ -186,7 +188,7 @@ export function RepositoriesSkeleton() {
           {REPO_ROWS.map(([name, destination], i) => (
             <tr
               key={i}
-              className="skeleton-row border-b border-transparent align-top"
+              className="skeleton-row border-b border-transparent align-baseline"
               style={rowStyle(i)}
             >
               <td className="relative border-l-3 border-l-transparent py-2.75 pl-3 pr-3">
@@ -207,8 +209,8 @@ export function RepositoriesSkeleton() {
               <td className="hidden py-2.75 pr-3 md:table-cell">
                 <Ink w={destination} />
               </td>
-              <td className="py-2.75 text-right">
-                <span className="tap-target">
+              <td className="py-2.75 pr-3 text-right">
+                <span className="inline-flex min-h-6 items-center">
                   <Ink w={26} />
                 </span>
               </td>

@@ -1,6 +1,7 @@
 /**
  * The single source for status rendering: a 12x12 glyph followed by a text
- * label, so status is never conveyed by color alone.
+ * label, so status is never conveyed by color alone. The label sets the
+ * baseline, so a status lines up with the text beside it in a row.
  */
 
 export type StatusKind = "ok" | "failed" | "pending" | "planned" | "ignored";
@@ -21,7 +22,7 @@ function Glyph({ kind }: { kind: StatusKind }) {
     "aria-hidden": true,
     focusable: false,
     "data-glyph": kind,
-    className: "shrink-0",
+    className: "shrink-0 self-center",
   } as const;
   switch (kind) {
     case "ok":
@@ -69,7 +70,7 @@ function Glyph({ kind }: { kind: StatusKind }) {
 
 export function StatusMark({ kind, label }: { kind: StatusKind; label: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium ${COLOR[kind]}`}>
+    <span className={`inline-flex items-baseline gap-1.5 whitespace-nowrap text-[12.5px] font-medium ${COLOR[kind]}`}>
       <Glyph kind={kind} />
       <span>{label}</span>
     </span>
