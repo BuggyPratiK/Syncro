@@ -7,7 +7,7 @@
   "trailingSlash": false,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/:path(.*)",
       "has": [{ "type": "host", "value": "syncro-five.vercel.app" }],
       "destination": "https://syncro.pratikdev.me/:path*",
       "permanent": true
