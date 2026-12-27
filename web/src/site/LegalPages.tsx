@@ -187,7 +187,8 @@ export function TermsPage() {
       <Section title="Your account">
         <p>
           You must be 18 or older. Connect only repositories and channels you are allowed to connect, and make sure that everyone in
-          a channel may see what is posted there, above all from private repositories. Keep your password and your Google and GitHub accounts safe.
+          a channel may see what is posted there, above all from private repositories. Keep your password and your Google and GitHub
+          accounts safe.
         </p>
       </Section>
       <Section title="Fair use">
