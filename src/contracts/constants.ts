@@ -175,6 +175,8 @@ export const RELAY = {
   deadlineSafetyReserveMs: 2000,
   /** Maximum length of a stored error message, applied after secrets are masked. */
   persistedErrorMaxChars: 500,
+  /** Maximum length of the commit or pull request title kept with a delivery. */
+  persistedTitleMaxChars: 120,
   /** Maximum number of commits enriched through the GitHub API per delivery. */
   enrichmentCap: 5,
 } as const;

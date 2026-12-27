@@ -1,8 +1,8 @@
 /**
- * Secret redaction for logs and stored error messages.
+ * Secret redaction for logs and stored text.
  */
 
-import { redactText, sanitizeErrorForStorage, sanitizeLogData } from "../../src/utils/redact";
+import { redactText, sanitizeErrorForStorage, sanitizeLogData, sanitizeTitleForStorage } from "../../src/utils/redact";
 import { RELAY } from "../../src/contracts";
 
 const DISCORD = "https://discord.com/api/webhooks/123456789012345678/AbCdEf-token_value";
@@ -111,5 +111,25 @@ describe("sanitizeErrorForStorage", () => {
 
   it("accepts Error objects and short messages unchanged apart from masking", () => {
     expect(sanitizeErrorForStorage(new Error("plain failure"))).toBe("plain failure");
+  });
+});
+
+describe("sanitizeTitleForStorage", () => {
+  it("keeps the first line that has text", () => {
+    expect(sanitizeTitleForStorage("\n  fix: login \r\n\r\nThe details.")).toBe("fix: login");
+    expect(sanitizeTitleForStorage(" \n\u200B\n")).toBeUndefined();
+  });
+
+  it("masks a secret, also one with a hidden character inside or one at the cut point", () => {
+    expect(sanitizeTitleForStorage(`chore: use ${DISCORD}`)).not.toMatch(/AbCdEf|token_value/);
+    expect(sanitizeTitleForStorage(`chore: use ${DISCORD.replace("webhooks", "web\u200Bhooks")}`)).not.toMatch(/AbCdEf/);
+    const atCut = sanitizeTitleForStorage(`${"x".repeat(RELAY.persistedTitleMaxChars - 60)} ${DISCORD}`);
+    expect(atCut).not.toMatch(/AbCdEf/);
+  });
+
+  it("cuts a long title", () => {
+    const out = sanitizeTitleForStorage("x".repeat(500));
+    expect(out).toHaveLength(RELAY.persistedTitleMaxChars);
+    expect(out).toMatch(/\.\.\.$/);
   });
 });
