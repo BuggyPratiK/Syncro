@@ -89,13 +89,51 @@ body.desktop #app main[class*="main"] {
 /*
  * Phones: the whole scene as a picture above the form. It scrolls with the
  * form, and is lower when the on-screen keyboard leaves little room.
+ *
+ * The lake is a little too full: its lower edge spills over the form in a few
+ * trickles, which run down once when the page opens. They end above the title.
+ * The outline runs from right to left; each trickle is a lip, a neck, a bead and
+ * the way back up, and --d1 to --d3 say how far each one has run (0 to 1).
+ * Browsers without shape() keep a straight edge.
  */
+@property --d1 {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --d2 {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --d3 {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@keyframes syncro-spill-1 {
+  from {
+    --d1: 0;
+  }
+}
+@keyframes syncro-spill-2 {
+  from {
+    --d2: 0;
+  }
+}
+@keyframes syncro-spill-3 {
+  from {
+    --d3: 0;
+  }
+}
 body.mobile {
   --syncro-picture: min(60vw, 280px);
+  --syncro-drip: 1px;
 }
 @media (max-height: 600px) {
   body.mobile {
     --syncro-picture: 96px;
+    --syncro-drip: 0.5px;
   }
 }
 body.mobile #app main[class*="main"] {
@@ -104,10 +142,92 @@ body.mobile #app main[class*="main"] {
 }
 body.mobile #app main[class*="main"]::before {
   position: absolute;
+  z-index: 1;
   inset: 0 0 auto;
   height: var(--syncro-picture);
-  background: #040a18 url("https://syncro.pratikdev.me/sign-in.webp") 50% 72% / cover no-repeat;
+  /* The picture is 100% wide and 62.5% of that high; below it the water goes on. */
+  background: #030814 url("https://syncro.pratikdev.me/sign-in.webp") 50%
+    calc((var(--syncro-picture) - 62.5vw) * 0.72) / 100% auto no-repeat;
   content: "";
+  pointer-events: none;
+}
+@supports (clip-path: shape(from 0 0, line to 1px 1px)) {
+  body.mobile #app main[class*="main"]::before,
+  body.mobile #app main[class*="main"]::after {
+    --edge: var(--syncro-picture);
+    --unit: var(--syncro-drip);
+    height: calc(var(--syncro-picture) + 60px);
+    clip-path: shape(
+      from 0% 0%,
+      line to 100% 0%,
+      line to 100% var(--edge),
+      line to calc(100% + 10px) var(--edge),
+      curve to calc(100% - 18.3px) calc(var(--edge) + var(--d3) * 9 * var(--unit)) with calc(100% - 5px) var(--edge) / calc(100% - 17.1px) calc(var(--edge) + var(--d3) * 3.1 * var(--unit)),
+      curve to calc(100% - 18.3px + var(--d3) * 2.2px) calc(var(--edge) + var(--d3) * 21.7 * var(--unit)) with calc(100% - 18.3px) calc(var(--edge) + var(--d3) * 16.2 * var(--unit)) / calc(100% - 18.3px + var(--d3) * 2.2px) calc(var(--edge) + var(--d3) * 18.1 * var(--unit)),
+      curve to calc(100% - 20px + var(--d3) * 0.6px) calc(var(--edge) + var(--d3) * 25 * var(--unit)) with calc(100% - 18.3px + var(--d3) * 2.2px) calc(var(--edge) + var(--d3) * 23.5 * var(--unit)) / calc(100% - 20px + var(--d3) * 2.4px) calc(var(--edge) + var(--d3) * 25 * var(--unit)),
+      curve to calc(100% - 21.7px + var(--d3) * -1px) calc(var(--edge) + var(--d3) * 21.7 * var(--unit)) with calc(100% - 20px + var(--d3) * -1.2px) calc(var(--edge) + var(--d3) * 25 * var(--unit)) / calc(100% - 21.7px + var(--d3) * -1px) calc(var(--edge) + var(--d3) * 23.5 * var(--unit)),
+      curve to calc(100% - 21.7px) calc(var(--edge) + var(--d3) * 9 * var(--unit)) with calc(100% - 21.7px + var(--d3) * -1px) calc(var(--edge) + var(--d3) * 18.1 * var(--unit)) / calc(100% - 21.7px) calc(var(--edge) + var(--d3) * 16.2 * var(--unit)),
+      curve to calc(100% - 37px) var(--edge) with calc(100% - 22.9px) calc(var(--edge) + var(--d3) * 3.1 * var(--unit)) / calc(100% - 28.5px) var(--edge),
+      line to calc(100% - 36px) var(--edge),
+      curve to calc(100% - 48.7px) calc(var(--edge) + var(--d2) * 13 * var(--unit)) with calc(100% - 43.5px) var(--edge) / calc(100% - 47.5px) calc(var(--edge) + var(--d2) * 4.5 * var(--unit)),
+      curve to calc(100% - 48.7px + var(--d2) * 1.3px) calc(var(--edge) + var(--d2) * 39.4 * var(--unit)) with calc(100% - 48.7px) calc(var(--edge) + var(--d2) * 27 * var(--unit)) / calc(100% - 48.7px + var(--d2) * 1.3px) calc(var(--edge) + var(--d2) * 34.3 * var(--unit)),
+      curve to calc(100% - 51px + var(--d2) * -1px) calc(var(--edge) + var(--d2) * 44 * var(--unit)) with calc(100% - 48.7px + var(--d2) * 1.3px) calc(var(--edge) + var(--d2) * 41.9 * var(--unit)) / calc(100% - 51px + var(--d2) * 1.5px) calc(var(--edge) + var(--d2) * 44 * var(--unit)),
+      curve to calc(100% - 53.3px + var(--d2) * -3.3px) calc(var(--edge) + var(--d2) * 39.4 * var(--unit)) with calc(100% - 51px + var(--d2) * -3.5px) calc(var(--edge) + var(--d2) * 44 * var(--unit)) / calc(100% - 53.3px + var(--d2) * -3.3px) calc(var(--edge) + var(--d2) * 41.9 * var(--unit)),
+      curve to calc(100% - 53.3px) calc(var(--edge) + var(--d2) * 13 * var(--unit)) with calc(100% - 53.3px + var(--d2) * -3.3px) calc(var(--edge) + var(--d2) * 34.3 * var(--unit)) / calc(100% - 53.3px) calc(var(--edge) + var(--d2) * 27 * var(--unit)),
+      curve to calc(100% - 97px) var(--edge) with calc(100% - 54.5px) calc(var(--edge) + var(--d2) * 4.5 * var(--unit)) / calc(100% - 74px) var(--edge),
+      line to calc(24% + 50px) var(--edge),
+      curve to calc(24% + 2.1px) calc(var(--edge) + var(--d1) * 12 * var(--unit)) with calc(24% + 25px) var(--edge) / calc(24% + 3.3px) calc(var(--edge) + var(--d1) * 4.2 * var(--unit)),
+      curve to calc(24% + 2.1px + var(--d1) * 3.1px) calc(var(--edge) + var(--d1) * 31.8 * var(--unit)) with calc(24% + 2.1px) calc(var(--edge) + var(--d1) * 22.8 * var(--unit)) / calc(24% + 2.1px + var(--d1) * 3.1px) calc(var(--edge) + var(--d1) * 27.2 * var(--unit)),
+      curve to calc(24% + 0px + var(--d1) * 1px) calc(var(--edge) + var(--d1) * 36 * var(--unit)) with calc(24% + 2.1px + var(--d1) * 3.1px) calc(var(--edge) + var(--d1) * 34.1 * var(--unit)) / calc(24% + 0px + var(--d1) * 3.3px) calc(var(--edge) + var(--d1) * 36 * var(--unit)),
+      curve to calc(24% - 2.1px + var(--d1) * -1.1px) calc(var(--edge) + var(--d1) * 31.8 * var(--unit)) with calc(24% + 0px + var(--d1) * -1.3px) calc(var(--edge) + var(--d1) * 36 * var(--unit)) / calc(24% - 2.1px + var(--d1) * -1.1px) calc(var(--edge) + var(--d1) * 34.1 * var(--unit)),
+      curve to calc(24% - 2.1px) calc(var(--edge) + var(--d1) * 12 * var(--unit)) with calc(24% - 2.1px + var(--d1) * -1.1px) calc(var(--edge) + var(--d1) * 27.2 * var(--unit)) / calc(24% - 2.1px) calc(var(--edge) + var(--d1) * 22.8 * var(--unit)),
+      curve to calc(24% - 30px) var(--edge) with calc(24% - 3.3px) calc(var(--edge) + var(--d1) * 4.2 * var(--unit)) / calc(24% - 15px) var(--edge),
+      line to 0% var(--edge),
+      close
+    );
+    animation:
+      syncro-spill-1 2.1s cubic-bezier(0.3, 0, 0.1, 1) 0.6s backwards,
+      syncro-spill-2 2.3s cubic-bezier(0.3, 0, 0.1, 1) 0.35s backwards,
+      syncro-spill-3 1.7s cubic-bezier(0.3, 0, 0.1, 1) 1.0s backwards;
+  }
+  /* Lighter where it runs thin, with the moon in each bead. */
+  body.mobile #app main[class*="main"]::before {
+    background:
+      radial-gradient(
+        1.5px 3.2px at calc(24% + 2.3px) calc(var(--edge) + var(--d1) * 30.8 * var(--unit)),
+        rgb(237 230 216 / var(--d1)),
+        transparent
+      ),
+      radial-gradient(
+        1.7px 3.4px at calc(100% - 50.6px) calc(var(--edge) + var(--d2) * 38.2 * var(--unit)),
+        rgb(237 230 216 / var(--d2)),
+        transparent
+      ),
+      radial-gradient(
+        1.2px 2.5px at calc(100% - 18.4px) calc(var(--edge) + var(--d3) * 20.9 * var(--unit)),
+        rgb(237 230 216 / var(--d3)),
+        transparent
+      ),
+      linear-gradient(transparent calc(var(--edge) - 2px), #27406d calc(var(--edge) + 44 * var(--unit))),
+      url("https://syncro.pratikdev.me/sign-in.webp") 50% calc((var(--syncro-picture) - 62.5vw) * 0.72) / 100% auto
+        no-repeat,
+      #030814;
+  }
+  /* Moonlight along the wet rim: the same water, a hair lower. */
+  body.mobile #app main[class*="main"]::after {
+    position: absolute;
+    inset: 0 0 auto;
+    background: linear-gradient(90deg, #34435f, #5d6f92 60%, #c9ccd4 88%, #8b98b3);
+    transform: translateY(1px);
+    content: "";
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.mobile #app main[class*="main"]::before,
+  body.mobile #app main[class*="main"]::after {
+    animation: none;
+  }
 }
 
 /* Syncro's type and shapes: a serif title at the left edge, sans text, crisp corners. */
