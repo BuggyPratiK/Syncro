@@ -32,7 +32,7 @@ import {
   type MouseEvent,
   type RefObject,
 } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useApi } from "../api/api-context";
 import { ApiError } from "../api/errors";
 import { useDestinations, useInvalidateWorkspace, useRepos } from "../api/queries";
@@ -64,6 +64,7 @@ import { MD_UP, SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { PATHS } from "../paths";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
 import { ADD_DESTINATION_STATE } from "./destinations-state";
+import { repositoryToEdit } from "./repositories-state";
 
 /** Room for the page's opening sentence while its numbers load. */
 export function RepositoriesIntroSpace() {
@@ -82,10 +83,16 @@ export function RepositoriesPage() {
   const { loading, arriving } = useLoading(repos.isPending || destinations.isPending);
   const wide = useMediaQuery(SM_UP);
   const hasDestinationColumn = useMediaQuery(MD_UP);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const askedToEdit = repositoryToEdit(location.state);
   // selectedId: the open panel. panelId: what the panel shows, kept while
   // the phone sheet animates out. session: remounts the form on every open.
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panelId, setPanelId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(askedToEdit);
+  const [panelId, setPanelId] = useState<string | null>(askedToEdit);
+  useEffect(() => {
+    if (askedToEdit) void navigate(location.pathname, { replace: true, state: null });
+  }, [askedToEdit, navigate, location.pathname]);
   const [session, setSession] = useState(0);
   const [panelDirty, setPanelDirty] = useState(false);
   const guard = useDiscardGuard(selectedId !== null && panelDirty);
@@ -105,13 +112,13 @@ export function RepositoriesPage() {
   }, [clearSeal]);
 
   function openPanel(repoId: string) {
-    returnTo.current = editButtons.current.get(repoId) ?? null;
     setSelectedId(repoId);
     setPanelId(repoId);
     setSession((n) => n + 1);
     setPanelDirty(false);
   }
   function closePanel() {
+    returnTo.current = editButtons.current.get(selectedId ?? "") ?? null;
     setSelectedId(null);
     setPanelDirty(false);
   }
@@ -361,7 +368,7 @@ export function RepositoriesPage() {
       {!wide ? (
         <Dialog
           variant="sheet"
-          open={selectedId !== null}
+          open={selectedId !== null && panel !== null}
           onRequestClose={() => guard.attempt(closePanel)}
           labelledBy={headingId}
           initialFocus={headingRef}
