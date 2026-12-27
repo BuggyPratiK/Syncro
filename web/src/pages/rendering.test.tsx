@@ -16,7 +16,7 @@ describe("stored strings", () => {
           deliveryId: "11111111-2222-4333-8444-555555555555",
           status: "failed",
           receivedAt: "2026-11-18T10:00:00.000Z",
-          summary: { repoFullName: `octo/${MARKUP}`, eventType: "push", branch: MARKUP },
+          summary: { repoFullName: `octo/${MARKUP}`, eventType: "push", branch: MARKUP, title: `Title: ${MARKUP}` },
           errorMessage: `Commit message: ${MARKUP}`,
         },
       ],
@@ -26,10 +26,12 @@ describe("stored strings", () => {
     const row = await screen.findByRole("button", { expanded: false });
     await user.click(row);
 
-    // Once in the row (the failed row's cause, wide screens) and once in the detail.
+    // The reason and repository are in the row; the title and branch in the details.
     const details = document.getElementById("delivery-11111111-2222-4333-8444-555555555555")!;
-    expect(within(details).getByText(`Commit message: ${MARKUP}`)).toBeVisible();
-    expect(screen.getAllByText(`Commit message: ${MARKUP}`)).toHaveLength(2);
+    expect(within(row).getByText(`Commit message: ${MARKUP}`)).toBeVisible();
+    expect(within(row).getByText(`octo/${MARKUP}`)).toBeVisible();
+    expect(within(details).getByText(`Title: ${MARKUP}`)).toBeVisible();
+    expect(within(details).getByText(MARKUP)).toBeVisible();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();

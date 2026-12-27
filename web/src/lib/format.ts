@@ -7,6 +7,14 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
+const dateTimeSeconds = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 /** Local, compact timestamp; falls back to the raw value if it does not parse. */
 export function formatTime(iso: string | undefined): string {
   if (!iso) return "";
@@ -14,24 +22,51 @@ export function formatTime(iso: string | undefined): string {
   return Number.isNaN(date.getTime()) ? iso : dateTime.format(date);
 }
 
-/** One-line event description built only from stored summary fields. */
-export function describeEvent(summary: DeliveryDto["summary"]): string {
+/** Local time to the second, to compare when an event came in and went out. */
+export function formatExactTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : dateTimeSeconds.format(date);
+}
+
+type Summary = DeliveryDto["summary"];
+
+/**
+ * What happened, in words: "Push" with its number of commits, or "Pull request
+ * merged". Pull requests recorded before `merged` was stored read "closed".
+ */
+export function describeEvent(summary: Summary): { what: string; amount?: string } {
   if (summary.eventType === "push") {
-    const parts = ["push"];
-    if (summary.branch) parts.push(summary.branch);
-    if (summary.headShortSha) parts.push(summary.headShortSha);
-    if (summary.commitCount !== undefined) {
-      parts.push(`${summary.commitCount} commit${summary.commitCount === 1 ? "" : "s"}`);
-    }
-    return parts.join(" ");
+    return {
+      what: "Push",
+      ...(summary.commitCount !== undefined ? { amount: plural(summary.commitCount, "commit") } : {}),
+    };
   }
   if (summary.eventType === "pull_request") {
-    const parts = ["pull_request"];
-    if (summary.prNumber !== undefined) parts.push(`#${summary.prNumber}`);
-    if (summary.action) parts.push(summary.action);
-    return parts.join(" ");
+    const action = summary.action === "closed" && summary.merged ? "merged" : summary.action;
+    return { what: action ? `Pull request ${action}` : "Pull request" };
   }
-  return summary.eventType;
+  return { what: summary.eventType };
+}
+
+/** What GitHub calls the thing the event is about: "a81f23c" or "#42". */
+export function eventReference(summary: Summary): string | undefined {
+  return summary.prNumber !== undefined ? `#${summary.prNumber}` : summary.headShortSha;
+}
+
+const FULL_NAME = /^[\w.-]+\/[\w.-]+$/;
+
+/** The commit or pull request on github.com, which also resolves a short commit ID. */
+export function eventLink(summary: Summary): { label: string; href: string } | null {
+  if (!FULL_NAME.test(summary.repoFullName)) return null;
+  const repo = `https://github.com/${summary.repoFullName}`;
+  if (summary.prNumber !== undefined) {
+    return { label: `View pull request #${summary.prNumber}`, href: `${repo}/pull/${summary.prNumber}` };
+  }
+  if (!summary.headShortSha) return null;
+  return {
+    label: `View commit ${summary.headShortSha}`,
+    href: `${repo}/commit/${encodeURIComponent(summary.headShortSha)}`,
+  };
 }
 
 export function plural(count: number, one: string, many = `${one}s`): string {

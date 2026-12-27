@@ -151,6 +151,22 @@ export function ArrowClockwiseIcon(props: IconProps) {
   );
 }
 
+export function GitCommitIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M248,120H183.42a56,56,0,0,0-110.84,0H8a8,8,0,0,0,0,16H72.58a56,56,0,0,0,110.84,0H248a8,8,0,0,0,0-16ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z" />
+    </Icon>
+  );
+}
+
+export function GitPullRequestIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M104,64A32,32,0,1,0,64,95v66a32,32,0,1,0,16,0V95A32.06,32.06,0,0,0,104,64ZM56,64A16,16,0,1,1,72,80,16,16,0,0,1,56,64ZM88,192a16,16,0,1,1-16-16A16,16,0,0,1,88,192Zm120-31V110.63a23.85,23.85,0,0,0-7-17L163.31,56H192a8,8,0,0,0,0-16H144a8,8,0,0,0-8,8V96a8,8,0,0,0,16,0V67.31L189.66,105a8,8,0,0,1,2.34,5.66V161a32,32,0,1,0,16,0Zm-8,47a16,16,0,1,1,16-16A16,16,0,0,1,200,208Z" />
+    </Icon>
+  );
+}
+
 export function XLogoIcon(props: IconProps) {
   return (
     <Icon {...props}>

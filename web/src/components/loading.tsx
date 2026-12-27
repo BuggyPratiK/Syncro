@@ -8,7 +8,7 @@
  */
 
 import type { CSSProperties, ReactNode } from "react";
-import { DELIVERY_GRID } from "../lib/delivery-grid";
+import { DELIVERY_COLUMNS, DELIVERY_ROW } from "../lib/delivery-grid";
 import { staggerDelay } from "../lib/motion";
 import { useWaitElapsed } from "../lib/use-loading";
 import { PlainLayout } from "./PlainLayout";
@@ -222,36 +222,39 @@ export function RepositoriesSkeleton() {
   );
 }
 
-function StatusInk() {
+function StatusInk({ w = 66 }: { w?: number }) {
   return (
     <span className="inline-flex items-center text-[12.5px]">
-      <Ink w={66} />
+      <Ink w={w} />
     </span>
   );
 }
 
 export function DeliveryListHead() {
   return (
+    // In line with the rows, whose first 3px are the bar.
     <div
       aria-hidden="true"
-      className="hidden gap-4 border-b border-ink py-2 md:grid md:grid-cols-[96px_80px_190px_1fr_130px]"
+      className={`hidden border-b border-ink py-2 pl-3.25 pr-3 md:grid ${DELIVERY_COLUMNS}`}
     >
-      <span className="label md:col-span-2">Time / ID</span>
-      <span className="label">Repository</span>
+      <span className="label">Time</span>
       <span className="label">Event</span>
+      <span className="label">Repository</span>
+      <span className="label whitespace-nowrap">Commit / PR</span>
+      <span className="label hidden xl:block">Branch</span>
       <span className="label">Status</span>
     </div>
   );
 }
 
 const DELIVERY_ROWS = [
-  [118, 190],
-  [92, 150],
-  [136, 210],
-  [118, 164],
-  [104, 184],
-  [92, 150],
-  [128, 172],
+  [128, 190, 118],
+  [92, 150, 92],
+  [136, 210, 136],
+  [92, 164, 118],
+  [128, 184, 104],
+  [92, 150, 92],
+  [136, 172, 128],
 ] as const;
 
 export function ActivitySkeleton() {
@@ -259,28 +262,34 @@ export function ActivitySkeleton() {
     <Placeholder rows={DELIVERY_ROWS.length}>
       <DeliveryListHead />
       <div aria-hidden="true" className="border-t border-ink md:border-t-0">
-        {DELIVERY_ROWS.map(([repo, event], i) => (
+        {DELIVERY_ROWS.map(([event, title, repo], i) => (
           <div
             key={i}
-            className="skeleton-row border-b border-transparent"
+            className="skeleton-row border-b border-l-3 border-transparent"
             style={rowStyle(i)}
           >
             {i === 0 ? <Track /> : null}
-            <div className={DELIVERY_GRID}>
-              <span className="font-mono text-[12px] [grid-area:time]">
-                <Ink w={52} />
+            <div className={DELIVERY_ROW}>
+              <span className="justify-self-end text-[13px] [grid-area:time] md:justify-self-start">
+                <Ink w={60} />
               </span>
-              <span className="font-mono text-[12px] [grid-area:id]">
-                <Ink w={56} />
+              <span className="min-w-0 pl-6 [grid-area:event]">
+                <Ink w={event} />
+                <span className="block text-[13px]">
+                  <Ink w={title} />
+                </span>
               </span>
               <span className="font-mono text-[12px] [grid-area:repo]">
                 <Ink w={repo} />
               </span>
-              <span className="min-w-0 font-mono text-[12px] [grid-area:event]">
-                <Ink w={event} />
+              <span className="hidden font-mono text-[12px] [grid-area:ref] md:block">
+                <Ink w={50} />
               </span>
-              <span className="[grid-area:status]">
-                <StatusInk />
+              <span className="hidden font-mono text-[12px] [grid-area:branch] xl:block">
+                <Ink w={30} />
+              </span>
+              <span className="justify-self-end [grid-area:status] md:justify-self-start">
+                <StatusInk w={46} />
               </span>
             </div>
           </div>
