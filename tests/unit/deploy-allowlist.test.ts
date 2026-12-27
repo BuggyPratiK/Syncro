@@ -7,7 +7,8 @@ import * as path from "path";
 import { checkPinnedActions, checkWorkflow, stepEnv } from "../../scripts/check-deploy-env-allowlist";
 
 const workflows = path.resolve(__dirname, "../../.github/workflows");
-const real = fs.readFileSync(path.join(workflows, "deploy.yml"), "utf8");
+// Git may check files out with Windows line endings; the patterns below expect "\n".
+const real = fs.readFileSync(path.join(workflows, "deploy.yml"), "utf8").replace(/\r\n/g, "\n");
 
 function workflow(envLines: string[], extraSteps = "", deployLines: string[] = []): string {
   return [
