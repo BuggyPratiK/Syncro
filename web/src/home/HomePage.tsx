@@ -34,7 +34,7 @@ const CAPTIONS = [
   { title: "The signature matches.", body: "If it didn’t, the delivery would stop here." },
   { title: "It’s claimed, once.", body: "A second copy of the same delivery goes no further." },
   { title: "The details are filled in.", body: "Line counts and changed files, straight from GitHub." },
-  { title: "It’s in the channel.", body: "Still 02:14. Your Activity page has it too, marked Processed." },
+  { title: "It’s in the channel.", body: "Still 02:14. Your Activity page has it too, marked Sent." },
 ];
 
 const PROMISE =
