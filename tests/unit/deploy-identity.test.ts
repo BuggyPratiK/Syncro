@@ -191,6 +191,12 @@ describe("what a deployment may change", () => {
     expect([...new Set(Object.values(stack).map((r) => r.Type))].sort()).toEqual(known);
   });
 
+  it("may tag API stages, which CloudFormation does when it creates one", () => {
+    for (const path of ["/apis/a1b2c3/stages", "/apis/a1b2c3/stages/$default", "/restapis/a1b2c3/stages/v1"]) {
+      expect(allows(execution, "apigateway:TagResource", `arn:aws:apigateway:${REGION}::${path}`)).toBe(true);
+    }
+  });
+
   it("covers the names of the stack's resources", () => {
     const alarmArn = (name: string) => `arn:aws:cloudwatch:${REGION}:${ACCOUNT}:alarm:${name}`;
     const targets: Array<[string, string]> = [
