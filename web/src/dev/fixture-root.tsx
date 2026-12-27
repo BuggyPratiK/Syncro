@@ -17,7 +17,7 @@ import { PATHS } from "../paths";
 import { createFixtureApi } from "./fixture-api";
 
 const sample = import.meta.env.VITE_FIXTURES_SAMPLE === "true";
-const api = createFixtureApi({ latencyMs: 250, seeded: sample });
+const api = createFixtureApi({ latencyMs: 250, seeded: sample, crowded: sample });
 
 function FixtureBanner() {
   return (

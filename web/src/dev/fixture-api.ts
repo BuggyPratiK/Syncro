@@ -63,6 +63,8 @@ function fakeUuid(): string {
 export interface FixtureOptions {
   /** Start with a finished setup (repositories, a destination and activity). */
   seeded?: boolean;
+  /** With `seeded`: more repositories and a second destination, to see the lists full. */
+  crowded?: boolean;
   /** Artificial delay per call, to see loading states. */
   latencyMs?: number;
   now?: () => number;
@@ -133,6 +135,39 @@ export function createFixtureApi(options: FixtureOptions = {}): FixtureApi {
         updatedAt: iso(-84_000_000),
       },
     );
+    if (options.crowded) {
+      const second: DestinationDto = {
+        ...dest,
+        destinationId: fakeUuid(),
+        displayName: "team-alerts",
+        webhookUrlMasked: "discord.com/api/webhooks/9876543210/••••",
+      };
+      destinations.push(second);
+      const names = [
+        "admin",
+        "billing",
+        "design-system",
+        "docs-site",
+        "import-worker",
+        "infrastructure",
+        "mobile",
+        "notes",
+        "playground",
+        "search-indexer-and-ranking-service",
+      ];
+      names.forEach((name, i) => {
+        repos.push({
+          repoId: String(510 + i),
+          fullName: `octo-dev/${name}`,
+          installationId: "1001",
+          watchedBranch: "main",
+          isActive: name !== "playground",
+          ...(name === "notes" ? {} : { destinationId: (name === "mobile" ? second : dest).destinationId }),
+          createdAt: iso(-83_000_000),
+          updatedAt: iso(-83_000_000),
+        });
+      });
+    }
     const titles = [
       "Keep people signed in after a deploy",
       "Add image upload",
