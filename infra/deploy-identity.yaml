@@ -165,6 +165,10 @@ Resources:
               - apigateway:PATCH
               - apigateway:POST
               - apigateway:PUT
+              # Checked as well when CloudFormation creates an HTTP API stage,
+              # because it puts its own tags on it.
+              - apigateway:TagResource
+              - apigateway:UntagResource
             Resource:
               - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/account"
               - !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis"
