@@ -547,6 +547,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       }
       flap.style.transform = `rotateX(${(-180 * fold).toFixed(2)}deg)`;
       slip.toggleAttribute("data-open", fold > 0.002);
+      slip.toggleAttribute("data-over", fold > 0.5);
       const turn = Math.sin(fold * Math.PI);
       shades.forEach((el) => (el.style.opacity = (turn * 0.6).toFixed(3)));
       slip.style.opacity = show(on);
