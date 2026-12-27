@@ -238,6 +238,10 @@ body.mobile #app main[class*="main"]::before {
 #app div[class*="branding-header"] {
   align-items: flex-start !important;
 }
+/* The logo file has empty space around the mark; this puts the mark itself on the title's edge. */
+#app img[class*="logo"] {
+  transform: translateX(-20%);
+}
 #app div[class$="headline"] {
   color: var(--syncro-ink);
   font: 400 30px / 36px "Newsreader", Georgia, serif !important;
