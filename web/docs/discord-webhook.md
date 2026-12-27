@@ -1,7 +1,7 @@
 ---
 title: Get a Discord webhook URL
 description: Create a webhook in your Discord server, copy its URL and paste it into Syncro. It takes about a minute.
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 > [!NOTE]
@@ -47,7 +47,7 @@ Syncro posts through your webhook, not through a bot of its own, so Discord show
 
 A webhook URL starts with `https://discord.com/api/webhooks/`, followed by a long number and a long code. If yours looks different, see [problems with a Discord webhook](discord-problems.md#not-a-valid-webhook-url).
 
-Nothing is posted until a repository uses the destination. [Assign it to a repository](repositories.md#assign-a-destination) next.
+Nothing is posted until a repository uses the destination. [Choose its repositories](destinations.md#choose-its-repositories) next.
 
 ## Use a webhook you already have
 

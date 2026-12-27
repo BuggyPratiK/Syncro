@@ -1,7 +1,7 @@
 ---
 title: Discord destinations
-description: Add, rename, replace and turn off the Discord channels Syncro posts to.
-updated: 2026-12-26
+description: Add, rename and turn off the Discord channels Syncro posts to, and choose which repositories use them.
+updated: 2026-12-27
 ---
 
 A destination is one Discord channel. It has a name that only you see, and the channel’s webhook URL. You find yours under [Destinations](/destinations).
@@ -11,11 +11,27 @@ A destination is one Discord channel. It has a name that only you see, and the c
 1. Open [Destinations](/destinations) and choose **Add destination**.
 2. Enter a name of up to 64 characters. The name of the channel is a good choice.
 3. Paste the [webhook URL](discord-webhook.md) and choose **Save destination**.
-4. [Assign it to a repository](repositories.md#assign-a-destination). Until then, nothing is posted to it.
+4. [Choose its repositories](#choose-its-repositories). Until then, nothing is posted to it.
 
 To change the name, choose **Rename**. This changes nothing in Discord. The name above the messages is the webhook’s own name, which you [change in Discord](discord-webhook.md#change-its-name-picture-or-channel).
 
+The number after **Discord webhook** is a part of the URL that tells two webhooks apart. It isn’t secret: nobody can post with the number alone.
+
 Sending a test message is not possible yet. Push a small commit to try it.
+
+## Choose its repositories
+
+Each destination lists the repositories that post to it. Choose a name to open the settings of that repository.
+
+To add or remove several at once:
+
+1. Open **Choose repositories** above the list.
+2. Tick the repositories that should post here, and untick the others. Below each name you see what will change.
+3. Choose **Save repositories**.
+
+A repository has only one destination, so if you tick one that posts somewhere else, it moves here. If you untick one, it has no destination and stops sending.
+
+If some could not be saved, Syncro says why and keeps them selected. Choose **Save repositories** again to repeat only those.
 
 ## Replace the URL
 
