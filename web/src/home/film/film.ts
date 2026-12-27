@@ -18,7 +18,7 @@ import { LENGTH, along, alongSoft, markField } from "./mark";
 import { clamp, docTop, followScroll, inOut, lerp, outQuint, play, prefersReduced, smooth, span, spline } from "./math";
 import { Scene, type Camera, type Vec3 } from "./scene";
 import { air, backdrop, behind, css, skyAt, sunHeight, wantsInk } from "./sky";
-import { CAM, FILM, FILM_SCREENS, FIRST, LIGHT, MARK_UNTIL, NIGHT, OPEN, PACE, RISE, TALL, TIME, WORD_FROM } from "./timeline";
+import { CAM, CLOSE_SCREENS, FILM, FILM_SCREENS, FIRST, LIGHT, MARK_UNTIL, NIGHT, OPEN, PACE, RISE, TALL, TIME, WORD_FROM } from "./timeline";
 import { WORD_W, buildWord, type Word } from "./word";
 
 export interface Film {
@@ -318,7 +318,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
     at.form = matchMedia(LOW).matches ? "low" : innerWidth < 800 ? "phone" : "wide";
     at.film = docTop(film);
     at.over = at.film + film.offsetHeight - at.screen;
-    at.stops = stops.flatMap((s, i) => (s ? [docTop(s) + (i === 3 ? at.screen * 0.4 : 0)] : []));
+    at.stops = stops.flatMap((s, i) => (s ? [docTop(s) + (i === 3 ? at.screen * CLOSE_SCREENS : 0)] : []));
     at.promise = promise ? docTop(promise) : 0;
     at.notesEnd = notes ? docTop(notes) + notes.offsetHeight : 0;
     const foot = q(".hero-foot");
@@ -335,7 +335,7 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       const water = scene.project([0, 0, 0.17], cam)[1];
       const top = w ? scene.project([0, w.top + w.low, 0.17], cam)[1] : water - 120;
       const from = Math.max(yOf(RISE[0]), at.notesEnd - water + 28);
-      at.rise = [from, Math.max(yOf(RISE[1]), from + (water - top) * 1.6)];
+      at.rise = [from, Math.max(yOf(RISE[1]), from + (water - top) * 2.2)];
     }
   };
   /** Width of the picture for a height of one. */

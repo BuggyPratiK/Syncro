@@ -7,8 +7,9 @@ import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HomePage } from "../HomePage";
 import { startFilm, type Film } from "./film";
+import { spline } from "./math";
 import { Scene } from "./scene";
-import { FILM_SCREENS, FIRST } from "./timeline";
+import { FILM_SCREENS, FIRST, PACE } from "./timeline";
 
 const SCREEN = 700;
 const FILM_TOP = SCREEN;
@@ -80,12 +81,18 @@ function scrollTo(y: number) {
   window.dispatchEvent(new Event("scroll"));
   vi.advanceTimersByTime(3000);
 }
+/** Scrolls to a point of the film's timeline, wherever the pace puts it on the page. */
+function scrollToTau(tau: number) {
+  let screens = 0;
+  while (screens < FILM_SCREENS && spline(screens, PACE)[0] < tau) screens += 0.01;
+  scrollTo(FILM_TOP + screens * SCREEN);
+}
 const clock = () => root.querySelector(".dial")!.getAttribute("aria-valuetext");
 const captions = () => [...root.querySelectorAll<HTMLElement>(".cap")].map((c) => Number(c.style.opacity) > 0.5);
 
 describe("film", () => {
-  it.each([1.5, 3.9, 4.6, 5.2])("does not move when the phone's address bar comes or goes (%s screens in)", (screens) => {
-    scrollTo(FILM_TOP + screens * SCREEN);
+  it.each([3.7, 7.1, 8, 8.75])("does not move when the phone's address bar comes or goes (at %s)", (tau) => {
+    scrollToTau(tau);
     const before = [clock(), captions()];
     vi.stubGlobal("innerHeight", SCREEN + 60);
     window.dispatchEvent(new Event("resize"));
@@ -95,9 +102,9 @@ describe("film", () => {
   });
 
   it("runs from the push to nine", () => {
-    scrollTo(FILM_TOP + 2 * SCREEN);
+    scrollToTau(4.5);
     expect(clock()).toMatch(/^02:14/);
-    scrollTo(FILM_TOP + 4.6 * SCREEN);
+    scrollToTau(8);
     expect(clock()).toMatch(/^06:/);
     scrollTo(FILM_TOP + FILM_SCREENS * SCREEN);
     expect(clock()).toMatch(/^09:00/);
@@ -106,14 +113,14 @@ describe("film", () => {
   it("offers to skip the night while the captions are read", () => {
     const offered = () => root.querySelector(".film-skip")!.hasAttribute("data-on");
     expect(offered()).toBe(false);
-    for (const [screens, on] of [[0.5, true], [2, true], [4.6, false]] as const) {
-      scrollTo(FILM_TOP + screens * SCREEN);
+    for (const [tau, on] of [[2, true], [4.5, true], [8, false]] as const) {
+      scrollToTau(tau);
       expect(offered()).toBe(on);
     }
   });
 
   it("goes straight to the morning when the night is already running", () => {
-    scrollTo(FILM_TOP + 4.6 * SCREEN);
+    scrollToTau(8);
     film.skip();
     expect(window.scrollTo).toHaveBeenLastCalledWith({ top: AFTER, behavior: "smooth" });
     expect(document.activeElement?.id).toBe("morning-h");
@@ -229,7 +236,7 @@ describe("film", () => {
     HTMLCanvasElement.prototype.getContext = graphicsCard(gl);
     film = startFilm(root, null);
     expect(root).toHaveAttribute("data-still");
-    scrollTo(FILM_TOP + 1.5 * SCREEN);
+    scrollToTau(3.7);
     expect(root.querySelector(".stills > div")).toHaveAttribute("data-on");
   });
 
@@ -292,11 +299,11 @@ describe("film", () => {
     const shown = () => [...root.querySelectorAll(".stills > div")].findIndex((d) => d.hasAttribute("data-on"));
     expect(root).toHaveAttribute("data-still");
     expect(shown()).toBe(-1);
-    scrollTo(FILM_TOP + 1.5 * SCREEN);
+    scrollToTau(3.7);
     expect(shown()).toBe(0);
-    scrollTo(FILM_TOP + 3.8 * SCREEN);
+    scrollToTau(7);
     expect(shown()).toBe(1);
-    scrollTo(FILM_TOP + 5.3 * SCREEN);
+    scrollToTau(8.85);
     expect(shown()).toBe(2);
     scrollTo(AFTER + 1500);
     expect(shown()).toBe(-1);

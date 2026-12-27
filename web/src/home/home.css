@@ -777,9 +777,9 @@ body {
 }
 /* Film */
 .home .film {
-  /* 5.6 screens of scroll and the screen itself; see FILM_SCREENS in film/timeline.ts. */
-  height: 660vh;
-  height: 660svh;
+  /* 7.7 screens of scroll and the screen itself; see FILM_SCREENS in film/timeline.ts. */
+  height: 870vh;
+  height: 870svh;
 }
 .home .film-in {
   position: sticky;
@@ -1365,8 +1365,9 @@ body {
 }
 
 .home .close {
-  height: 160vh;
-  height: 160svh;
+  /* See CLOSE_SCREENS in film/timeline.ts. */
+  height: 200vh;
+  height: 200svh;
 }
 .home .close-in {
   position: sticky;
