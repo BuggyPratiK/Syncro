@@ -180,7 +180,7 @@ describe("film", () => {
       const [x, y] = style(".slip").match(/-?[\d.]+(?=px)/g)!.map(Number);
       expect(Math.hypot(x - light[0], y - light[1])).toBeLessThan(0.2);
       const above = Number(card.match(/- (-?[\d.]+)px/)![1]);
-      const pole = Number(style(".slip-pole").match(/[\d.]+/)![0]) * 64;
+      const pole = Number(style(".slip-pole").match(/scaleY\(([\d.]+)/)![1]) * 64;
       expect(Math.abs(pole - Math.max(0, above))).toBeLessThan(0.2);
     };
     film.push(new DOMRect(24, 560, 312, 50));
@@ -199,6 +199,9 @@ describe("film", () => {
         check();
       }
     }
+    // The stamps come and go as ink only: a blow to the slip looks like a flutter.
+    expect(root.querySelectorAll(".slip li[data-on]")).toHaveLength(4);
+    expect(vi.mocked(Element.prototype.animate).mock.contexts).not.toContain(root.querySelector(".slip-in"));
   });
 
   it.each([

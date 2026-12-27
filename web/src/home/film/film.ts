@@ -552,20 +552,13 @@ export function startFilm(root: HTMLElement, pushed: DOMRect | null): Film {
       slip.style.opacity = show(on);
       slip.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
       slipIn.style.transform = `translate(${(-100 * side * e).toFixed(2)}%, calc(-100% - ${(hold + rise).toFixed(1)}px))`;
-      pole.style.transform = `scaleY(${(Math.max(0, hold) / 64).toFixed(3)})`;
+      // Where the message lets go of the stone, the pole leaves with it.
+      pole.style.transform = `translateY(${(-rise).toFixed(1)}px) scaleY(${(Math.max(0, hold) / 64).toFixed(3)})`;
       const far = flying ? 0 : prog / LENGTH;
       const count = [0.24, 0.46, 0.68, 0.985].filter((mark) => far > mark).length;
       if (count !== st.stamped) {
         stamps.forEach((el, i) => el.toggleAttribute("data-on", i < count));
         slip.toggleAttribute("data-filled", count > 2);
-        // The slip gives under each stamp. Scrolling back lifts the ink without a blow.
-        if (count > st.stamped && !reduced) {
-          slipIn.animate([{ translate: "0 0" }, { translate: "0 7px", offset: 0.35 }, { translate: "0 0" }], {
-            duration: 260,
-            delay: 70,
-            easing: "cubic-bezier(0.2, 0, 0, 1)",
-          });
-        }
         st.stamped = count;
       }
     }
