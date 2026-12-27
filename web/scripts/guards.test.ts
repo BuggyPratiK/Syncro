@@ -356,6 +356,8 @@ describe("vercel.json check", () => {
     expect(checkVercelConfig({ ...committed, redirects: [] }, {})).toEqual([problem]);
     const elsewhere = [{ ...committed.redirects[0], destination: "https://other.example/:path*" }];
     expect(checkVercelConfig({ ...committed, redirects: elsewhere }, {})).toEqual([problem]);
+    const withoutHomePage = [{ ...committed.redirects[0], source: "/:path*" }];
+    expect(checkVercelConfig({ ...committed, redirects: withoutHomePage }, {})).toEqual([problem]);
 
     const without = JSON.parse(JSON.stringify(committed).replaceAll(committedHost, "syncro-app.vercel.app"));
     expect(checkVercelConfig(without, {})).toEqual([problem]);

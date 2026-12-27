@@ -438,11 +438,21 @@ function StepPanel({
             )}
           </ul>
           <ConnectGitHubButton workspaceId={workspaceId} installationCount={installationCount} />
-          <p className="text-[12px] text-mu">
-            Ended up on GitHub instead of back here? The app was probably installed on that account
-            before. Uninstall it in GitHub (Settings, Applications, Installed GitHub Apps), then
-            connect again.
-          </p>
+          <div className="flex flex-col gap-1 border-t border-ru pt-4 text-[13px]">
+            <h2 className="font-semibold">GitHub did not bring you back here?</h2>
+            <p>
+              Then Syncro was already installed on that account. Open your{" "}
+              <a
+                className="text-action"
+                href="https://github.com/settings/installations"
+                target="_blank"
+                rel="noreferrer"
+              >
+                installed GitHub Apps
+              </a>
+              , choose Configure beside Syncro and uninstall it there. Then connect again.
+            </p>
+          </div>
         </StepBody>
       );
     case 2:
