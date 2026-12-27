@@ -10,6 +10,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DELIVERY_COLUMNS, DELIVERY_ROW } from "../lib/delivery-grid";
 import { staggerDelay } from "../lib/motion";
+import { REPOSITORY_GRID } from "../lib/repository-list";
 import { useWaitElapsed } from "../lib/use-loading";
 import { PlainLayout } from "./PlainLayout";
 import { Shell } from "./Shell";
@@ -55,10 +56,13 @@ function Ink({ w }: { w: number }) {
   );
 }
 
-/** The relay's margin line. It sits in the first row and spans all of them. */
-function Track({ gap = "0px" }: { gap?: string }) {
+/**
+ * The relay's margin line. It sits in the first row and spans all of them, or
+ * with `block` runs beside the one block it is placed in.
+ */
+function Track({ block = false }: { block?: boolean }) {
   return (
-    <span className="skeleton-track" style={{ "--gap": gap } as CSSProperties}>
+    <span className="skeleton-track" style={block ? ({ "--n": 1 } as CSSProperties) : undefined}>
       <i />
     </span>
   );
@@ -299,27 +303,47 @@ export function ActivitySkeleton() {
   );
 }
 
+const DESTINATION_REPOS = [96, 74, 128, 104, 88, 118] as const;
+
 export function DestinationsSkeleton() {
   return (
-    <Placeholder rows={2}>
-      <div className="flex flex-col gap-10" aria-hidden="true">
-        {[128, 104].map((name, i) => (
-          <div key={i} className="relative border-t border-ink pt-4" style={rowStyle(i)}>
-            {i === 0 ? <Track gap="2.5rem" /> : null}
-            <p className="font-serif text-[22px] lg:text-[24px]">
-              <Ink w={name} />
+    <Placeholder rows={4}>
+      <div className="relative border-t border-ink pt-4" aria-hidden="true">
+        <Track block />
+        <div
+          className="flex flex-wrap items-baseline justify-between gap-x-7 gap-y-1"
+          style={rowStyle(0)}
+        >
+          <p className="font-serif text-[22px] lg:text-[24px]">
+            <Ink w={128} />
+          </p>
+          <p className="flex gap-x-5 text-[13px]">
+            {[46, 72, 66].map((w) => (
+              <span key={w} className="tap-target">
+                <Ink w={w} />
+              </span>
+            ))}
+          </p>
+        </div>
+        <p className="mt-1 text-[13px]" style={rowStyle(1)}>
+          <Ink w={240} />
+        </p>
+        <div
+          className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-ru pb-2 text-[13px]"
+          style={rowStyle(2)}
+        >
+          <Ink w={170} />
+          <span className="tap-target">
+            <Ink w={120} />
+          </span>
+        </div>
+        <div className={REPOSITORY_GRID} style={rowStyle(3)}>
+          {DESTINATION_REPOS.map((w) => (
+            <p key={w} className="border-b border-ru py-3.5 font-mono text-[12px] sm:py-1.75">
+              <Ink w={w} />
             </p>
-            <p className="mt-2 font-mono text-[11px] sm:text-[12px]">
-              <Ink w={270} />
-            </p>
-            <p className="mt-3 text-[13px]">
-              <Ink w={i === 0 ? 220 : 160} />
-            </p>
-            <p className="mt-4 text-[13px]">
-              <Ink w={250} />
-            </p>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </Placeholder>
   );

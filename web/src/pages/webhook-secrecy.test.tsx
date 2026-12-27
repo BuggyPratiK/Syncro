@@ -67,9 +67,7 @@ describe("webhook URL input", () => {
     await screen.findByText("Destination added");
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][1]).toEqual({ displayName: "release-notes", webhookUrl: SECRET });
-    expect(
-      await screen.findByText("discord.com/api/webhooks/123456789012345678/••••"),
-    ).toBeVisible();
+    expect(await screen.findByText("123456789012345678")).toBeVisible();
     expectSecretNowhere(container);
   });
 

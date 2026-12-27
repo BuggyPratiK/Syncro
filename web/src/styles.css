@@ -1016,7 +1016,7 @@
     top: 0;
     left: -14px;
     width: 7px;
-    height: calc(var(--n) * 100% + (var(--n) - 1) * var(--gap, 0px));
+    height: calc(var(--n) * 100%);
   }
   .skeleton-track::before {
     content: "";

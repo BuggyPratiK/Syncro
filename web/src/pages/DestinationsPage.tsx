@@ -1,11 +1,9 @@
 /**
- * Destinations: one ruled block per Discord destination. Stored webhook URLs
- * are never shown; the API returns only a masked form built from the
- * non-secret webhook ID. Replacing a URL is write-only: inline on wider
- * screens, a full-screen sheet on phones.
- *
- * Send test and the Slack and Telegram providers have no backend yet. They
- * are shown, disabled or marked planned, rather than hidden or faked.
+ * Destinations: one ruled block per Discord destination, with its actions and
+ * the repositories that send to it. Stored webhook URLs are never shown; the
+ * API returns only a masked form built from the non-secret webhook ID.
+ * Replacing a URL is write-only: inline on wider screens, a full-screen sheet
+ * on phones.
  */
 
 import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto } from "@contracts";
@@ -16,7 +14,6 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent,
   type RefObject,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -41,7 +38,10 @@ import {
   PageHeader,
   SuccessLine,
 } from "../components/ui";
+import { ChooseRepositories } from "../features/ChooseRepositories";
 import { DestinationForm } from "../features/DestinationForm";
+import { DestinationRepositories } from "../features/DestinationRepositories";
+import { escapeTo } from "../lib/escape-to";
 import { destinationStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
 import { useDiscardGuard } from "../lib/use-discard-guard";
@@ -55,7 +55,7 @@ import { wantsToAddDestination } from "./destinations-state";
 export function DestinationsIntroSpace() {
   return (
     <ReservedLine>
-      0 of {WORKSPACE_LIMITS.activeDestinations} active destinations. Only Discord is supported.
+      Each destination is one Discord channel. 0 of {WORKSPACE_LIMITS.activeDestinations} active.
     </ReservedLine>
   );
 }
@@ -112,10 +112,9 @@ export function DestinationsPage() {
       {destinations.isPending ? <DestinationsIntroSpace /> : null}
       {destinations.data ? (
         <p className="mt-2 text-[13px] text-mu">
-          {activeCount} of {WORKSPACE_LIMITS.activeDestinations} active destinations.{" "}
-          {atLimit && canWrite
-            ? "That’s the maximum: deactivate one to add another."
-            : "Only Discord is supported."}
+          Each destination is one Discord channel. {activeCount} of{" "}
+          {WORKSPACE_LIMITS.activeDestinations} active.
+          {atLimit && canWrite ? " That’s the maximum: deactivate one to add another." : null}
         </p>
       ) : null}
       {success ? (
@@ -204,7 +203,8 @@ export function DestinationsPage() {
             key={d.destinationId}
             workspaceId={workspaceId}
             destination={d}
-            usedBy={repos.data.filter((r) => r.destinationId === d.destinationId)}
+            repos={repos.data}
+            destinations={destinations.data}
             canWrite={canWrite}
             atLimit={atLimit}
             seal={seal?.id === d.destinationId ? seal : null}
@@ -215,31 +215,23 @@ export function DestinationsPage() {
           />
         ))}
       </div>
-      <PlannedProviders />
+      <p className="mt-10 text-[13px] text-mu">Slack and Telegram are planned.</p>
     </Shell>
   );
 }
 
-/** Providers with no configuration yet; shown dashed, as "not real yet". */
-function PlannedProviders() {
-  return (
-    <section
-      aria-label="Planned providers"
-      className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-2 border-t border-dashed border-ru pt-4 text-[13px]"
-    >
-      <StatusMark kind="planned" label="Slack · planned" />
-      <StatusMark kind="planned" label="Telegram · planned" />
-      <span className="text-mu">Only Discord can be configured today.</span>
-    </section>
-  );
+/** The non-secret ID in a masked URL, e.g. `discord.com/api/webhooks/1234/••••`. */
+function webhookId(maskedUrl: string): string | undefined {
+  return /\/webhooks\/(\d+)\//.exec(maskedUrl)?.[1];
 }
 
-type Mode = "idle" | "rename" | "replace" | "deactivate";
+type Mode = "idle" | "rename" | "replace" | "choose" | "deactivate";
 
 function DestinationBlock({
   workspaceId,
   destination,
-  usedBy,
+  repos,
+  destinations,
   canWrite,
   atLimit,
   seal,
@@ -247,7 +239,9 @@ function DestinationBlock({
 }: {
   workspaceId: string;
   destination: DestinationDto;
-  usedBy: RepoDto[];
+  /** Every registered repository, whatever its destination. */
+  repos: RepoDto[];
+  destinations: DestinationDto[];
   canWrite: boolean;
   atLimit: boolean;
   seal: Seal | null;
@@ -266,21 +260,26 @@ function DestinationBlock({
   const [sheetMounted, setSheetMounted] = useState(false);
   const sheetHeadingId = useId();
   const sheetInputRef = useRef<HTMLInputElement>(null);
-  const sendTestNoteId = useId();
   const [formDirty, setFormDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   // Keeps the confirmation busy until the list has refetched, so focus is
   // returned only once the Deactivate button has been replaced.
   const [finishing, setFinishing] = useState(false);
-  const guard = useDiscardGuard((mode === "rename" || mode === "replace") && formDirty);
+  const guard = useDiscardGuard(mode !== "idle" && mode !== "deactivate" && formDirty);
   const status = destinationStatus(destination.status);
   const active = destination.status === "active";
+  const usedBy = repos.filter((r) => r.destinationId === destination.destinationId);
   const activeUsers = usedBy.filter((r) => r.isActive);
+  const discordId = webhookId(destination.webhookUrlMasked);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const renameRef = useRef<HTMLButtonElement>(null);
   const replaceRef = useRef<HTMLButtonElement>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
   const deactivateRef = useRef<HTMLButtonElement>(null);
-  const focusAfterClose = useRef<HTMLElement | null>(null);
+  // A ref, not its element: Choose repositories is only back in the page once
+  // its form has closed.
+  const focusAfterClose = useRef<RefObject<HTMLButtonElement | null> | null>(null);
 
   function openMode(next: Mode) {
     guard.attempt(() => {
@@ -294,14 +293,8 @@ function DestinationBlock({
   }
   function closeForm() {
     // The phone sheet returns focus itself once it has animated out.
-    const inSheet = mode === "replace" && !wide;
-    focusAfterClose.current = inSheet
-      ? null
-      : mode === "rename"
-        ? renameRef.current
-        : mode === "replace"
-          ? replaceRef.current
-          : null;
+    const opener = { rename: renameRef, replace: wide ? replaceRef : null, choose: chooseRef };
+    focusAfterClose.current = mode === "idle" || mode === "deactivate" ? null : opener[mode];
     if (mode === "replace") setSheetSession((n) => n + 1);
     setMode("idle");
     setFormDirty(false);
@@ -310,7 +303,7 @@ function DestinationBlock({
   // (and any discard confirmation) has gone.
   useEffect(() => {
     if (mode !== "idle" || !focusAfterClose.current) return;
-    focusAfterClose.current.focus();
+    focusAfterClose.current.current?.focus();
     focusAfterClose.current = null;
   }, [mode]);
 
@@ -345,46 +338,88 @@ function DestinationBlock({
       aria-labelledby={`dest-${destination.destinationId}`}
     >
       {seal ? <span key={seal.n} aria-hidden="true" className="seal-bar -left-3" /> : null}
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2
-          id={`dest-${destination.destinationId}`}
-          ref={headingRef}
-          tabIndex={-1}
-          className="font-serif text-[22px] lg:text-[24px]"
-        >
-          {destination.displayName}
-        </h2>
-        <span className="inline-flex items-center gap-2 self-center">
-          <span
-            key={seal ? `stamp-${seal.n}` : "status"}
-            className={seal?.stamp ? "stamp" : undefined}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-7 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2
+            id={`dest-${destination.destinationId}`}
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-serif text-[22px] wrap-anywhere lg:text-[24px]"
           >
-            <StatusMark {...status} />
-          </span>
-          {/* Active: the pulse from the routing choice, traffic flows here.
-              Inactive: a pause mark in the same slot. */}
-          {active ? <PulseMark running /> : null}
-          {destination.status === "inactive" ? (
-            <PauseMark key={seal?.stamp ? `drawn-${seal.n}` : "pause"} drawn={seal?.stamp} />
-          ) : null}
-        </span>
-      </div>
-      <p className="mt-2 break-all font-mono text-[11px] text-mu sm:text-[12px]">
-        {destination.webhookUrlMasked}
-      </p>
-      <p className="mt-3 text-[13px]">
-        <span className="label mr-2">Used by</span>
-        {usedBy.length === 0 ? (
-          <span className="text-mu">No repositories</span>
-        ) : (
-          usedBy.map((r, i) => (
-            <span key={r.repoId}>
-              {i > 0 ? ", " : ""}
-              <span className="font-mono text-[12px]">{r.fullName}</span>
-              {!r.isActive ? <span className="text-mu"> (paused)</span> : null}
+            {destination.displayName}
+          </h2>
+          <span className="inline-flex items-baseline gap-2">
+            <span
+              key={seal ? `stamp-${seal.n}` : "status"}
+              className={seal?.stamp ? "stamp" : undefined}
+            >
+              <StatusMark {...status} />
             </span>
-          ))
-        )}
+            {/* Active: the pulse from the routing choice, traffic flows here.
+                Inactive: a pause mark in the same slot. */}
+            {active ? (
+              <span className="self-center">
+                <PulseMark running />
+              </span>
+            ) : null}
+            {destination.status === "inactive" ? (
+              <span className="self-center">
+                <PauseMark key={seal?.stamp ? `drawn-${seal.n}` : "pause"} drawn={seal?.stamp} />
+              </span>
+            ) : null}
+          </span>
+        </div>
+        {canWrite && destination.status !== "pending_secret" ? (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+            {active ? (
+              <>
+                <button
+                  ref={renameRef}
+                  type="button"
+                  className="text-action tap-target"
+                  onClick={() => openMode("rename")}
+                  disabled={action.pending || saving}
+                >
+                  Rename
+                </button>
+                <button
+                  ref={replaceRef}
+                  type="button"
+                  className="text-action tap-target"
+                  onClick={() => openMode("replace")}
+                  disabled={action.pending || saving}
+                >
+                  Replace URL
+                </button>
+                <button
+                  ref={deactivateRef}
+                  type="button"
+                  className="text-action tap-target text-er"
+                  onClick={() => openMode("deactivate")}
+                  disabled={action.pending || saving}
+                >
+                  Deactivate
+                </button>
+              </>
+            ) : (
+              <Button
+                variant="text"
+                className="tap-target"
+                onClick={() => void setActive(true)}
+                pending={action.pending || finishing}
+                disabled={!action.pending && !finishing && atLimit}
+              >
+                Reactivate
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </div>
+      <p className="mt-1 text-[13px] text-mu">
+        {discordId ? "Discord webhook " : null}
+        <span className="break-all font-mono text-[12px]">
+          {discordId ?? destination.webhookUrlMasked}
+        </span>
       </p>
       {destination.status === "pending_secret" ? (
         <p className="mt-2 text-[13px] text-mu">
@@ -400,64 +435,6 @@ function DestinationBlock({
         </p>
       ) : null}
 
-      {canWrite && destination.status !== "pending_secret" ? (
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px]">
-          {active ? (
-            <>
-              <span className="inline-flex items-center gap-2">
-                <button
-                  type="button"
-                  className="text-action tap-target"
-                  aria-disabled="true"
-                  aria-describedby={sendTestNoteId}
-                >
-                  Send test
-                </button>
-                <span id={sendTestNoteId} className="text-[12px] text-mu">
-                  Not available yet
-                </span>
-              </span>
-              <button
-                ref={renameRef}
-                type="button"
-                className="text-action tap-target"
-                onClick={() => openMode("rename")}
-                disabled={action.pending}
-              >
-                Rename
-              </button>
-              <button
-                ref={replaceRef}
-                type="button"
-                className="text-action tap-target"
-                onClick={() => openMode("replace")}
-                disabled={action.pending}
-              >
-                Replace URL
-              </button>
-              <button
-                ref={deactivateRef}
-                type="button"
-                className="text-action tap-target text-er"
-                onClick={() => openMode("deactivate")}
-                disabled={action.pending}
-              >
-                Deactivate
-              </button>
-            </>
-          ) : (
-            <Button
-              variant="text"
-              className="tap-target"
-              onClick={() => void setActive(true)}
-              pending={action.pending || finishing}
-              disabled={!action.pending && !finishing && atLimit}
-            >
-              Reactivate
-            </Button>
-          )}
-        </div>
-      ) : null}
       {!active && atLimit && canWrite && destination.status === "inactive" ? (
         <DisabledNote>Deactivate another destination before reactivating this one.</DisabledNote>
       ) : null}
@@ -494,6 +471,32 @@ function DestinationBlock({
           }}
         />
       ) : null}
+
+      {mode === "choose" ? (
+        <ChooseRepositories
+          workspaceId={workspaceId}
+          destination={destination}
+          repos={repos}
+          destinations={destinations}
+          onCancel={closeForm}
+          onRequestClose={() => guard.attempt(closeForm)}
+          onDirtyChange={setFormDirty}
+          onSavingChange={setSaving}
+          onSaved={(message) => {
+            closeForm();
+            onSuccess(message, false);
+          }}
+        />
+      ) : (
+        <DestinationRepositories
+          repos={usedBy}
+          anyRegistered={repos.length > 0}
+          canChoose={canWrite && active}
+          chooseRef={chooseRef}
+          onChoose={() => openMode("choose")}
+        />
+      )}
+
       {canWrite && active && !wide ? (
         <Dialog
           variant="sheet"
@@ -577,17 +580,6 @@ interface InlineFormProps {
   onRequestClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
   onSaved: () => void;
-}
-
-function escapeTo(onRequestClose: () => void) {
-  return (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    // Cancelling the keydown also stops the browser from treating this Esc
-    // as a close request for a discard confirmation opened in response.
-    event.preventDefault();
-    event.stopPropagation();
-    onRequestClose();
-  };
 }
 
 function RenameForm({
