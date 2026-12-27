@@ -19,6 +19,7 @@ import {
   type DeliveryStamp,
 } from "../../db/operations/delivery.ops";
 import { logger } from "../../utils/logger";
+import { sanitizeTitleForStorage } from "../../utils/redact";
 import type { Deadline } from "../../utils/deadline";
 
 const RELEVANT_PR_ACTIONS = new Set(["opened", "closed", "reopened"]);
@@ -59,6 +60,8 @@ export async function handlePullRequestEvent(
     return;
   }
 
+  const title = sanitizeTitleForStorage(payload.pull_request.title);
+
   const stamp: DeliveryStamp = {
     workspaceId: target.repo.workspace_id,
     summary: {
@@ -67,6 +70,8 @@ export async function handlePullRequestEvent(
       branch: baseBranch,
       action,
       pr_number: payload.pull_request.number,
+      ...(title ? { title } : {}),
+      ...(action === "closed" ? { merged: payload.pull_request.merged === true } : {}),
     },
   };
 

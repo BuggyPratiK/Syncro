@@ -229,8 +229,9 @@ export interface RateLimitCounterItem {
 // ─── Delivery history ────────────────────────────────────────────────────────
 
 /**
- * Short, non-sensitive summary stored on a delivery when it is recorded in a
- * workspace's history. Optional fields are omitted when not applicable.
+ * Short summary stored on a delivery when it is recorded in a workspace's
+ * history. Optional fields are omitted when not applicable, and deliveries
+ * recorded before a field was added do not have it.
  */
 export interface DeliverySummaryAttribute {
   repo_full_name: string;
@@ -240,4 +241,8 @@ export interface DeliverySummaryAttribute {
   commit_count?: number;
   head_short_sha?: string;
   pr_number?: number;
+  /** First line of the head commit's message, or the pull request's title. */
+  title?: string;
+  /** Closed pull requests only: merged, or closed without merging. */
+  merged?: boolean;
 }

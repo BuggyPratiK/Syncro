@@ -130,7 +130,10 @@ export interface DestinationDto {
  */
 export type LedgerDeliveryStatus = "processed" | "failed";
 
-/** Non-sensitive delivery summary; optional fields are omitted when not applicable. */
+/**
+ * What a delivery was about. Optional fields are omitted when not applicable,
+ * and deliveries recorded before a field was added do not have it.
+ */
 export interface DeliverySummaryDto {
   repoFullName: string;
   eventType: string;
@@ -139,6 +142,10 @@ export interface DeliverySummaryDto {
   commitCount?: number;
   headShortSha?: string;
   prNumber?: number;
+  /** First line of the head commit's message, or the pull request's title. */
+  title?: string;
+  /** Closed pull requests only: merged, or closed without merging. */
+  merged?: boolean;
 }
 
 /** `GET …/deliveries`. Ignored deliveries are never listed. */

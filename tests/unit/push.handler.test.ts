@@ -77,7 +77,14 @@ describe("handlePushEvent", () => {
   const target = { repo: mockRepo };
   const stamp = {
     workspaceId: WS,
-    summary: { repo_full_name: "acme/syncro", event_type: "push", branch: "main", commit_count: 1, head_short_sha: "a81f23c" },
+    summary: {
+      repo_full_name: "acme/syncro",
+      event_type: "push",
+      branch: "main",
+      commit_count: 1,
+      head_short_sha: "a81f23c",
+      title: "feat: test push handler",
+    },
   };
 
   beforeEach(() => {
@@ -135,6 +142,22 @@ describe("handlePushEvent", () => {
       { ...stamp, summary: { ...stamp.summary, commit_count: count } },
       undefined,
     );
+  });
+
+  it("records the first line of the head commit's message, not of an older commit", async () => {
+    jest.spyOn(enrichmentService, "enrichPushEvent").mockResolvedValue({ commits: [] } as unknown as PushEventSummary);
+    jest.spyOn(resolver, "resolveWebhookTarget").mockResolvedValue({ ok: true, target });
+    const older = { ...basePayload.commits[0], id: "older", message: "chore: older" };
+    const head = { ...basePayload.commits[0], message: "fix: newest\n\nThe details." };
+
+    await handlePushEvent({ ...basePayload, commits: [older, head] }, "deliv-listed", 100);
+    await handlePushEvent({ ...basePayload, commits: [older], head_commit: head }, "deliv-head", 100);
+    await handlePushEvent({ ...basePayload, commits: [{ ...head, message: " \n" }] }, "deliv-blank", 100);
+
+    const titles = jest.mocked(deliveryOps.markDeliveryProcessed).mock.calls.map(([, recorded]) => recorded?.summary);
+    expect(titles[0]).toMatchObject({ title: "fix: newest" });
+    expect(titles[1]).toMatchObject({ title: "fix: newest" });
+    expect(titles[2]).not.toHaveProperty("title");
   });
 
   it("executes the full pipeline: enrich, notify, mark processed with the workspace stamp, then save commits", async () => {
