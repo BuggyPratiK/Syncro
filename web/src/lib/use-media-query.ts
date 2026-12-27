@@ -2,6 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 
 /** Width of Tailwind's `sm` breakpoint: below it, panels become full-screen sheets. */
 export const SM_UP = "(min-width: 40rem)";
+/** Width of Tailwind's `md` breakpoint: from it, tables show their destination column. */
+export const MD_UP = "(min-width: 48rem)";
 
 /** Subscribes to a media query; false where matchMedia is unavailable. */
 export function useMediaQuery(query: string): boolean {
