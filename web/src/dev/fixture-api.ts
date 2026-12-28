@@ -25,6 +25,7 @@ import {
   type Page,
   type RepoDto,
   type RepoListingDto,
+  type SavedDestinationDto,
 } from "@contracts";
 import type { z } from "zod";
 import { ApiError } from "../api/errors";
@@ -33,6 +34,11 @@ import { looksLikeDiscordWebhook } from "../lib/discord-hint";
 
 export const FIXTURE_WORKSPACE_ID = "ws_6f1c2d3e-4a5b-4c6d-8e7f-901234567890";
 const FIXTURE_STATE = "fixture-state-0123456789abcdefghijklmnopqrs";
+
+/** Discord is never called: every webhook counts as a new one without a picture. */
+function savedDestination(dest: DestinationDto, keepAppearance = false): SavedDestinationDto {
+  return keepAppearance ? { ...dest } : { ...dest, appearance: "set" };
+}
 
 function refuse(code: ApiErrorCode, status: number): never {
   throw new ApiError(code, status);
@@ -346,7 +352,7 @@ export function createFixtureApi(options: FixtureOptions = {}): FixtureApi {
           updatedAt: iso(),
         };
         destinations.push(dest);
-        return dest;
+        return savedDestination(dest, b.keepAppearance);
       }),
     updateDestination: (ws, destinationId, body) =>
       respond("updateDestination", [ws, destinationId, body], () => {
@@ -371,7 +377,7 @@ export function createFixtureApi(options: FixtureOptions = {}): FixtureApi {
         if (!looksLikeDiscordWebhook(b.webhookUrl)) refuse("invalid_webhook_url", 400);
         dest.webhookUrlMasked = `discord.com/api/webhooks/${b.webhookUrl.split("/").at(-2) ?? "0"}/••••`;
         dest.updatedAt = iso();
-        return dest;
+        return savedDestination(dest, b.keepAppearance);
       }),
     listDeliveries: (ws, page) =>
       respond("listDeliveries", [ws, page], () => {

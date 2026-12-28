@@ -15,6 +15,7 @@ import type {
   RepoListingBody,
   RepoListingDto,
   RouteId,
+  SavedDestinationDto,
   UpdateDestinationBody,
   UpdateRepoBody,
 } from "@contracts";
@@ -37,13 +38,17 @@ export interface DashboardApi {
   registerRepo(workspaceId: string, body: RegisterRepoBody): Promise<RepoDto>;
   updateRepo(workspaceId: string, repoId: string, body: UpdateRepoBody): Promise<RepoDto>;
   listDestinations(workspaceId: string, page?: PageParams): Promise<Page<DestinationDto>>;
-  createDestination(workspaceId: string, body: CreateDestinationBody): Promise<DestinationDto>;
+  createDestination(workspaceId: string, body: CreateDestinationBody): Promise<SavedDestinationDto>;
   updateDestination(
     workspaceId: string,
     destinationId: string,
     body: UpdateDestinationBody,
   ): Promise<DestinationDto>;
-  replaceWebhook(workspaceId: string, destinationId: string, body: ReplaceWebhookBody): Promise<DestinationDto>;
+  replaceWebhook(
+    workspaceId: string,
+    destinationId: string,
+    body: ReplaceWebhookBody,
+  ): Promise<SavedDestinationDto>;
   listDeliveries(workspaceId: string, page?: PageParams): Promise<Page<DeliveryDto>>;
 }
 
