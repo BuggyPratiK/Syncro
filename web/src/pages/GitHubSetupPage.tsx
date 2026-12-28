@@ -14,7 +14,7 @@ import { ArrowLeftIcon } from "../components/icons";
 import { useApi } from "../api/api-context";
 import { queryKeys, useMe } from "../api/queries";
 import { GitHubCheck } from "../components/loading";
-import { PlainLayout } from "../components/PlainLayout";
+import { SetupLayout } from "../components/SetupLayout";
 import { ErrorLine } from "../components/ui";
 import { setListing } from "../github/listing-store";
 import { takeAuthorizeInstallation } from "../github/pending-authorize";
@@ -143,7 +143,7 @@ export function GitHubSetupPage() {
   const noWorkspace = me.isSuccess && !workspaceId;
 
   return (
-    <PlainLayout>
+    <SetupLayout>
       <section className="max-w-155">
         <p className="label">GitHub</p>
         <h1 className="font-serif text-[38px] leading-tight">Connecting GitHub</h1>
@@ -169,6 +169,6 @@ export function GitHubSetupPage() {
           </p>
         ) : null}
       </section>
-    </PlainLayout>
+    </SetupLayout>
   );
 }

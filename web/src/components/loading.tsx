@@ -12,7 +12,7 @@ import { DELIVERY_COLUMNS, DELIVERY_ROW } from "../lib/delivery-grid";
 import { staggerDelay } from "../lib/motion";
 import { REPOSITORY_GRID } from "../lib/repository-list";
 import { useWaitElapsed } from "../lib/use-loading";
-import { PlainLayout } from "./PlainLayout";
+import { SetupLayout } from "./SetupLayout";
 import { Shell } from "./Shell";
 import { PageHeader, SectionHeader } from "./ui";
 import { SYNCRO_ROUTE } from "./Wordmark";
@@ -406,7 +406,7 @@ export function OnboardingSkeleton({ note }: { note?: string }) {
     </div>
   );
   return (
-    <PlainLayout aside={progress}>
+    <SetupLayout aside={progress}>
       {note ? (
         <p role="status" className="sr-only">
           {note}
@@ -450,7 +450,7 @@ export function OnboardingSkeleton({ note }: { note?: string }) {
           </div>
         </div>
       </Placeholder>
-    </PlainLayout>
+    </SetupLayout>
   );
 }
 

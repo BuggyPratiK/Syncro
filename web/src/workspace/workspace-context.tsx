@@ -2,7 +2,7 @@ import { roleSatisfies, type WorkspaceMembershipDto } from "@contracts";
 import { createContext, useContext, type ReactNode } from "react";
 import { Navigate } from "react-router";
 import { useMe } from "../api/queries";
-import { PlainLayout } from "../components/PlainLayout";
+import { SetupLayout } from "../components/SetupLayout";
 import { ErrorLine } from "../components/ui";
 import { PATHS } from "../paths";
 
@@ -27,9 +27,9 @@ export function WorkspaceGate({
   }
   if (me.isError) {
     return (
-      <PlainLayout>
+      <SetupLayout>
         <ErrorLine error={me.error} onRetry={() => void me.refetch()} />
-      </PlainLayout>
+      </SetupLayout>
     );
   }
   const membership = me.data.workspaces[0];

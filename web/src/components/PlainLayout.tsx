@@ -24,16 +24,27 @@ export function SiteLinks() {
 /**
  * Minimal layout for sign-in, onboarding, callbacks, the legal pages and
  * "Page not found". `aside` sits in the wordmark bar: at the right on wide
- * screens, under the wordmark on phones.
+ * screens, under the wordmark on phones. `corner` stays at the top right on
+ * both. `aside` must hold nothing focusable: on wide screens it is shown before
+ * `corner`, but comes after it in the document.
  */
-export function PlainLayout({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+export function PlainLayout({
+  children,
+  aside,
+  corner,
+}: {
+  children: ReactNode;
+  aside?: ReactNode;
+  corner?: ReactNode;
+}) {
   return (
     <div className="mx-auto flex min-h-screen max-w-245 flex-col px-5 py-6 sm:px-10">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-ink pb-4">
         <a href={PATHS.home} aria-label="Syncro home" className="hit-area">
           <Wordmark />
         </a>
-        {aside ? <div className="w-full lg:w-auto">{aside}</div> : null}
+        {corner ? <div className="lg:order-last">{corner}</div> : null}
+        {aside ? <div className="w-full lg:ml-auto lg:w-auto">{aside}</div> : null}
       </header>
       <main className="flex-1 py-8">{children}</main>
       <footer className="border-t border-ru pt-4">

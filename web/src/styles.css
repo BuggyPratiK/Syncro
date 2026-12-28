@@ -1665,6 +1665,10 @@
 ::view-transition-new(theme-switch) {
   animation: none;
 }
+/* Setup and the dashboard have it in different places; it must not fly between them. */
+::view-transition-group(theme-switch) {
+  animation: none;
+}
 ::view-transition-group(.tab-slide) {
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-in-out);
