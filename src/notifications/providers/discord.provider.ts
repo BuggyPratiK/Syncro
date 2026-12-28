@@ -23,6 +23,7 @@ import { RELAY } from "../../contracts/constants";
 import { attemptTimeoutMs, type Deadline } from "../../utils/deadline";
 import { logger, maskWebhookUrl } from "../../utils/logger";
 import { validateDiscordWebhookUrl } from "../../utils/url-validator";
+import { refusalCode, WEBHOOK_GONE_CODES } from "../discord-refusal";
 import { buildPushEmbed } from "../templates/push.template";
 import { buildPrEmbed } from "../templates/pr.template";
 
@@ -37,26 +38,6 @@ async function savedMessageId(response: Response): Promise<string | undefined> {
   try {
     const { id } = (await response.json()) as { id?: unknown };
     return typeof id === "string" && /^\d{15,22}$/.test(id) ? id : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Discord's error codes for "Unknown webhook" and "Invalid webhook token provided". */
-const WEBHOOK_GONE_CODES: ReadonlySet<number> = new Set([10015, 50027]);
-
-/**
- * The specific reason Discord gives for refusing a request, if it gives one.
- * Code 0 is a general error, and a reply in another format comes from something
- * in between, such as a proxy. Neither says anything about the webhook or the
- * message: during an outage, every webhook may be answered like that.
- *
- * Codes: https://docs.discord.com/developers/topics/opcodes-and-status-codes#json
- */
-function refusalCode(body: string): number | undefined {
-  try {
-    const { code } = JSON.parse(body) as { code?: unknown };
-    return typeof code === "number" && code > 0 ? code : undefined;
   } catch {
     return undefined;
   }
