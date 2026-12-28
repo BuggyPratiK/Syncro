@@ -87,15 +87,27 @@ export function ErrorLine({
   );
 }
 
-/** Inline success confirmation; dismisses itself after about four seconds. */
-export function SuccessLine({ message, onDone }: { message: string; onDone: () => void }) {
+/**
+ * Inline success confirmation; dismisses itself after about four seconds, or
+ * eight when there is a sentence of detail to read.
+ */
+export function SuccessLine({
+  message,
+  detail,
+  onDone,
+}: {
+  message: string;
+  detail?: string;
+  onDone: () => void;
+}) {
   useEffect(() => {
-    const timer = window.setTimeout(onDone, 4000);
+    const timer = window.setTimeout(onDone, detail ? 8000 : 4000);
     return () => window.clearTimeout(timer);
-  }, [onDone]);
+  }, [onDone, detail]);
   return (
-    <p role="status" className="stamp flex items-center gap-2 text-[13px]">
+    <p role="status" className="stamp flex flex-wrap items-baseline gap-x-2 text-[13px]">
       <StatusMark kind="ok" label={message} />
+      {detail ? <span className="text-mu">{detail}</span> : null}
     </p>
   );
 }

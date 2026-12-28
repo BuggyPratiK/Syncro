@@ -47,12 +47,12 @@ describe("WebhookUrlInput shape hint", () => {
 });
 
 describe("WebhookUrlInput help", () => {
-  it("keeps the Discord steps behind a help toggle and describes the input with them", async () => {
+  it("keeps the advice on secrecy behind a help toggle and describes the input with it", async () => {
     render(<Harness />);
     const input = screen.getByLabelText("Discord webhook URL");
     expect(input).toHaveAccessibleDescription(WEBHOOK_HINT);
 
-    const toggle = screen.getByRole("button", { name: "Where to find the webhook URL" });
+    const toggle = screen.getByRole("button", { name: "About the webhook URL" });
     const bubble = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
     expect(bubble).not.toBeVisible();
 

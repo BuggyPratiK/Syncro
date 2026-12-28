@@ -13,7 +13,12 @@
  * turns all of it into fades.
  */
 
-import { ORG_INSTALLATIONS_SUPPORTED, type DestinationDto, type RepoDto } from "@contracts";
+import {
+  ORG_INSTALLATIONS_SUPPORTED,
+  type DestinationDto,
+  type RepoDto,
+  type SavedDestinationDto,
+} from "@contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
@@ -38,16 +43,19 @@ import {
 import { Button } from "../components/Button";
 import { ArrowLeftIcon, DiscordLogoIcon, GithubLogoIcon } from "../components/icons";
 import { OnboardingSkeleton } from "../components/loading";
-import { PlainLayout } from "../components/PlainLayout";
+import { SetupLayout } from "../components/SetupLayout";
 import { ErrorLine, Field, SectionHeader, Select } from "../components/ui";
+import { StatusMark } from "../components/StatusMark";
 import { SyncroMark } from "../components/Wordmark";
 import { DestinationForm } from "../features/DestinationForm";
 import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";
+import { AppearanceNotSet } from "../features/WebhookSetup";
 import { readGitHubReturn } from "../github/return-state";
 import { useAction } from "../lib/use-action";
 import { useDocumentTitle } from "../lib/use-document-title";
 import { useLoading } from "../lib/use-loading";
+import { appearanceDetail } from "../lib/webhook-appearance";
 import { PATHS } from "../paths";
 
 export function OnboardingPage() {
@@ -90,7 +98,7 @@ export function OnboardingPage() {
     return <Steps workspaceId={me.data.workspaces[0].workspaceId} />;
   }
 
-  return <PlainLayout>{body}</PlainLayout>;
+  return <SetupLayout>{body}</SetupLayout>;
 }
 
 /**
@@ -100,6 +108,9 @@ export function OnboardingPage() {
  * landed, so the eye travels row, bar, next row.
  */
 const WAVE = { segment: "80ms", next: "320ms" };
+
+/** Position of "Add a Discord destination" in the steps. */
+const DESTINATION_STEP = 3;
 
 interface StepDef {
   n: string;
@@ -131,6 +142,8 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   );
   // Set when the server confirms the last open step; the relay runs once.
   const [celebrate, setCelebrate] = useState(false);
+  // The destination saved last, to say what became of its name and picture.
+  const [saved, setSaved] = useState<SavedDestinationDto | null>(null);
   const previousDone = useRef<boolean[] | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const steps = deriveSteps(installations.data, repos.data, destinations.data);
@@ -181,6 +194,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
     setDirection(next !== null && next < from ? "back" : "forward");
     setViewing(next);
     setMoves((n) => n + 1);
+    setSaved(null);
   }
 
   if (loading || installations.isPending || repos.isPending || destinations.isPending) {
@@ -189,7 +203,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   const failed = installations.error ?? repos.error ?? destinations.error;
   if (failed || !steps || !repos.data || !destinations.data || !installations.data) {
     return (
-      <PlainLayout>
+      <SetupLayout>
         <ErrorLine
           error={failed}
           onRetry={() => {
@@ -198,7 +212,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
             void destinations.refetch();
           }}
         />
-      </PlainLayout>
+      </SetupLayout>
     );
   }
 
@@ -245,7 +259,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   );
 
   return (
-    <PlainLayout aside={progress}>
+    <SetupLayout aside={progress}>
       <div className="flex flex-col gap-10 lg:flex-row lg:gap-16">
         <div className="lg:w-82.5 lg:shrink-0">
           <p className="label mb-2">Setup path</p>
@@ -286,6 +300,8 @@ function Steps({ workspaceId }: { workspaceId: string }) {
           className={`min-w-0 max-w-155 flex-1 ${moves > 0 ? "panel-in" : ""}`}
           data-dir={direction}
         >
+          {/* Not above the form itself, which stays until the list has been read again. */}
+          {saved && shown !== DESTINATION_STEP ? <DestinationSaved saved={saved} /> : null}
           {shown === -1 ? (
             <Complete celebrate={celebrate} onCelebrated={() => setCelebrate(false)} />
           ) : (
@@ -297,6 +313,10 @@ function Steps({ workspaceId }: { workspaceId: string }) {
               activeDestinations={activeDestinations}
               arrived={arrival !== null && moves === 0}
               onNext={() => go(null, shown)}
+              onDestinationSaved={(destination) => {
+                go(null, shown);
+                setSaved(destination);
+              }}
             />
           )}
           {shown > 0 || (complete && shown !== -1) ? (
@@ -325,7 +345,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
           ) : null}
         </section>
       </div>
-    </PlainLayout>
+    </SetupLayout>
   );
 }
 
@@ -402,6 +422,7 @@ function StepPanel({
   activeDestinations,
   arrived,
   onNext,
+  onDestinationSaved,
 }: {
   index: number;
   workspaceId: string;
@@ -411,6 +432,7 @@ function StepPanel({
   /** GitHub has just returned to this page. */
   arrived: boolean;
   onNext: () => void;
+  onDestinationSaved: (destination: SavedDestinationDto) => void;
 }) {
   switch (index) {
     case 0:
@@ -461,10 +483,13 @@ function StepPanel({
           <RepoPicker workspaceId={workspaceId} onDone={onNext} arrived={arrived} />
         </StepBody>
       );
-    case 3:
+    case DESTINATION_STEP:
       return (
         <StepBody title="Add a Discord destination">
-          <p>Paste the webhook URL of the Discord channel that should receive notifications.</p>
+          <p>
+            Syncro posts to a Discord channel through a webhook, an address you create in Discord.
+            You don’t need a bot, and nothing joins your server.
+          </p>
           <p className="text-[13px] text-mu">
             Everyone in that channel will see commit messages and pull request titles, including
             from private repositories.
@@ -472,7 +497,7 @@ function StepPanel({
           <DestinationForm
             workspaceId={workspaceId}
             activeCount={activeDestinations.length}
-            onCreated={onNext}
+            onCreated={onDestinationSaved}
           />
         </StepBody>
       );
@@ -488,6 +513,25 @@ function StepPanel({
         </StepBody>
       );
   }
+}
+
+/** Shown above the step that follows: the form it belongs to is gone by then. */
+function DestinationSaved({ saved }: { saved: SavedDestinationDto }) {
+  const detail = appearanceDetail(saved);
+  if (saved.appearance === "failed") {
+    return (
+      <div className="mb-6">
+        <AppearanceNotSet destinationName={saved.displayName} />
+      </div>
+    );
+  }
+  if (!detail) return null;
+  return (
+    <p role="status" className="mb-6 flex flex-wrap items-baseline gap-x-2 text-[13px]">
+      <StatusMark kind="ok" label="Destination added" />
+      <span className="text-mu">{detail}</span>
+    </p>
+  );
 }
 
 function StepBody({ title, children }: { title: string; children: ReactNode }) {

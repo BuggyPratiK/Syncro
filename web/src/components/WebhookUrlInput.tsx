@@ -61,7 +61,7 @@ export function WebhookUrlInput({
     <Field
       label={label}
       labelAside={
-        <HelpTip label="Where to find the webhook URL" describedById={helpId}>
+        <HelpTip label="About the webhook URL" describedById={helpId}>
           {WEBHOOK_HINT}
         </HelpTip>
       }
