@@ -122,6 +122,18 @@ export interface DestinationDto {
   updatedAt: string;
 }
 
+/**
+ * `set`: the webhook now has the Syncro name and logo. `kept`: it already had a
+ * picture, so nothing was changed. `failed`: Discord did not confirm the change.
+ */
+export type WebhookAppearanceResult = "set" | "kept" | "failed";
+
+/** Answer to saving a webhook URL (a new destination, or a replaced URL). */
+export interface SavedDestinationDto extends DestinationDto {
+  /** Omitted when the request asked to leave the webhook as it is. */
+  appearance?: WebhookAppearanceResult;
+}
+
 // ─── History (ledger) ────────────────────────────────────────────────────────
 
 /**

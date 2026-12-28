@@ -123,11 +123,15 @@ export const updateRepoBodySchema = z
   .strict()
   .refine((b) => Object.keys(b).length > 0, "empty patch");
 
+/** `true` leaves the webhook's name and picture alone. Otherwise a webhook without a picture gets Syncro's. */
+const keepAppearance = z.boolean().optional();
+
 /** `POST …/destinations`. */
 export const createDestinationBodySchema = z
   .object({
     displayName: fieldSchemas.displayName,
     webhookUrl: fieldSchemas.webhookUrl,
+    keepAppearance,
   })
   .strict();
 
@@ -142,7 +146,7 @@ export const updateDestinationBodySchema = z
 
 /** `PUT …/destinations/{destinationId}/webhook` (replace URL; write-only). */
 export const replaceWebhookBodySchema = z
-  .object({ webhookUrl: fieldSchemas.webhookUrl })
+  .object({ webhookUrl: fieldSchemas.webhookUrl, keepAppearance })
   .strict();
 
 export type ClaimInstallationBody = z.infer<typeof claimInstallationBodySchema>;

@@ -16,7 +16,7 @@
  */
 
 import { REQUEST_LIMITS } from "../../contracts/constants";
-import type { PageRequest, WorkspaceContext } from "../../contracts/data-ops";
+import type { DestinationRecord, PageRequest, WorkspaceContext } from "../../contracts/data-ops";
 import type { Page } from "../../contracts/dto";
 import { ContractError } from "../../contracts/errors";
 import type { RouteId } from "../../contracts/routes";
@@ -36,6 +36,7 @@ import {
   toInstallationDto,
   toRepoDto,
   toRepoListingDto,
+  toSavedDestinationDto,
 } from "../../services/tenant-dto";
 import { logger } from "../../utils/logger";
 import type { RouteHandler, RouteRequest, RouteResult } from "../pipeline";
@@ -69,6 +70,25 @@ export function createRouteHandlers(s: RouteServices): Record<RouteId, RouteHand
       workspaceId: ctx.workspaceId,
     });
     return { lib, transport };
+  }
+
+  /**
+   * Saves a webhook URL. A webhook that Discord does not know is refused before
+   * anything is stored, because no message could ever arrive. If Discord cannot
+   * be reached, the URL is saved all the same. The webhook itself is changed
+   * last, so that a refused request leaves it as it was.
+   */
+  async function saveWebhook(
+    body: CreateDestinationBody | ReplaceWebhookBody,
+    save: () => Promise<DestinationRecord>,
+  ): Promise<RouteResult> {
+    const state = await s.discordWebhook.inspect(body.webhookUrl);
+    if (state === "missing") throw new ContractError("invalid_webhook_url");
+    const record = await save();
+    if (body.keepAppearance) return ok(toSavedDestinationDto(record));
+    if (state === "has_picture") return ok(toSavedDestinationDto(record, "kept"));
+    const branded = state === "no_picture" && (await s.discordWebhook.brand(body.webhookUrl));
+    return ok(toSavedDestinationDto(record, branded ? "set" : "failed"));
   }
 
   async function consumeState(ctx: WorkspaceContext, state: string, purpose: "install" | "authorize") {
@@ -154,12 +174,13 @@ export function createRouteHandlers(s: RouteServices): Record<RouteId, RouteHand
 
     "destinations.create": async (req) => {
       const body = req.body as CreateDestinationBody;
-      const record = await s.destinations.createDestination(
-        workspace(req),
-        { displayName: body.displayName, webhookUrl: body.webhookUrl },
-        s.destinationWriter(),
+      return saveWebhook(body, () =>
+        s.destinations.createDestination(
+          workspace(req),
+          { displayName: body.displayName, webhookUrl: body.webhookUrl },
+          s.destinationWriter(),
+        ),
       );
-      return ok(toDestinationDto(record));
     },
 
     "destinations.update": async (req) => {
@@ -169,13 +190,14 @@ export function createRouteHandlers(s: RouteServices): Record<RouteId, RouteHand
 
     "destinations.replaceWebhook": async (req) => {
       const body = req.body as ReplaceWebhookBody;
-      const record = await s.destinations.replaceDestinationWebhook(
-        workspace(req),
-        req.path.destinationId,
-        body.webhookUrl,
-        s.destinationWriter(),
+      return saveWebhook(body, () =>
+        s.destinations.replaceDestinationWebhook(
+          workspace(req),
+          req.path.destinationId,
+          body.webhookUrl,
+          s.destinationWriter(),
+        ),
       );
-      return ok(toDestinationDto(record));
     },
 
     "deliveries.list": async (req) => ok(await s.history.listDeliveries(workspace(req), page(req))),
