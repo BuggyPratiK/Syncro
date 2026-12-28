@@ -1,7 +1,7 @@
 ---
 title: Problems with a Discord webhook
 description: What to do when you can’t find the webhook settings, or Syncro does not accept the URL.
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 ## I can’t find Integrations or Webhooks
@@ -23,8 +23,9 @@ A right one starts with `https://discord.com/api/webhooks/`, followed by a long 
 | Only part of the URL | Copy it with the button instead of selecting the text |
 | A URL that ends in `/github` or `/slack` | Remove that ending |
 | Text before or after the URL | Paste only the URL |
+| The URL of a webhook that was deleted | [Create a new one](discord-webhook.md#create-the-webhook) and copy its URL |
 
-Syncro checks only that the URL looks right. Whether the webhook exists shows when the first message is sent. If it doesn’t, [Activity](/activity) gives the reason.
+Before it saves a URL, Syncro asks Discord whether the webhook exists. If Discord doesn’t answer, the URL is saved unchecked. Should the webhook not exist after all, [Activity](/activity) gives the reason when the first message is due.
 
 ## Too many webhooks
 

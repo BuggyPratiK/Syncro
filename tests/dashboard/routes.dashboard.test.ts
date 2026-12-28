@@ -24,6 +24,7 @@ import { createDashboardHandler, type PipelineDeps } from "../../src/dashboard/p
 import { createRouteHandlers } from "../../src/dashboard/routes";
 import { productionServices, type RouteServices } from "../../src/dashboard/routes/services";
 import { createGitHubVerification } from "../../src/github/verification";
+import type { WebhookState } from "../../src/notifications/discord-webhook";
 import { ListingTooLargeError } from "../../src/db/operations/listing.ops";
 import { bootstrapUser, getMe, setTenancyDepsForTests } from "../../src/db/operations/tenancy.ops";
 import { createDestination, replaceDestinationWebhook } from "../../src/db/operations/tenant-destination.ops";
@@ -184,6 +185,10 @@ function fakeServices(order: string[] = [], github = fakeGitHub()) {
       })),
     },
     destinationWriter: jest.fn(() => writer),
+    discordWebhook: {
+      inspect: jest.fn(async (): Promise<WebhookState> => "no_picture"),
+      brand: jest.fn(async () => true),
+    },
     github: jest.fn(async () => {
       order.push("load-secret");
       return createGitHubVerification({ appId: "123456", clientId: "Iv23liTestClient01", clientSecret: CLIENT_SECRET });
@@ -452,6 +457,75 @@ describe("resource IDs and cross-workspace access", () => {
   });
 });
 
+describe("saving a Discord webhook", () => {
+  const SAVES = ["destinations.create", "destinations.replaceWebhook"] as const;
+  const bodyOf = (id: (typeof SAVES)[number]) => SAMPLES[id].body as Record<string, unknown>;
+
+  it.each(SAVES)("%s checks the webhook, saves, then sets the name and logo", async (id) => {
+    const order: string[] = [];
+    const { s, raw } = fakeServices();
+    raw.discordWebhook.inspect.mockImplementation(async () => (order.push("inspect"), "no_picture"));
+    EXPECTED_OPS[id](raw).mockImplementation(async () => (order.push("save"), destination));
+    raw.discordWebhook.brand.mockImplementation(async () => (order.push("brand"), true));
+    const res = await pipeline(s).handle(event(id));
+    expect(order).toEqual(["inspect", "save", "brand"]);
+    expect(raw.discordWebhook.brand).toHaveBeenCalledWith(WEBHOOK_URL);
+    expect(json(res)).toMatchObject({ destinationId: DEST, appearance: "set" });
+    expect(res.body).not.toContain(WEBHOOK_TOKEN);
+  });
+
+  it.each(SAVES)("%s refuses a webhook that Discord does not know, and stores nothing", async (id) => {
+    const { s, raw, writer } = fakeServices();
+    raw.discordWebhook.inspect.mockResolvedValueOnce("missing");
+    const res = await pipeline(s).handle(event(id));
+    expect(res.statusCode).toBe(400);
+    expect(json(res)).toEqual({ error: "invalid_webhook_url" });
+    expect(EXPECTED_OPS[id](raw)).not.toHaveBeenCalled();
+    expect(writer.put).not.toHaveBeenCalled();
+    expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+  });
+
+  it.each(SAVES)("%s leaves a webhook with a picture alone", async (id) => {
+    const { s, raw } = fakeServices();
+    raw.discordWebhook.inspect.mockResolvedValueOnce("has_picture");
+    const res = await pipeline(s).handle(event(id));
+    expect(json(res)).toMatchObject({ appearance: "kept" });
+    expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+  });
+
+  it.each(SAVES)("%s leaves the webhook alone when asked to, but still checks that it exists", async (id) => {
+    const { s, raw } = fakeServices();
+    const res = await pipeline(s).handle(event(id, { body: { ...bodyOf(id), keepAppearance: true } }));
+    expect(res.statusCode).toBe(200);
+    expect(raw.discordWebhook.inspect).toHaveBeenCalledTimes(1);
+    expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+    expect(json(res)).not.toHaveProperty("appearance");
+  });
+
+  it.each(SAVES)("%s does not change the webhook when saving is refused", async (id) => {
+    const { s, raw } = fakeServices();
+    EXPECTED_OPS[id](raw).mockRejectedValueOnce(new ContractError("secret_store_busy"));
+    const res = await pipeline(s).handle(event(id));
+    expect(res.statusCode).not.toBe(200);
+    expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+  });
+
+  it.each(SAVES)("%s still saves when Discord cannot be reached or refuses the change", async (id) => {
+    const { s, raw } = fakeServices();
+    const { handle } = pipeline(s);
+    raw.discordWebhook.inspect.mockResolvedValueOnce("unknown");
+    const unreachable = await handle(event(id));
+    expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+    raw.discordWebhook.brand.mockResolvedValueOnce(false);
+    const refused = await handle(event(id));
+    for (const res of [unreachable, refused]) {
+      expect(res.statusCode).toBe(200);
+      expect(json(res)).toMatchObject({ destinationId: DEST, appearance: "failed" });
+    }
+    expect(EXPECTED_OPS[id](raw)).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("request bodies", () => {
   it.each<[RouteId, string[]]>([
     ["github.claim", ["code", "installationId", "state"]],
@@ -648,7 +722,7 @@ describe("destination secrets", () => {
     }
     const created = JSON.parse(bodies[0]);
     expect(Object.keys(created).sort()).toEqual(
-      ["createdAt", "destinationId", "displayName", "provider", "status", "updatedAt", "webhookUrlMasked"].sort(),
+      ["appearance", "createdAt", "destinationId", "displayName", "provider", "status", "updatedAt", "webhookUrlMasked"].sort(),
     );
     expect(created.webhookUrlMasked).toBe("discord.com/api/webhooks/123456789012345678/••••");
     const everything = bodies.join("\n") + logs.join("\n");

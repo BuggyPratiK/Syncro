@@ -14,7 +14,7 @@ export function looksLikeDiscordWebhook(value: string): boolean {
 }
 
 export const WEBHOOK_HINT =
-  "In Discord: Server Settings, Integrations, Webhooks, then Copy Webhook URL. The URL is stored securely and never shown again.";
+  "Anyone who has this URL can post in your channel, so don’t share it. Syncro stores it encrypted and never shows it again.";
 
 export const WEBHOOK_SHAPE_WARNING =
   "This doesn’t look like a Discord webhook URL. You can still save it; Syncro will check it.";

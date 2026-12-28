@@ -18,6 +18,12 @@ export const PATHS = {
   terms: "/terms",
 } as const;
 
+/** Docs pages the app links to. A test checks that each page and heading exists. */
+export const DOCS_LINKS = {
+  webhook: `${PATHS.docs}/discord-webhook`,
+  webhookNameAndPicture: `${PATHS.docs}/discord-webhook#set-them-yourself`,
+} as const;
+
 /** Pages rendered at build time. They are outside the app: link to them with a plain <a>. */
 const STATIC_PATHS: string[] = [PATHS.home, PATHS.docs, PATHS.privacy, PATHS.terms];
 

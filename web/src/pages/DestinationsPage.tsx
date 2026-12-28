@@ -6,7 +6,13 @@
  * on phones.
  */
 
-import { REQUEST_LIMITS, WORKSPACE_LIMITS, type DestinationDto, type RepoDto } from "@contracts";
+import {
+  REQUEST_LIMITS,
+  WORKSPACE_LIMITS,
+  type DestinationDto,
+  type RepoDto,
+  type SavedDestinationDto,
+} from "@contracts";
 import {
   useCallback,
   useEffect,
@@ -41,6 +47,7 @@ import {
 import { ChooseRepositories } from "../features/ChooseRepositories";
 import { DestinationForm } from "../features/DestinationForm";
 import { DestinationRepositories } from "../features/DestinationRepositories";
+import { AppearanceChoice, AppearanceNotSet, WebhookSteps } from "../features/WebhookSetup";
 import { escapeTo } from "../lib/escape-to";
 import { destinationStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
@@ -48,6 +55,7 @@ import { useDiscardGuard } from "../lib/use-discard-guard";
 import { useLoading } from "../lib/use-loading";
 import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { useSeal, type Seal } from "../lib/use-seal";
+import { appearanceDetail, appearanceRequest } from "../lib/webhook-appearance";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
 import { wantsToAddDestination } from "./destinations-state";
 
@@ -81,7 +89,14 @@ export function DestinationsPage() {
     if (wasAdding.current && !adding) addButtonRef.current?.focus();
     wasAdding.current = adding;
   }, [adding]);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [success, setSuccess] = useState<{ message: string; detail?: string } | null>(null);
+  // Destination whose webhook did not get the Syncro name and logo. Stays until
+  // it is dismissed, unlike the success line.
+  const [notSet, setNotSet] = useState<string | null>(null);
+  const reportSaved = (message: string, saved: SavedDestinationDto) => {
+    setSuccess({ message, detail: appearanceDetail(saved) });
+    setNotSet(saved.appearance === "failed" ? saved.displayName : null);
+  };
   const { seal, mark: markSealed, clear: clearSeal } = useSeal();
   const clearSuccess = useCallback(() => {
     setSuccess(null);
@@ -119,7 +134,12 @@ export function DestinationsPage() {
       ) : null}
       {success ? (
         <div className="mt-3">
-          <SuccessLine message={success} onDone={clearSuccess} />
+          <SuccessLine {...success} onDone={clearSuccess} />
+        </div>
+      ) : null}
+      {notSet ? (
+        <div className="mt-3">
+          <AppearanceNotSet destinationName={notSet} onDismiss={() => setNotSet(null)} />
         </div>
       ) : null}
     </PageHeader>
@@ -133,9 +153,9 @@ export function DestinationsPage() {
           workspaceId={workspaceId}
           activeCount={activeCount}
           autoFocus
-          onCreated={() => {
+          onCreated={(saved) => {
             setAdding(false);
-            setSuccess("Destination added");
+            reportSaved("Destination added", saved);
           }}
           onCancel={() => setAdding(false)}
         />
@@ -209,8 +229,12 @@ export function DestinationsPage() {
             atLimit={atLimit}
             seal={seal?.id === d.destinationId ? seal : null}
             onSuccess={(message, statusChanged) => {
-              setSuccess(message);
+              setSuccess({ message });
               markSealed(d.destinationId, statusChanged);
+            }}
+            onReplaced={(saved) => {
+              reportSaved("Webhook URL replaced", saved);
+              markSealed(d.destinationId, false);
             }}
           />
         ))}
@@ -236,6 +260,7 @@ function DestinationBlock({
   atLimit,
   seal,
   onSuccess,
+  onReplaced,
 }: {
   workspaceId: string;
   destination: DestinationDto;
@@ -247,6 +272,7 @@ function DestinationBlock({
   seal: Seal | null;
   /** After a confirmed write; `statusChanged` for activate and deactivate. */
   onSuccess: (message: string, statusChanged: boolean) => void;
+  onReplaced: (saved: SavedDestinationDto) => void;
 }) {
   const api = useApi();
   const invalidate = useInvalidateWorkspace(workspaceId);
@@ -465,9 +491,9 @@ function DestinationBlock({
           onCancel={closeForm}
           onRequestClose={() => guard.attempt(closeForm)}
           onDirtyChange={setFormDirty}
-          onSaved={() => {
+          onSaved={(saved) => {
             closeForm();
-            onSuccess("Webhook URL replaced", false);
+            onReplaced(saved);
           }}
         />
       ) : null}
@@ -519,9 +545,9 @@ function DestinationBlock({
               onCancel={closeForm}
               onRequestClose={() => guard.attempt(closeForm)}
               onDirtyChange={setFormDirty}
-              onSaved={() => {
+              onSaved={(saved) => {
                 closeForm();
-                onSuccess("Webhook URL replaced", false);
+                onReplaced(saved);
               }}
             />
           ) : null}
@@ -662,7 +688,8 @@ function ReplaceUrlForm({
   onRequestClose,
   onDirtyChange,
   onSaved,
-}: InlineFormProps & {
+}: Omit<InlineFormProps, "onSaved"> & {
+  onSaved: (saved: SavedDestinationDto) => void;
   layout: "inline" | "sheet";
   /** Sheet only: names the dialog. */
   headingId?: string;
@@ -674,6 +701,7 @@ function ReplaceUrlForm({
   const action = useAction();
   const id = useId();
   const [url, setUrl] = useState("");
+  const [useSyncro, setUseSyncro] = useState(true);
   const dirty = url !== "";
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const urlError =
@@ -687,11 +715,14 @@ function ReplaceUrlForm({
     // Clear the secret from component state before the request settles.
     setUrl("");
     const result = await action.run(() =>
-      api.replaceWebhook(workspaceId, destination.destinationId, { webhookUrl }),
+      api.replaceWebhook(workspaceId, destination.destinationId, {
+        webhookUrl,
+        ...appearanceRequest(useSyncro),
+      }),
     );
     if (result.ok) {
       await invalidate();
-      onSaved();
+      onSaved(result.value);
     }
   }
 
@@ -740,18 +771,7 @@ function ReplaceUrlForm({
         <p className="break-all font-mono text-[12px]">{destination.webhookUrlMasked}</p>
         <p className="text-[12px] text-mu">Stored URLs are never revealed.</p>
       </div>
-      <ol className="text-[13px]">
-        {[
-          "In Discord, open the channel’s Integrations settings.",
-          "Create a new webhook, or open the existing one and copy its URL.",
-          "Paste it below. The old URL stops being used as soon as you save.",
-        ].map((step, i) => (
-          <li key={step} className="flex gap-3 border-b border-ru py-1.5">
-            <span className="font-mono text-[12px] text-mu">{String(i + 1).padStart(2, "0")}</span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
+      <WebhookSteps replacing />
       <WebhookUrlInput
         id={id}
         label="New webhook URL"
@@ -761,6 +781,7 @@ function ReplaceUrlForm({
         autoFocus={!sheet}
         inputRef={inputRef}
       />
+      <AppearanceChoice checked={useSyncro} onChange={setUseSyncro} disabled={action.pending} />
       {action.error && !urlError ? <ErrorLine error={action.error} /> : null}
       {sheet ? (
         // Pinned to the bottom of the sheet; Cancel first, as on the board.

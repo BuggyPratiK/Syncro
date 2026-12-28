@@ -13,6 +13,8 @@ import type {
   InstallationDto,
   RepoDto,
   RepoListingDto,
+  SavedDestinationDto,
+  WebhookAppearanceResult,
 } from "../contracts/dto";
 import type {
   ClaimInstallationResult,
@@ -77,4 +79,8 @@ export function toDestinationDto(r: DestinationRecord): DestinationDto {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   };
+}
+
+export function toSavedDestinationDto(r: DestinationRecord, appearance?: WebhookAppearanceResult): SavedDestinationDto {
+  return { ...toDestinationDto(r), ...(appearance ? { appearance } : {}) };
 }

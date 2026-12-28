@@ -31,6 +31,7 @@ import {
   updateDestination,
 } from "../../db/operations/tenant-destination.ops";
 import { listDeliveries } from "../../db/operations/history.ops";
+import { discordWebhook, type DiscordWebhookClient } from "../../notifications/discord-webhook";
 import { createDestinationSecretWriter } from "../../secrets/destination-secrets";
 import { createGitHubVerification } from "../../github/verification";
 import { createFetchGitHubTransport } from "../../github/transport";
@@ -52,6 +53,7 @@ export interface RouteServices {
   history: HistoryOps;
   /** The write-only SSM writer for destination URLs. */
   destinationWriter(): DestinationSecretWriter;
+  discordWebhook: DiscordWebhookClient;
   /** The verification library, configured with the OAuth client secret (loaded from SSM, fail closed). */
   github(): Promise<GitHubVerificationLibrary>;
   /** HTTP transport for GitHub user-token calls. */
@@ -69,6 +71,7 @@ export function productionServices(env: DashboardEnv): RouteServices {
     destinations: { createDestination, updateDestination, replaceDestinationWebhook, getDestination, listDestinations },
     history: { listDeliveries },
     destinationWriter: () => (writer ??= createDestinationSecretWriter()),
+    discordWebhook,
     github: async () =>
       createGitHubVerification({
         appId: env.GITHUB_APP_ID,
