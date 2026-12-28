@@ -1,7 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 import { setListing } from "../github/listing-store";
+
+// The default of one second is too short on a busy machine for the first test
+// in a file that opens a lazily loaded screen: loading its code counts too.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom has no modal <dialog> support. This shim covers what the app uses:
 // showModal()/close() toggle the open attribute and close() fires "close".
