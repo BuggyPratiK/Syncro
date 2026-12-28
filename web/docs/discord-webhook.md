@@ -1,7 +1,7 @@
 ---
 title: Get a Discord webhook URL
 description: Create a webhook in your Discord server, copy its URL and paste it into Syncro. It takes about a minute.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 > [!NOTE]
@@ -11,6 +11,7 @@ updated: 2026-12-27
 
 - You need the **Manage Webhooks** permission in the Discord server. Server owners and administrators have it. If you don’t, ask one of them to create the webhook and send you the URL in a private message.
 - Use Discord on a computer, in the app or in a browser.
+- You can skip the webhook’s name and picture. [Syncro sets them for you](#name-and-picture), unless you want your own.
 - Pick a normal text channel. [Forum and media channels don’t work](discord-problems.md#forum-and-media-channels).
 
 ## Create the webhook
@@ -26,32 +27,49 @@ The numbers in the pictures are the numbers of the steps. Open a picture to see 
    ![Discord’s server settings: Integrations is marked in the menu on the left, and Webhooks at the top of the page.](../public/docs-images/discord-integrations.webp)
 
 3. Click **New Webhook**, then click the webhook that appears in the list. If the server has no webhook yet, the button may say **Create Webhook**.
-4. Give it a name, such as *Syncro*, and choose the channel for the messages. This name and the webhook’s picture appear above every message. You can [use the Syncro logo](#choose-a-picture) or your own.
+4. Choose the channel for the messages. You can leave the name and picture as they are, because [Syncro sets them](#name-and-picture) when you save the URL. If you want your own, set both now.
 5. Click **Copy Webhook URL**. If Discord says that you have unsaved changes, save them.
 
    ![A webhook named Syncro in Discord. New Webhook, the name and channel, and Copy Webhook URL are marked.](../public/docs-images/discord-webhook.webp)
-
-## Choose a picture
-
-Syncro posts through your webhook, not through a bot of its own, so Discord shows a standard picture until you choose one. This is optional.
-
-1. [Download the Syncro logo](/syncro-logo.png), or take any picture you like. Discord asks for at least 128 × 128 pixels.
-2. In Discord, open the webhook and click its picture.
-3. Choose the file and save your changes.
 
 ## Paste it into Syncro
 
 1. In Syncro, open [Destinations](/destinations) and choose **Add destination**. If you are still setting up, you are asked for it in step 03.
 2. Enter a name. Only you see it, so the name of the channel is a good choice.
-3. Paste the URL and choose **Save destination**.
+3. Paste the URL.
+4. Leave **Show messages as Syncro, with its logo** ticked, or untick it to [keep your own name](#name-and-picture).
+5. Choose **Save destination**.
 
 A webhook URL starts with `https://discord.com/api/webhooks/`, followed by a long number and a long code. If yours looks different, see [problems with a Discord webhook](discord-problems.md#not-a-valid-webhook-url).
 
 Nothing is posted until a repository uses the destination. [Choose its repositories](destinations.md#choose-its-repositories) next.
 
+## Name and picture
+
+The webhook’s name and picture appear above every message. Discord gives a new webhook a made-up name, such as *Spidey Bot*, and no picture. When you save the URL, Syncro changes the name to *Syncro* and adds its logo.
+
+If you want your own:
+
+| In Discord, you set | In Syncro |
+|---|---|
+| A name and a picture, or only a picture | Nothing to do. Syncro leaves both as they are |
+| Only a name | Untick **Show messages as Syncro, with its logo** before you save |
+
+Syncro does this once, when you save a URL. You can change both in Discord at any time, and your change stays.
+
+### Set them yourself
+
+If Syncro says **Name and logo not set**, Discord didn’t answer in time or refused the change. The destination is saved all the same. To add the name and logo yourself:
+
+1. [Download the Syncro logo](/syncro-logo.png), or take any picture you like. Discord asks for at least 128 × 128 pixels.
+2. In Discord, open the webhook, enter a name and click its picture.
+3. Choose the file and save your changes.
+
 ## Use a webhook you already have
 
 Open **Server Settings**, **Integrations**, **Webhooks**, click the webhook and choose **Copy Webhook URL**. You can copy it as often as you like. Several repositories can share one destination, so you need one webhook per channel, not one per repository.
+
+If another service posts through the same webhook, untick **Show messages as Syncro, with its logo**. Otherwise its messages may appear as Syncro too.
 
 ## Change its name, picture or channel
 

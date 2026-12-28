@@ -19,6 +19,7 @@ import {
 } from "@contracts";
 import { deliveryStatus, destinationStatus } from "../lib/status";
 import { LINKS } from "../links";
+import { DOCS_LINKS } from "../paths";
 import { DocsLayout } from "./DocsLayout";
 import { MENU } from "./menu";
 import { DOWNLOADS, PICTURES, readPage, readSite } from "./pages";
@@ -60,6 +61,15 @@ describe("the pages", () => {
       expect(page.html).not.toContain("Not written yet");
       for (const draft of drafts) expect(page.html).not.toMatch(new RegExp(`href="${draft.path}["#]`));
     }
+  });
+});
+
+describe("links from the app", () => {
+  it.each(Object.values(DOCS_LINKS))("%s leads to a page and heading that exist", (link) => {
+    const [path, id] = link.split("#");
+    const page = renderDocs({ drafts: false }).find((p) => p.path === path);
+    expect(page).toBeDefined();
+    if (id) expect(page!.html).toContain(`id="${id}"`);
   });
 });
 

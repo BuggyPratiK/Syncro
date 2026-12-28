@@ -1,7 +1,7 @@
 ---
 title: Discord destinations
 description: Add, rename and turn off the Discord channels Syncro posts to, and choose which repositories use them.
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 A destination is one Discord channel. It has a name that only you see, and the channel’s webhook URL. You find yours under [Destinations](/destinations).
@@ -36,6 +36,8 @@ If some could not be saved, Syncro says why and keeps them selected. Choose **Sa
 ## Replace the URL
 
 Choose **Replace URL**, paste the new one and choose **Save new URL**. Every repository that uses the destination then posts to the new webhook, and the old URL is no longer used.
+
+A new webhook gets the Syncro name and logo, as when you add a destination. [How to keep your own](discord-webhook.md#name-and-picture).
 
 Use this when the webhook was deleted, when its URL leaked, or when you want to use the entry for another channel.
 

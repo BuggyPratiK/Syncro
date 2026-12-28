@@ -1,7 +1,7 @@
 ---
 title: Error messages
 description: Every message Syncro can show, what it means and what to do.
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 Use your browser’s search (Ctrl+F, or Command+F on a Mac) to find the words you see. The reasons in Activity that start with “Not sent” are explained under [Nothing appears in Discord](no-message.md#it-says-failed).
@@ -70,7 +70,9 @@ Use your browser’s search (Ctrl+F, or Command+F on a Mac) to find the words yo
 ## Destinations
 
 - **That isn’t a valid Discord webhook URL. Copy it again from Discord and paste it here.** \
-  [See what a right one looks like](discord-problems.md#not-a-valid-webhook-url).
+  A part of the URL is missing, or the webhook was deleted in Discord. [See what a right one looks like](discord-problems.md#not-a-valid-webhook-url).
+- **Name and logo not set** \
+  The destination is saved all the same. Discord didn’t answer in time or refused the change. [Set them yourself](discord-webhook.md#set-them-yourself) if you like.
 - **You’ve reached the limit of 10 active destinations. Deactivate one to add another.** \
   Several repositories can also share one destination.
 - **This workspace has the maximum of 20 saved destinations, including inactive ones. To use a new channel, replace the webhook URL of one you no longer need.** \
