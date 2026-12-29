@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EnvelopeIcon, GithubLogoIcon, LockIcon, SkipForwardIcon, XLogoIcon } from "../components/icons";
 import { LINKS } from "../links";
-import { PATHS } from "../paths";
+import { DOCS_LINKS, PATHS } from "../paths";
 import { Composer } from "./Composer";
 import { Dial } from "./Dial";
 import type { Film } from "./film/film";
@@ -199,7 +199,7 @@ export function HomePage() {
             <h2 id="promise-h">Why not Discord’s own GitHub webhook?</h2>
             <p>
               Discord can take GitHub’s webhooks directly. It’s free, and for a simple feed it’s enough. Syncro is for when people rely
-              on the channel.
+              on the channel. <a href={DOCS_LINKS.comparison}>Compare the two</a>.
             </p>
           </div>
           <p className="promise-text">

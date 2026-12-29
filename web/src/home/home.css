@@ -1360,7 +1360,8 @@ body {
   display: block;
   color: var(--tone);
 }
-.home .notes a {
+.home :is(.notes, .why) a {
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 

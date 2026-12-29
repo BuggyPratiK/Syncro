@@ -18,8 +18,9 @@ export const PATHS = {
   terms: "/terms",
 } as const;
 
-/** Docs pages the app links to. A test checks that each page and heading exists. */
+/** Docs pages the app and the landing page link to. A test checks that each page and heading exists. */
 export const DOCS_LINKS = {
+  comparison: `${PATHS.docs}/syncro-or-discord-webhook`,
   webhook: `${PATHS.docs}/discord-webhook`,
   webhookNameAndPicture: `${PATHS.docs}/discord-webhook#set-them-yourself`,
 } as const;

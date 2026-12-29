@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { findInlineCode } from "../../scripts/fill-page.mjs";
+import { DOCS_LINKS } from "../paths";
 import { HomePage } from "./HomePage";
 import { render } from "./prerender";
 
@@ -33,7 +34,7 @@ describe("landing page HTML", () => {
     const root = served();
     expect(root.querySelectorAll("h1")).toHaveLength(1);
     const links = [...root.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(expect.arrayContaining(["/sign-in", "/privacy", "/terms"]));
+    expect(links).toEqual(expect.arrayContaining(["/sign-in", "/privacy", "/terms", DOCS_LINKS.comparison]));
   });
 
   it("contains nothing the security policy blocks", () => {
