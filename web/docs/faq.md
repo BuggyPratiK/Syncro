@@ -1,7 +1,7 @@
 ---
 title: Questions and answers
 description: Short answers to what people ask before and after signing up.
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 ## Is it really free?
@@ -20,6 +20,8 @@ Discord can also take events straight from GitHub, if you add `/github` to a web
 - it [tries again](retries.md) when Discord doesn’t answer. GitHub does not do that by itself;
 - it [shows what was sent](activity.md) and why something was not;
 - you set up all repositories in one place, and the webhook URL isn’t in any repository’s settings.
+
+[The full comparison](syncro-or-discord-webhook.md) also says when Discord’s own webhook is the better choice.
 
 ## Can one repository post to two channels?
 
