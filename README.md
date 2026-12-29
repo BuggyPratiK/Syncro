@@ -14,7 +14,7 @@ Syncro sends GitHub notifications to Discord: it posts the pushes and pull reque
 
 **[Website](https://syncro.pratikdev.me)** · **[Quick start](https://syncro.pratikdev.me/docs/quick-start)** · **[Documentation](https://syncro.pratikdev.me/docs)**
 
-> **Status:** live, by invitation. The relay and the dashboard are running, but only invited people can create an account for now.
+> New sign-ups can be closed at times. If Syncro tells you so, please try again later.
 
 ## What it does
 
@@ -180,6 +180,10 @@ You need an AWS account and a GitHub App with these permissions, subscribed to *
 Repositories are added through the dashboard, so a deployment is useful only with `DASHBOARD_ENABLED=true` and a [Logto](https://logto.io) tenant for sign-in. The settings for this deployment are in `.github/workflows/deploy.yml`; replace them with your own.
 
 [Operating Syncro](docs/operations.md) covers secrets, access for deployments, alarms, failed webhooks, abuse and deleting a customer's data.
+
+## Security reports
+
+Found a weakness? Please report it privately, as described in the [security policy](SECURITY.md).
 
 ## License
 
