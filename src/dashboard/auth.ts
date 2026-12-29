@@ -10,7 +10,7 @@
  * A request is authenticated only when its bearer token:
  * - is signed with ES384 (no other algorithm, never `none` or HMAC) by a key
  *   from the tenant's JWKS, fetched with a 3-second timeout;
- * - has exactly the configured issuer;
+ * - names one of the tenant's configured addresses as its issuer, exactly;
  * - was issued to the dashboard's client application and to no other (`aud`,
  *   and `azp` if present);
  * - has a `sub` in Logto's user-ID format;
@@ -28,6 +28,12 @@ import { AUTH } from "../contracts/constants";
 
 export interface AuthConfig {
   issuer: string;
+  /**
+   * The same tenant's other address. A Logto tenant with its own domain also
+   * keeps its default one; both sign with the same keys, and a token names the
+   * address it was requested from.
+   */
+  alternateIssuer?: string;
   /** Logto application ID of the dashboard. */
   clientId: string;
   jwksUri: string;
@@ -86,6 +92,7 @@ function isTokenError(error: unknown): boolean {
 }
 
 export function createAuthenticator(config: AuthConfig, keys: JWTVerifyGetKey = remoteKeySet(config.jwksUri)): Authenticate {
+  const issuers = config.alternateIssuer ? [config.issuer, config.alternateIssuer] : [config.issuer];
   return async (authorizationHeader) => {
     if (authorizationHeader === undefined || authorizationHeader === "") throw new AuthError("missing_token");
     if (authorizationHeader.length > MAX_TOKEN_LENGTH + "Bearer ".length) throw new AuthError("malformed_header");
@@ -97,7 +104,7 @@ export function createAuthenticator(config: AuthConfig, keys: JWTVerifyGetKey = 
     try {
       const result = await jwtVerify(match[1], keys, {
         algorithms: [...AUTH.allowedAlgorithms],
-        issuer: config.issuer,
+        issuer: issuers,
         audience: config.clientId,
         clockTolerance: AUTH.clockToleranceSeconds,
         requiredClaims: ["exp", "iat", "sub"],
@@ -114,9 +121,10 @@ export function createAuthenticator(config: AuthConfig, keys: JWTVerifyGetKey = 
     // The library accepts a token that names this application among others.
     if ([payload.aud].flat().some((audience) => audience !== config.clientId)) throw new AuthError("invalid_token");
     if (payload.azp !== undefined && payload.azp !== config.clientId) throw new AuthError("invalid_token");
-    const sub = payload.sub;
+    const { iss, sub } = payload;
+    if (typeof iss !== "string") throw new AuthError("invalid_token");
     if (typeof sub !== "string" || !AUTH.subPattern.test(sub)) throw new AuthError("invalid_token");
 
-    return { userId: `${AUTH.userIdPrefix}${sub}`, issuer: config.issuer };
+    return { userId: `${AUTH.userIdPrefix}${sub}`, issuer: iss };
   };
 }

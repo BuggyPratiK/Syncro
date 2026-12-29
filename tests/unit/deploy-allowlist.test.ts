@@ -43,6 +43,7 @@ describe("deploy env allowlist check", () => {
       "GITHUB_APP_CLIENT_ID",
       "GITHUB_APP_ID",
       "GITHUB_APP_SLUG",
+      "LOGTO_ALTERNATE_ISSUER",
       "LOGTO_ISSUER",
       "LOGTO_JWKS_URI",
       "LOGTO_SPA_CLIENT_ID",

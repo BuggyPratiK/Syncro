@@ -101,6 +101,7 @@ describe("dashboard flag", () => {
       githubAppClientId: env.GITHUB_APP_CLIENT_ID,
       githubAppSlug: env.GITHUB_APP_SLUG,
       logtoIssuer: env.LOGTO_ISSUER,
+      logtoAlternateIssuer: env.LOGTO_ALTERNATE_ISSUER,
       logtoJwksUri: env.LOGTO_JWKS_URI,
       logtoSpaClientId: env.LOGTO_SPA_CLIENT_ID,
       corsOrigin: env.CORS_ORIGIN,
@@ -118,6 +119,21 @@ describe("dashboard flag", () => {
     expect(() => synth({ dashboard: { ...DASHBOARD_CONFIG, corsOrigin: "*" } })).toThrow(/corsOrigin/);
     expect(() => synth({ dashboard: { ...DASHBOARD_CONFIG, corsOrigin: "http://localhost:5173" } })).toThrow(/corsOrigin/);
     expect(() => synth({ dashboard: { ...DASHBOARD_CONFIG, logtoIssuer: "http://tenant.logto.app/oidc" } })).toThrow(/logtoIssuer/);
+    expect(() => synth({ dashboard: { ...DASHBOARD_CONFIG, logtoAlternateIssuer: "http://auth.example.com/oidc" } })).toThrow(
+      /logtoAlternateIssuer/,
+    );
+  });
+
+  it("passes a second Logto address to the dashboard only when there is one", () => {
+    const withIssuer = (dashboard: typeof DASHBOARD_CONFIG) =>
+      Object.values(synth({ dashboard }).findResources("AWS::Lambda::Function"))
+        .map((f) => f.Properties.Environment?.Variables ?? {})
+        .filter((v) => "LOGTO_ISSUER" in v || "LOGTO_ALTERNATE_ISSUER" in v);
+    const logtoAlternateIssuer = "https://auth.example.com/oidc";
+    expect(withIssuer(DASHBOARD_CONFIG)).toEqual([expect.not.objectContaining({ LOGTO_ALTERNATE_ISSUER: expect.anything() })]);
+    expect(withIssuer({ ...DASHBOARD_CONFIG, logtoAlternateIssuer })).toEqual([
+      expect.objectContaining({ LOGTO_ISSUER: DASHBOARD_CONFIG.logtoIssuer, LOGTO_ALTERNATE_ISSUER: logtoAlternateIssuer }),
+    ]);
   });
 });
 

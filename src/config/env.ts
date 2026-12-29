@@ -86,6 +86,8 @@ export const recoveryEnvSchema = baseEnvSchema
 export const dashboardEnvSchema = baseEnvSchema
   .extend({
     LOGTO_ISSUER: httpsUrl,
+    /** Second address of the same Logto tenant, if it has one. */
+    LOGTO_ALTERNATE_ISSUER: httpsUrl.optional(),
     LOGTO_JWKS_URI: httpsUrl,
     LOGTO_SPA_CLIENT_ID: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
     /** Exact origin; never a wildcard. `http://localhost:<port>` only for the local runner. */

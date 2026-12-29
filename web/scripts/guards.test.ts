@@ -343,8 +343,9 @@ describe("vercel.json check", () => {
     const setting = (name: string) => new RegExp(`^ +${name}: (\\S+)$`, "m").exec(workflow)?.[1] ?? "";
     const csp = parseCsp(committed.headers.find((r: { has?: unknown }) => r.has).headers[0].value);
     expect(setting("CORS_ORIGIN")).toBe(`https://${committedHost}`);
-    expect(csp["form-action"]).toEqual(["'self'", new URL(setting("LOGTO_ISSUER")).origin]);
-    expect(csp["connect-src"]).toContain(new URL(setting("LOGTO_ISSUER")).origin);
+    const logto = ["LOGTO_ISSUER", "LOGTO_ALTERNATE_ISSUER"].map((name) => new URL(setting(name)).origin);
+    expect(csp["form-action"]).toEqual(["'self'", ...logto]);
+    expect(csp["connect-src"]).toEqual(expect.arrayContaining(logto));
   });
 
   it("has the required CSP directives for production", () => {

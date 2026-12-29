@@ -27,6 +27,7 @@ const dashboard =
         githubAppClientId: required("GITHUB_APP_CLIENT_ID"),
         githubAppSlug: required("GITHUB_APP_SLUG"),
         logtoIssuer: required("LOGTO_ISSUER"),
+        logtoAlternateIssuer: process.env.LOGTO_ALTERNATE_ISSUER || undefined,
         logtoJwksUri: required("LOGTO_JWKS_URI"),
         logtoSpaClientId: required("LOGTO_SPA_CLIENT_ID"),
         corsOrigin: required("CORS_ORIGIN"),

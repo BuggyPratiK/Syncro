@@ -98,6 +98,8 @@ export interface DashboardApiProps {
   githubAppClientId: string;
   githubAppSlug: string;
   logtoIssuer: string;
+  /** Second address of the same Logto tenant, if it has one. */
+  logtoAlternateIssuer?: string;
   logtoJwksUri: string;
   logtoSpaClientId: string;
   /** Exact browser origin of the dashboard; never a wildcard. */
@@ -115,6 +117,7 @@ function validate(props: DashboardApiProps): void {
     ["githubAppClientId", /^[A-Za-z0-9.]{1,64}$/.test(props.githubAppClientId)],
     ["githubAppSlug", /^[a-z0-9][a-z0-9-]{0,99}$/.test(props.githubAppSlug)],
     ["logtoIssuer", HTTPS_URL.test(props.logtoIssuer)],
+    ["logtoAlternateIssuer", props.logtoAlternateIssuer === undefined || HTTPS_URL.test(props.logtoAlternateIssuer)],
     ["logtoJwksUri", HTTPS_URL.test(props.logtoJwksUri)],
     ["logtoSpaClientId", /^[A-Za-z0-9_-]{1,64}$/.test(props.logtoSpaClientId)],
     // Deployed dashboards are https only; localhost is for the local runner, never CDK.
@@ -240,6 +243,7 @@ export class DashboardApi extends Construct {
         GITHUB_APP_CLIENT_ID: props.githubAppClientId,
         GITHUB_APP_SLUG: props.githubAppSlug,
         LOGTO_ISSUER: props.logtoIssuer,
+        ...(props.logtoAlternateIssuer ? { LOGTO_ALTERNATE_ISSUER: props.logtoAlternateIssuer } : {}),
         LOGTO_JWKS_URI: props.logtoJwksUri,
         LOGTO_SPA_CLIENT_ID: props.logtoSpaClientId,
         CORS_ORIGIN: props.corsOrigin,
