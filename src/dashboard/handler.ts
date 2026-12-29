@@ -22,6 +22,7 @@ function getDeps(): PipelineDeps {
     deps = {
       authenticate: createAuthenticator({
         issuer: env.LOGTO_ISSUER,
+        alternateIssuer: env.LOGTO_ALTERNATE_ISSUER,
         clientId: env.LOGTO_SPA_CLIENT_ID,
         jwksUri: env.LOGTO_JWKS_URI,
       }),

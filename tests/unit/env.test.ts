@@ -159,6 +159,15 @@ describe("dashboard env schema", () => {
     );
   });
 
+  it("takes an optional second issuer, https only", () => {
+    const alternate = "https://auth.example.com/oidc";
+    expect(parseDashboardEnv(dashboardEnv).LOGTO_ALTERNATE_ISSUER).toBeUndefined();
+    expect(parseDashboardEnv({ ...dashboardEnv, LOGTO_ALTERNATE_ISSUER: alternate }).LOGTO_ALTERNATE_ISSUER).toBe(alternate);
+    for (const bad of ["", "http://auth.example.com/oidc"]) {
+      expect(() => parseDashboardEnv({ ...dashboardEnv, LOGTO_ALTERNATE_ISSUER: bad })).toThrow(InvalidEnvironmentError);
+    }
+  });
+
   it("is exported", () => {
     expect(dashboardEnvSchema).toBeDefined();
   });

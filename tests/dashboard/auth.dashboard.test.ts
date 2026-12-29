@@ -82,6 +82,35 @@ describe("authenticate", () => {
     await expect(authenticate()(`Bearer ${await token(options)}`)).resolves.toMatchObject({ userId: `logto:${SUB}` });
   });
 
+  describe("with a second address for the tenant", () => {
+    const alternateIssuer = "https://auth.example.com/oidc";
+    const either = () => createAuthenticator({ ...CONFIG, alternateIssuer }, keys);
+
+    it.each([CONFIG.issuer, alternateIssuer])("accepts a token from %s and reports that address", async (issuer) => {
+      expect(await either()(`Bearer ${await token({ issuer })}`)).toEqual({ userId: `logto:${SUB}`, issuer });
+    });
+
+    it.each([
+      "https://other.logto.app/oidc",
+      "https://auth.example.com",
+      "https://auth.example.com/oidc/",
+      "https://auth.example.com.evil.test/oidc",
+    ])("rejects a token from %s", async (issuer) => {
+      expect(await reason(`Bearer ${await token({ issuer })}`, either())).toBe("invalid_token");
+    });
+
+    it("still checks the signature and the audience", async () => {
+      const forged = await token({ issuer: alternateIssuer, key: otherPrivateKey });
+      const foreign = await token({ issuer: alternateIssuer, audience: "otherclient" });
+      expect(await reason(`Bearer ${forged}`, either())).toBe("invalid_token");
+      expect(await reason(`Bearer ${foreign}`, either())).toBe("invalid_token");
+    });
+
+    it("rejects that address when it is not configured", async () => {
+      expect(await reason(`Bearer ${await token({ issuer: alternateIssuer })}`)).toBe("invalid_token");
+    });
+  });
+
   it("accepts the lowercase bearer scheme", async () => {
     await expect(authenticate()(`bearer ${await token()}`)).resolves.toMatchObject({ userId: `logto:${SUB}` });
   });
