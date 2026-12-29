@@ -21,12 +21,17 @@ export function findInlineCode(html) {
   return found;
 }
 
-/** The head tags that need the page's full address, for a host name such as "syncro.example.com". */
+/** The site's address, without a slash at the end, for a host name such as "syncro.example.com". */
+export function siteAddress(host) {
+  // It ends up in HTML and XML, so anything but a plain host name is refused.
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host)) throw new Error("the site address is not a host name");
+  return `https://${host.toLowerCase()}`;
+}
+
+/** The head tags that need the page's full address. */
 export function addressTags(host, path = "/") {
   if (!host) return "";
-  // It ends up in the page's HTML, so anything but a plain host name is refused.
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host)) throw new Error("the site address is not a host name");
-  const site = `https://${host.toLowerCase()}`;
+  const site = siteAddress(host);
   return [
     `<link rel="canonical" href="${site}${path}" />`,
     `<meta property="og:url" content="${site}${path}" />`,

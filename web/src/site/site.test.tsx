@@ -48,6 +48,12 @@ describe("the static pages", () => {
     expect(site.some((page) => page.hidden)).toBe(false);
     expect(renderNotFound().hidden).toBe(true);
   });
+
+  it("pass on the date of each docs page, for the sitemap", () => {
+    const docs = site.filter((page) => page.path.startsWith("/docs"));
+    expect(docs.length).toBeGreaterThan(0);
+    for (const page of docs) expect(page.updated, page.path).toMatch(/^\d{4}-\d\d-\d\d$/);
+  });
 });
 
 it("a missing page leads on", () => {

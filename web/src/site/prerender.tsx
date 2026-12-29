@@ -14,6 +14,8 @@ export interface StaticPage {
   /** Title in link previews. */
   title: string;
   description: string;
+  /** Date of the last change to the text, as YYYY-MM-DD, where the page records one. */
+  updated?: string;
   html: string;
   /** Left out of search results, and without an address of its own. */
   hidden?: boolean;
