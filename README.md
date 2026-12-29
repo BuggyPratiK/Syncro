@@ -8,9 +8,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"/></a>
 </p>
 
-Syncro posts the pushes and pull requests of the GitHub repositories you choose to the Discord channels you choose, and keeps a record of every one for 30 days. It is free, open source and runs on AWS without a server.
+# Syncro: GitHub notifications in Discord
 
-> **Status:** in development. The webhook relay is deployed. The dashboard is built but not switched on in production, so sign-ups are not open yet.
+Syncro sends GitHub notifications to Discord: it posts the pushes and pull requests of the repositories you choose to the channels you choose, and keeps a record of every one for 30 days. It is free, open source and runs on AWS without a server.
+
+**[Website](https://syncro.pratikdev.me)** · **[Quick start](https://syncro.pratikdev.me/docs/quick-start)** · **[Documentation](https://syncro.pratikdev.me/docs)**
+
+> New sign-ups can be closed at times. If Syncro tells you so, please try again later.
 
 ## What it does
 
@@ -176,6 +180,10 @@ You need an AWS account and a GitHub App with these permissions, subscribed to *
 Repositories are added through the dashboard, so a deployment is useful only with `DASHBOARD_ENABLED=true` and a [Logto](https://logto.io) tenant for sign-in. The settings for this deployment are in `.github/workflows/deploy.yml`; replace them with your own.
 
 [Operating Syncro](docs/operations.md) covers secrets, access for deployments, alarms, failed webhooks, abuse and deleting a customer's data.
+
+## Security reports
+
+Found a weakness? Please report it privately, as described in the [security policy](SECURITY.md).
 
 ## License
 

@@ -15,6 +15,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { scan } from "./check-bundle.mjs";
 import { checkVercelConfig, parseCsp } from "./check-deploy-config.mjs";
 import { addressTags, fillPage, fillStatic, findInlineCode, missingFiles } from "./fill-page.mjs";
+import { robots, sitemap } from "./search-files.mjs";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -212,6 +213,26 @@ describe("search and sharing", () => {
 
   it.each(['x.com"><script>', "https://syncro.example.com", "syncro.example.com/path", "localhost"])("refuses %s as an address", (host) => {
     expect(() => addressTags(host)).toThrow("not a host name");
+  });
+
+  it("lists every findable page in the sitemap, with its date where one is known", () => {
+    const pages = [{ path: "/" }, { path: "/docs/limits", updated: "2026-12-28" }, { path: "/404", hidden: true }];
+    expect(sitemap(pages, "Syncro.Example.com").split("\n")).toEqual([
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      "  <url><loc>https://syncro.example.com/</loc></url>",
+      "  <url><loc>https://syncro.example.com/docs/limits</loc><lastmod>2026-12-28</lastmod></url>",
+      "</urlset>",
+      "",
+    ]);
+    expect(() => sitemap(pages, "example.com/<x>")).toThrow("not a host name");
+  });
+
+  it("blocks nothing in robots.txt, so that search engines can read the app's noindex", () => {
+    expect(robots("syncro.example.com")).toBe(
+      "User-agent: *\nAllow: /\n\nSitemap: https://syncro.example.com/sitemap.xml\n",
+    );
+    expect(robots()).not.toMatch(/Disallow|Sitemap/);
   });
 
   it("has every font the landing page names", () => {

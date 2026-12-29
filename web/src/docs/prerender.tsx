@@ -14,6 +14,8 @@ export interface RenderedPage {
   path: string;
   title: string;
   description: string;
+  /** Date of the last change to the text, as YYYY-MM-DD. */
+  updated: string;
   html: string;
 }
 
@@ -23,6 +25,7 @@ export function renderDocs(options: { drafts: boolean }): RenderedPage[] {
     path: page.path,
     title: page.title,
     description: page.description,
+    updated: page.updated,
     html: renderToStaticMarkup(<DocsLayout site={site} page={page} />),
   }));
 }
