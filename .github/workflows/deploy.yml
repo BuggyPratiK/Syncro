@@ -70,7 +70,12 @@ jobs:
           DASHBOARD_ENABLED: ${{ vars.DASHBOARD_ENABLED || 'false' }}
           GITHUB_APP_CLIENT_ID: Iv23limxspm4PrMhU8Ym
           GITHUB_APP_SLUG: syncro-relay
-          LOGTO_ISSUER: https://f4dgs1.logto.app/oidc
+          # The tenant's own domain and its default one. Both stay valid, so the
+          # website can use either without an API deploy.
+          LOGTO_ISSUER: https://auth.pratikdev.me/oidc
+          LOGTO_ALTERNATE_ISSUER: https://f4dgs1.logto.app/oidc
+          # Both addresses share these keys. They are read from Logto's own address,
+          # so control of our DNS is not enough to forge a sign-in.
           LOGTO_JWKS_URI: https://f4dgs1.logto.app/oidc/jwks
           LOGTO_SPA_CLIENT_ID: zbwm07kd41xvprlmetu4u
           CORS_ORIGIN: https://syncro.pratikdev.me
