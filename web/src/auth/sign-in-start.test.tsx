@@ -29,6 +29,15 @@ describe("/sign-in", () => {
     expect(api.calls).toEqual([]);
   });
 
+  it("asks for the hosted page's pictures while that page opens", () => {
+    arriveBy("navigate");
+    const asked: string[] = [];
+    vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation((src) => void asked.push(src));
+    open();
+    expect(asked).toContain("/sign-in.webp");
+    expect(asked).toContain("/hosted/owl-head.webp");
+  });
+
   it.each(["back_forward", "reload"] as const)("waits for a press after %s", (type) => {
     arriveBy(type);
     const { signIn } = open();

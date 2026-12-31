@@ -13,6 +13,7 @@ import { Navigate } from "react-router";
 import { AppLoader } from "../components/loading";
 import { PATHS } from "../paths";
 import { useAuth } from "./auth-context";
+import { loadHostedPictures } from "./hosted-pictures";
 import { SignInPage } from "./RequireAuth";
 
 /** Long enough for a slow connection; the redirect normally leaves within a second. */
@@ -34,6 +35,7 @@ export function SignInStart() {
     if (!ready || started.current) return;
     started.current = true;
     signIn();
+    loadHostedPictures();
   }, [ready, signIn]);
 
   useEffect(() => {
