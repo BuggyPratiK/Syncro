@@ -41,6 +41,10 @@
   src: url("https://syncro.pratikdev.me/fonts/instrument-sans-latin-500-normal.woff2") format("woff2");
 }
 
+/* Under everything: without it the page can open on a white frame. */
+html {
+  background: #040a18 !important;
+}
 html[data-theme] body {
   /* Paper */
   --syncro-bg: #f3eee4;
@@ -95,13 +99,16 @@ body.desktop #app main[class*="main"] {
  * That screen is a cover over the page. Behind it the pictures and fonts of the
  * form load early, and it fades once the form is there, so the card, the owl
  * and the fog appear together. CSS cannot wait for a picture: on a very slow
- * connection one can still come in later.
+ * connection one can still come in later. The first frames come before any
+ * picture file, so a small copy of the lake is part of the rule.
  */
-html[data-theme] body {
+html {
+  --syncro-lake: url("https://syncro.pratikdev.me/hosted/lake.webp");
+  --syncro-lake-small: url("data:image/webp;base64,UklGRkgEAABXRUJQVlA4IDwEAADQLgCdASqQAfoAPtFoq1KoJiknobbYUSAaCWlu7mDQcdQrs8IEmzU2nmVYRoWbkYAY9b/oWV5okQvh1M2uKVTcA0km68UDH4idn5qff+xZ+rKXZrT6GoyOdrokNDfCprK+Qa6ktyTCfkCqMuMo7vCOXZlbHDE4Btacl1ItWAJp958PHNxfu/t3a2jV4sfgUbUWlrFH4s68GWwX0rSTaAriXgyhKxiEwOGPgj0V87ZgxCz8QUu49pWHgfk78c9JFT5SmvFA4+ETUEov73RDHzWUWCAkd1hkNo1FfECi2gD4fS+OECiib90uC3S6jF4CCtjiie6Kq4g7Axa3QjDQQR4oErl+OLD7S/d1wiArZUX9x2D0TFXGfgtC9e/aUX2vt+oUJKOD1SdO4xoDQE8+k4fImRAE4BzcheQkut/odvalR7i7XUHJZZPkgCkdqyZCCSX0YSuFEUH5uKymyO0/6kkJRO47IZQs8ThH7UI507vuIDRa8fYCiU7ikhofjroGwAD+8NnQ1VpDgsb7tljbei/4Orup4iuqU2/cB4KGwGu+ngMsl4Hf+nAqMrWaoVF8VElxPuz6yiFqSU/YSTHMjQmrMSlC20laD7bsnVKfVNf4YBsM+swm0w5v3hovD3+S2GRv13tibhPSK+u8SG5WN7HHV+SpYv4Iuh55wv9eQLFC/mW4OIC/2Y16YNq2i3DEwErCYaNGmOOyU6TC3u2FecYW9xSCymuc+SOiWy9HlLS9nycUR1pj2rmTaqCeui68+ee4R5gC0nJAUFlqRGCCUj1q2KCh2c4biYg+IUX6eQPYARbl3IC0y19OmhRAOXYGrjGG4/EOlRQcuqKHyENBQPmk+GVoVzpcHTdlPvrejfFFlJNdcMtBtaUIO6iSADFmcakTjwP+Jbz6YpWcAClPt4JQm/8F9uzX0V3EcOIzVzsmMJnNupHq2/r0HSgWWIySyr/tkevrtuIGH/S7pZr8T8gJWdsiiZFD4X6lMiPBxOrzVvXKX64Ksvzo0h4qYYJSbsupKZhSKJsMNexBcjQTSHjGptJPSt4vrjIlZENBYryAN2Vf7UnTCD68+p24axjXrLN7kSp/FwFflA3wsjR/pVCtGrrxFf/uXxhIdR2phLQBRJl/iCw7LL1qIjAmWfH2XfHINpZmngWHaE3wbKcEaQFOt6dTBXoHqCUPKDG1S8GuFuoxetd0QCAlCS7Hbob+A7VaW0vT5wl2/lko1nBZTH2KT9lGjTBsn5O4gbPdUTqG/HEu2mTrEJiLJqaoxlv1Pqt0eY01w7sXRQir3CCAklOd1oI/qKhDnem3xSeudpSwPLy3oljbn0vHFQiwGYbmkPEtP3MRZ72Bn2imw6EJtrbjTa3zorEaDP6Tlhg9524zkiTLI3YCttJ8s1ZNHqogAG5pNqpNhA+oE8+tYREyiJAs4cmOiWzyMiAAAAAA");
   --syncro-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='216 232 576 576'%3E%3Cstyle%3E.s{stroke-dasharray:22 200;animation:r 1.8s cubic-bezier(.4,0,.2,1) infinite}.e{transform-box:fill-box;transform-origin:center;animation:a 1.8s cubic-bezier(.2,0,0,1) infinite}@keyframes r{0%{stroke-dashoffset:22}65%,to{stroke-dashoffset:-100}}@keyframes a{0%,50%,to{opacity:.25;transform:scale(.85)}64%,85%{opacity:1;transform:none}}%3C/style%3E%3Cg fill='none' stroke-width='45'%3E%3Cpath d='M395 718.5H732.5V512H291.5V305.5H645' stroke='%2334435f'/%3E%3Cpath class='s' d='M395 718.5H732.5V512H291.5V305.5H645' pathLength='100' stroke='%23f0795a'/%3E%3C/g%3E%3Cpath d='M238.5 651.5h134v134h-134z' fill='%23040a18' stroke='%23ede6d8' stroke-width='45'/%3E%3Cpath class='e' d='M645 232h147v147H645z' fill='%23f0795a'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme] body {
+  html {
     --syncro-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='216 232 576 576'%3E%3Cg fill='none' stroke-width='45'%3E%3Cpath d='M395 718.5H732.5V512H291.5V305.5H645' stroke='%2334435f'/%3E%3C/g%3E%3Cpath d='M238.5 651.5h134v134h-134z' fill='%23040a18' stroke='%23ede6d8' stroke-width='45'/%3E%3Cpath class='e' d='M645 232h147v147H645z' fill='%23f0795a'/%3E%3C/svg%3E");
   }
 }
@@ -119,7 +126,9 @@ html[data-theme] body {
 }
 #app::before {
   inset: 0;
-  background: #040a18 url("https://syncro.pratikdev.me/hosted/lake.webp") 83% 50% / cover no-repeat;
+  background:
+    var(--syncro-lake) 83% 50% / cover no-repeat,
+    #040a18 var(--syncro-lake-small) 83% 50% / cover no-repeat;
 }
 @media (min-aspect-ratio: 1) {
   #app::before {
@@ -138,6 +147,26 @@ html[data-theme] body {
   visibility: visible;
   opacity: 1;
   transition: none;
+}
+/* The very first frame can come before #app does, so the page itself starts with the same scene. */
+html:not(:has(#app > *)) {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    var(--syncro-mark) 50% 50% / 56px 56px no-repeat,
+    var(--syncro-lake) 83% 50% / cover no-repeat,
+    #040a18 var(--syncro-lake-small) 83% 50% / cover no-repeat !important;
+}
+@media (min-aspect-ratio: 1) {
+  html:not(:has(#app > *)) {
+    background-position:
+      50% 50%,
+      60% 50%,
+      60% 50% !important;
+  }
+}
+html:not(:has(#app > *)) body {
+  background: none !important;
 }
 @media (scripting: none) {
   #app::before,
@@ -159,6 +188,7 @@ body:has(> #app:empty)::after {
 }
 body.desktop:has(> #app:empty)::before {
   background:
+    url("https://syncro.pratikdev.me/sign-in.webp") 0 0 / 0 0 no-repeat,
     url("https://syncro.pratikdev.me/hosted/owl-head.webp") 0 0 / 0 0 no-repeat,
     url("https://syncro.pratikdev.me/hosted/owl-body.webp") 0 0 / 0 0 no-repeat,
     url("https://syncro.pratikdev.me/hosted/fog-top-back.webp") 0 0 / 0 0 no-repeat,
