@@ -15,6 +15,7 @@ import type {
   RepoListingDto,
   SavedDestinationDto,
   WebhookAppearanceResult,
+  WelcomeMessageResult,
 } from "../contracts/dto";
 import type {
   ClaimInstallationResult,
@@ -81,6 +82,10 @@ export function toDestinationDto(r: DestinationRecord): DestinationDto {
   };
 }
 
-export function toSavedDestinationDto(r: DestinationRecord, appearance?: WebhookAppearanceResult): SavedDestinationDto {
-  return { ...toDestinationDto(r), ...(appearance ? { appearance } : {}) };
+export function toSavedDestinationDto(
+  r: DestinationRecord,
+  welcome: WelcomeMessageResult,
+  appearance?: WebhookAppearanceResult,
+): SavedDestinationDto {
+  return { ...toDestinationDto(r), welcome, ...(appearance ? { appearance } : {}) };
 }

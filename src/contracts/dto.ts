@@ -128,10 +128,15 @@ export interface DestinationDto {
  */
 export type WebhookAppearanceResult = "set" | "kept" | "failed";
 
+/** `failed`: Discord did not confirm the message, so it may or may not be in the channel. */
+export type WelcomeMessageResult = "sent" | "failed";
+
 /** Answer to saving a webhook URL (a new destination, or a replaced URL). */
 export interface SavedDestinationDto extends DestinationDto {
   /** Omitted when the request asked to leave the webhook as it is. */
   appearance?: WebhookAppearanceResult;
+  /** The message posted in the channel after saving. */
+  welcome?: WelcomeMessageResult;
 }
 
 // ─── History (ledger) ────────────────────────────────────────────────────────

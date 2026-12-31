@@ -166,7 +166,7 @@ export const AUTH = {
 export const WEBHOOK_SETUP = {
   /** Discord refuses webhook names that contain "discord" or "clyde". */
   name: "Syncro",
-  /** Maximum time for one request to Discord; saving makes up to two while the user waits. */
+  /** Maximum time for one request to Discord; saving makes up to three while the user waits. */
   requestTimeoutMs: 3000,
 } as const;
 

@@ -17,7 +17,7 @@
 
 import { REQUEST_LIMITS } from "../../contracts/constants";
 import type { DestinationRecord, PageRequest, WorkspaceContext } from "../../contracts/data-ops";
-import type { Page } from "../../contracts/dto";
+import type { Page, WebhookAppearanceResult } from "../../contracts/dto";
 import { ContractError } from "../../contracts/errors";
 import type { RouteId } from "../../contracts/routes";
 import type {
@@ -76,7 +76,9 @@ export function createRouteHandlers(s: RouteServices): Record<RouteId, RouteHand
    * Saves a webhook URL. A webhook that Discord does not know is refused before
    * anything is stored, because no message could ever arrive. If Discord cannot
    * be reached, the URL is saved all the same. The webhook itself is changed
-   * last, so that a refused request leaves it as it was.
+   * after saving, so that a refused request leaves it as it was. The welcome
+   * message comes last: Discord keeps the name and picture a message was sent
+   * with.
    */
   async function saveWebhook(
     body: CreateDestinationBody | ReplaceWebhookBody,
@@ -85,10 +87,17 @@ export function createRouteHandlers(s: RouteServices): Record<RouteId, RouteHand
     const state = await s.discordWebhook.inspect(body.webhookUrl);
     if (state === "missing") throw new ContractError("invalid_webhook_url");
     const record = await save();
-    if (body.keepAppearance) return ok(toSavedDestinationDto(record));
-    if (state === "has_picture") return ok(toSavedDestinationDto(record, "kept"));
-    const branded = state === "no_picture" && (await s.discordWebhook.brand(body.webhookUrl));
-    return ok(toSavedDestinationDto(record, branded ? "set" : "failed"));
+    // Discord has just failed to answer: more requests would only keep the user waiting.
+    if (state === "unknown") {
+      return ok(toSavedDestinationDto(record, "failed", body.keepAppearance ? undefined : "failed"));
+    }
+    let appearance: WebhookAppearanceResult | undefined;
+    if (!body.keepAppearance) {
+      if (state === "has_picture") appearance = "kept";
+      else appearance = (await s.discordWebhook.brand(body.webhookUrl)) ? "set" : "failed";
+    }
+    const welcomed = await s.discordWebhook.welcome(body.webhookUrl);
+    return ok(toSavedDestinationDto(record, welcomed ? "sent" : "failed", appearance));
   }
 
   async function consumeState(ctx: WorkspaceContext, state: string, purpose: "install" | "authorize") {

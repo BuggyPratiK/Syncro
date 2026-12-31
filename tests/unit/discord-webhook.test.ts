@@ -71,10 +71,33 @@ describe("discordWebhook", () => {
     await expect(discordWebhook.brand(URL_)).resolves.toBe(false);
   });
 
+  it("welcome: posts one message that pings nobody, and waits until Discord has saved it", async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, { id: "123456789012345678" }));
+    await expect(discordWebhook.welcome(URL_)).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${URL_}?wait=true`);
+    expect(init).toMatchObject({ method: "POST", redirect: "error" });
+    expect(JSON.parse(init.body as string)).toEqual({
+      embeds: [expect.objectContaining({ title: "Syncro is connected" })],
+      allowed_mentions: { parse: [] },
+    });
+  });
+
+  it.each([
+    ["a forum channel", 400, { code: 220001 }],
+    ["a server error", 503, ""],
+  ])("welcome: reports a refusal and does not try again (%s)", async (_name, status, body) => {
+    fetchMock.mockResolvedValue(reply(status, body));
+    await expect(discordWebhook.welcome(URL_)).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("never throws, and keeps the URL out of the logs, when a request fails", async () => {
     fetchMock.mockRejectedValue(new TypeError(`fetch failed: ${URL_}`));
     await expect(discordWebhook.inspect(URL_)).resolves.toBe("unknown");
     await expect(discordWebhook.brand(URL_)).resolves.toBe(false);
+    await expect(discordWebhook.welcome(URL_)).resolves.toBe(false);
     expect(logs.join()).toContain("TypeError");
   });
 
@@ -82,6 +105,7 @@ describe("discordWebhook", () => {
     const other = "https://example.com/api/webhooks/123456789012345678/x";
     await expect(discordWebhook.inspect(other)).resolves.toBe("unknown");
     await expect(discordWebhook.brand(other)).resolves.toBe(false);
+    await expect(discordWebhook.welcome(other)).resolves.toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
