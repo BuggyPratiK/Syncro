@@ -1,7 +1,7 @@
 ---
 title: Problems with a Discord webhook
 description: What to do when you can’t find the webhook settings, or Syncro does not accept the URL.
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 ## I can’t find Integrations or Webhooks
@@ -26,6 +26,20 @@ A right one starts with `https://discord.com/api/webhooks/`, followed by a long 
 | The URL of a webhook that was deleted | [Create a new one](discord-webhook.md#create-the-webhook) and copy its URL |
 
 Before it saves a URL, Syncro asks Discord whether the webhook exists. If Discord doesn’t answer, the URL is saved unchecked. Should the webhook not exist after all, [Activity](/activity) gives the reason when the first message is due.
+
+## No welcome message
+
+If Syncro says **Welcome message not confirmed**, Discord didn’t answer in time or refused the message. The destination is saved all the same. Look at the channel first, because the message may be there.
+
+If it isn’t:
+
+- **Is it a forum or media channel?** [Syncro can’t post there](#forum-and-media-channels). Choose a normal text channel for the webhook.
+- **Is it the right webhook?** Open it in Discord under **Server Settings**, **Integrations**, **Webhooks**, and look at its channel.
+- **Does Discord have problems?** Look at [Discord’s status page](https://discordstatus.com). The welcome message is not sent again, but pushes and pull requests [are](retries.md).
+
+To see whether it works now, push a small commit to a repository that uses the destination, or choose **Replace URL** and paste the same URL again. That posts a new welcome message.
+
+If Syncro says that it has posted the message but you can’t see it, follow [It says Sent, but the channel is empty](no-message.md#it-says-sent-but-the-channel-is-empty).
 
 ## Too many webhooks
 

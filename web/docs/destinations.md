@@ -1,7 +1,7 @@
 ---
 title: Discord destinations
 description: Add, rename and turn off the Discord channels Syncro posts to, and choose which repositories use them.
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 A destination is one Discord channel. It has a name that only you see, and the channel’s webhook URL. You find yours under [Destinations](/destinations).
@@ -11,13 +11,14 @@ A destination is one Discord channel. It has a name that only you see, and the c
 1. Open [Destinations](/destinations) and choose **Add destination**.
 2. Enter a name of up to 64 characters. The name of the channel is a good choice.
 3. Paste the [webhook URL](discord-webhook.md) and choose **Save destination**.
-4. [Choose its repositories](#choose-its-repositories). Until then, nothing is posted to it.
+4. Look at the channel: Syncro has posted a [welcome message](messages.md#the-welcome-message) there.
+5. [Choose its repositories](#choose-its-repositories). Until then, nothing else is posted to it.
 
 To change the name, choose **Rename**. This changes nothing in Discord. The name above the messages is the webhook’s own name, which you [change in Discord](discord-webhook.md#change-its-name-picture-or-channel).
 
 The number after **Discord webhook** is a part of the URL that tells two webhooks apart. It isn’t secret: nobody can post with the number alone.
 
-Sending a test message is not possible yet. Push a small commit to try it.
+You can’t send a test message to a saved destination yet. To try it with a real event, push a small commit.
 
 ## Choose its repositories
 
@@ -35,7 +36,7 @@ If some could not be saved, Syncro says why and keeps them selected. Choose **Sa
 
 ## Replace the URL
 
-Choose **Replace URL**, paste the new one and choose **Save new URL**. Every repository that uses the destination then posts to the new webhook, and the old URL is no longer used.
+Choose **Replace URL**, paste the new one and choose **Save new URL**. Syncro posts a welcome message there. Every repository that uses the destination then posts to the new webhook, and the old URL is no longer used.
 
 A new webhook gets the Syncro name and logo, as when you add a destination. [How to keep your own](discord-webhook.md#name-and-picture).
 
