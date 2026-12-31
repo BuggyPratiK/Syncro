@@ -495,10 +495,14 @@
    * While the hosted page opens, the loading mark is the only mark: the same
    * frame of the scene with nothing standing in the lake. Upright screens are
    * too narrow for all of it and keep the moon, with its light clear of the mark.
+   * A browser paints the page before a picture file is ready, even a stored one,
+   * so a small copy inside the rule stands in for the first frames.
    */
   .signin-wait,
   :root[data-sign-in] body:has(#first-paint) {
-    background: var(--bg) url("/hosted/lake.webp") 83% 50% / cover no-repeat;
+    background:
+      url("/hosted/lake.webp") 83% 50% / cover no-repeat,
+      var(--bg) url("data:image/webp;base64,UklGRkgEAABXRUJQVlA4IDwEAADQLgCdASqQAfoAPtFoq1KoJiknobbYUSAaCWlu7mDQcdQrs8IEmzU2nmVYRoWbkYAY9b/oWV5okQvh1M2uKVTcA0km68UDH4idn5qff+xZ+rKXZrT6GoyOdrokNDfCprK+Qa6ktyTCfkCqMuMo7vCOXZlbHDE4Btacl1ItWAJp958PHNxfu/t3a2jV4sfgUbUWlrFH4s68GWwX0rSTaAriXgyhKxiEwOGPgj0V87ZgxCz8QUu49pWHgfk78c9JFT5SmvFA4+ETUEov73RDHzWUWCAkd1hkNo1FfECi2gD4fS+OECiib90uC3S6jF4CCtjiie6Kq4g7Axa3QjDQQR4oErl+OLD7S/d1wiArZUX9x2D0TFXGfgtC9e/aUX2vt+oUJKOD1SdO4xoDQE8+k4fImRAE4BzcheQkut/odvalR7i7XUHJZZPkgCkdqyZCCSX0YSuFEUH5uKymyO0/6kkJRO47IZQs8ThH7UI507vuIDRa8fYCiU7ikhofjroGwAD+8NnQ1VpDgsb7tljbei/4Orup4iuqU2/cB4KGwGu+ngMsl4Hf+nAqMrWaoVF8VElxPuz6yiFqSU/YSTHMjQmrMSlC20laD7bsnVKfVNf4YBsM+swm0w5v3hovD3+S2GRv13tibhPSK+u8SG5WN7HHV+SpYv4Iuh55wv9eQLFC/mW4OIC/2Y16YNq2i3DEwErCYaNGmOOyU6TC3u2FecYW9xSCymuc+SOiWy9HlLS9nycUR1pj2rmTaqCeui68+ee4R5gC0nJAUFlqRGCCUj1q2KCh2c4biYg+IUX6eQPYARbl3IC0y19OmhRAOXYGrjGG4/EOlRQcuqKHyENBQPmk+GVoVzpcHTdlPvrejfFFlJNdcMtBtaUIO6iSADFmcakTjwP+Jbz6YpWcAClPt4JQm/8F9uzX0V3EcOIzVzsmMJnNupHq2/r0HSgWWIySyr/tkevrtuIGH/S7pZr8T8gJWdsiiZFD4X6lMiPBxOrzVvXKX64Ksvzo0h4qYYJSbsupKZhSKJsMNexBcjQTSHjGptJPSt4vrjIlZENBYryAN2Vf7UnTCD68+p24axjXrLN7kSp/FwFflA3wsjR/pVCtGrrxFf/uXxhIdR2phLQBRJl/iCw7LL1qIjAmWfH2XfHINpZmngWHaE3wbKcEaQFOt6dTBXoHqCUPKDG1S8GuFuoxetd0QCAlCS7Hbob+A7VaW0vT5wl2/lko1nBZTH2KT9lGjTBsn5O4gbPdUTqG/HEu2mTrEJiLJqaoxlv1Pqt0eY01w7sXRQir3CCAklOd1oI/qKhDnem3xSeudpSwPLy3oljbn0vHFQiwGYbmkPEtP3MRZ72Bn2imw6EJtrbjTa3zorEaDP6Tlhg9524zkiTLI3YCttJ8s1ZNHqogAG5pNqpNhA+oE8+tYREyiJAs4cmOiWzyMiAAAAAA") 83% 50% / cover no-repeat;
     @media (min-aspect-ratio: 1) {
       background-position: 60% 50%;
     }
