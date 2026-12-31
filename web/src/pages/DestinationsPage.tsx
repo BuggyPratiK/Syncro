@@ -47,7 +47,7 @@ import {
 import { ChooseRepositories } from "../features/ChooseRepositories";
 import { DestinationForm } from "../features/DestinationForm";
 import { DestinationRepositories } from "../features/DestinationRepositories";
-import { AppearanceChoice, AppearanceNotSet, WebhookSteps } from "../features/WebhookSetup";
+import { AppearanceChoice, WebhookProblems, WebhookSteps } from "../features/WebhookSetup";
 import { escapeTo } from "../lib/escape-to";
 import { destinationStatus } from "../lib/status";
 import { useAction } from "../lib/use-action";
@@ -55,7 +55,7 @@ import { useDiscardGuard } from "../lib/use-discard-guard";
 import { useLoading } from "../lib/use-loading";
 import { SM_UP, useMediaQuery } from "../lib/use-media-query";
 import { useSeal, type Seal } from "../lib/use-seal";
-import { appearanceDetail, appearanceRequest } from "../lib/webhook-appearance";
+import { appearanceRequest, hasWebhookProblem, savedDetail } from "../lib/webhook-appearance";
 import { useCanWrite, useWorkspace } from "../workspace/workspace-context";
 import { wantsToAddDestination } from "./destinations-state";
 
@@ -90,12 +90,12 @@ export function DestinationsPage() {
     wasAdding.current = adding;
   }, [adding]);
   const [success, setSuccess] = useState<{ message: string; detail?: string } | null>(null);
-  // Destination whose webhook did not get the Syncro name and logo. Stays until
-  // it is dismissed, unlike the success line.
-  const [notSet, setNotSet] = useState<string | null>(null);
+  // The destination saved last, if something did not work in Discord. Stays
+  // until it is dismissed, unlike the success line.
+  const [problem, setProblem] = useState<SavedDestinationDto | null>(null);
   const reportSaved = (message: string, saved: SavedDestinationDto) => {
-    setSuccess({ message, detail: appearanceDetail(saved) });
-    setNotSet(saved.appearance === "failed" ? saved.displayName : null);
+    setSuccess({ message, detail: savedDetail(saved) });
+    setProblem(hasWebhookProblem(saved) ? saved : null);
   };
   const { seal, mark: markSealed, clear: clearSeal } = useSeal();
   const clearSuccess = useCallback(() => {
@@ -137,9 +137,9 @@ export function DestinationsPage() {
           <SuccessLine {...success} onDone={clearSuccess} />
         </div>
       ) : null}
-      {notSet ? (
+      {problem ? (
         <div className="mt-3">
-          <AppearanceNotSet destinationName={notSet} onDismiss={() => setNotSet(null)} />
+          <WebhookProblems saved={problem} onDismiss={() => setProblem(null)} />
         </div>
       ) : null}
     </PageHeader>

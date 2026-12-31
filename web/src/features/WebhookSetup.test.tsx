@@ -3,7 +3,7 @@
  * Discord, what is sent, and what is said about the result.
  */
 
-import type { SavedDestinationDto, WebhookAppearanceResult } from "@contracts";
+import type { SavedDestinationDto } from "@contracts";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -16,12 +16,12 @@ import { renderApp } from "../test/render";
 const TEST_URL = "https://discord.com/api/webhooks/123456789012345678/test-token-value";
 const CHOICE = "Show messages as Syncro, with its logo";
 
-/** An API whose saves report this result; `undefined` is an API that reports none. */
-function apiReporting(appearance: WebhookAppearanceResult | undefined): DashboardApi {
+/** An API whose saves report these results; `undefined` is an API that does not report that one. */
+function apiReporting(result: Pick<SavedDestinationDto, "appearance" | "welcome">): DashboardApi {
   const api = createFixtureApi({ seeded: true });
   const create = api.createDestination.bind(api);
   vi.spyOn(api, "createDestination").mockImplementation(async (ws, body) => {
-    const saved: SavedDestinationDto = { ...(await create(ws, body)), appearance };
+    const saved: SavedDestinationDto = { ...(await create(ws, body)), appearance: undefined, welcome: undefined, ...result };
     return saved;
   });
   return api;
@@ -75,7 +75,7 @@ describe("the Syncro name and logo", () => {
     expect(choice).toBeChecked();
     expect(choice).toHaveAccessibleDescription(/already has a picture stays as it is/);
     await fillAndSave();
-    expect(await screen.findByText("Messages will appear as Syncro, with its logo.")).toBeVisible();
+    expect(await screen.findByText(/Messages will appear as Syncro, with its logo\./)).toBeVisible();
     expect(create.mock.calls[0][1]).not.toHaveProperty("keepAppearance");
   });
 
@@ -103,23 +103,25 @@ describe("the Syncro name and logo", () => {
   });
 
   it("says so when the webhook keeps its own", async () => {
-    renderApp({ path: "/destinations", api: apiReporting("kept") });
+    renderApp({ path: "/destinations", api: apiReporting({ appearance: "kept" }) });
     await openAddForm();
     await fillAndSave();
     expect(await screen.findByText(/already had a picture, so its name and picture stay/)).toBeVisible();
   });
 
   it("claims nothing when the server does not say what happened", async () => {
-    renderApp({ path: "/destinations", api: apiReporting(undefined) });
+    renderApp({ path: "/destinations", api: apiReporting({}) });
     await openAddForm();
     await fillAndSave();
     expect(await screen.findByText("Destination added")).toBeVisible();
     expect(screen.queryByText(/Messages will appear/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/welcome message/)).not.toBeInTheDocument();
     expect(screen.queryByText("Name and logo not set")).not.toBeInTheDocument();
+    expect(screen.queryByText("Welcome message not confirmed")).not.toBeInTheDocument();
   });
 
   it("explains a failure, and that the destination is saved, until it is dismissed", async () => {
-    renderApp({ path: "/destinations", api: apiReporting("failed") });
+    renderApp({ path: "/destinations", api: apiReporting({ appearance: "failed", welcome: "sent" }) });
     await openAddForm();
     await fillAndSave();
     const line = (await screen.findByText("Name and logo not set")).closest<HTMLElement>("[role=status]")!;
@@ -130,21 +132,61 @@ describe("the Syncro name and logo", () => {
   });
 });
 
+describe("the welcome message", () => {
+  it("is announced before the URL is pasted", async () => {
+    renderApp({ path: "/destinations" });
+    await openAddForm();
+    expect(screen.getByText(/When you save, Syncro posts a welcome message in that channel/)).toBeVisible();
+  });
+
+  it("is reported once Discord has it, also when the webhook keeps its name", async () => {
+    renderApp({ path: "/destinations", api: createFixtureApi({ seeded: true }) });
+    await openAddForm();
+    await fillAndSave({ untick: true });
+    expect(await screen.findByText("Syncro has posted a welcome message in your channel.")).toBeVisible();
+  });
+
+  it("is not claimed when Discord did not confirm it, and says what to check", async () => {
+    renderApp({ path: "/destinations", api: apiReporting({ appearance: "set", welcome: "failed" }) });
+    await openAddForm();
+    await fillAndSave();
+    const line = (await screen.findByText("Welcome message not confirmed")).closest<HTMLElement>("[role=status]")!;
+    expect(line).toHaveTextContent("“release-notes” is saved all the same.");
+    expect(within(line).getByRole("link")).toHaveAttribute("href", DOCS_LINKS.noWelcomeMessage);
+    expect(screen.queryByText(/has posted a welcome message/)).not.toBeInTheDocument();
+  });
+
+  it("shares one notice with the name and logo when Discord cannot be reached", async () => {
+    renderApp({ path: "/destinations", api: apiReporting({ appearance: "failed", welcome: "failed" }) });
+    await openAddForm();
+    await fillAndSave();
+    const line = (await screen.findByText("Welcome message not confirmed")).closest<HTMLElement>("[role=status]")!;
+    expect(line).toHaveTextContent("Name and logo not set");
+    expect(within(line).getAllByRole("link")).toHaveLength(2);
+    expect(screen.getAllByText(/is saved all the same/)).toHaveLength(1);
+  });
+});
+
 describe("in setup", () => {
   it("shows the result above the step that follows", async () => {
     renderApp({ path: "/onboarding", api: withoutDestination(createFixtureApi({ seeded: true })) });
     await screen.findByText(/Step 4 of 5/);
     await fillAndSave();
     expect(await screen.findByText("Setup complete")).toBeInTheDocument();
-    expect(screen.getByText("Messages will appear as Syncro, with its logo.")).toBeVisible();
+    expect(
+      screen.getByText(
+        "Syncro has posted a welcome message in your channel. Messages will appear as Syncro, with its logo.",
+      ),
+    ).toBeVisible();
   });
 
   it("says there too when the name and logo could not be set", async () => {
-    renderApp({ path: "/onboarding", api: withoutDestination(apiReporting("failed")) });
+    renderApp({ path: "/onboarding", api: withoutDestination(apiReporting({ appearance: "failed", welcome: "sent" })) });
     await screen.findByText(/Step 4 of 5/);
     await fillAndSave();
     expect(await screen.findByText("Setup complete")).toBeInTheDocument();
     expect(screen.getByText("Name and logo not set")).toBeVisible();
+    expect(screen.getByText("Syncro has posted a welcome message in your channel.")).toBeVisible();
   });
 
   it("has the light and dark switch", async () => {
