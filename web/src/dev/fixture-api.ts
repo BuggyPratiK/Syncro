@@ -35,9 +35,9 @@ import { looksLikeDiscordWebhook } from "../lib/discord-hint";
 export const FIXTURE_WORKSPACE_ID = "ws_6f1c2d3e-4a5b-4c6d-8e7f-901234567890";
 const FIXTURE_STATE = "fixture-state-0123456789abcdefghijklmnopqrs";
 
-/** Discord is never called: every webhook counts as a new one without a picture. */
+/** Discord is never called: every webhook counts as a new one without a picture that takes the welcome message. */
 function savedDestination(dest: DestinationDto, keepAppearance = false): SavedDestinationDto {
-  return keepAppearance ? { ...dest } : { ...dest, appearance: "set" };
+  return { ...dest, welcome: "sent", ...(keepAppearance ? {} : { appearance: "set" }) };
 }
 
 function refuse(code: ApiErrorCode, status: number): never {

@@ -1,15 +1,17 @@
 /**
  * The parts of adding or replacing a Discord webhook that explain it: what to
  * do in Discord, whether Syncro may set the webhook's name and picture, and
- * what came of it.
+ * what did not work afterwards.
  *
  * The steps say that the name and picture can be skipped, because by the time
  * somebody comes back to paste the URL they have already been to Discord.
  */
 
+import type { SavedDestinationDto } from "@contracts";
 import { useId, type ReactNode } from "react";
 import { StatusMark } from "../components/StatusMark";
 import { SectionHeader } from "../components/ui";
+import { hasWebhookProblem } from "../lib/webhook-appearance";
 import { DOCS_LINKS } from "../paths";
 
 /** A label as it is written in Discord. */
@@ -41,8 +43,9 @@ export function WebhookSteps({ replacing = false }: { replacing?: boolean }) {
       </span>
     </>,
     <>
-      Click <InDiscord>Copy Webhook URL</InDiscord>, then paste it below.
-      {replacing ? " The old URL stops being used as soon as you save." : null}
+      Click <InDiscord>Copy Webhook URL</InDiscord>, then paste it below. When you save,
+      Syncro posts a welcome message in that channel
+      {replacing ? ", and the old URL is no longer used." : "."}
     </>,
   ];
   return (
@@ -106,24 +109,33 @@ export function AppearanceChoice({
   );
 }
 
-/** Says that the destination is saved, but without the Syncro name and logo, and how to add them. */
-export function AppearanceNotSet({
-  destinationName,
+/** Says that the destination is saved, what did not work in Discord, and where to read on. */
+export function WebhookProblems({
+  saved,
   onDismiss,
 }: {
-  destinationName: string;
+  saved: SavedDestinationDto;
   onDismiss?: () => void;
 }) {
+  if (!hasWebhookProblem(saved)) return null;
   return (
     <div
       role="status"
       className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-y border-wa py-2.5 text-[13px]"
     >
-      <StatusMark kind="pending" label="Name and logo not set" />
-      <span className="min-w-0 wrap-anywhere">
-        “{destinationName}” is saved all the same.{" "}
-        <DocsLink href={DOCS_LINKS.webhookNameAndPicture}>Set them in Discord yourself</DocsLink>
-      </span>
+      {saved.welcome === "failed" ? (
+        <>
+          <StatusMark kind="pending" label="Welcome message not confirmed" />
+          <DocsLink href={DOCS_LINKS.noWelcomeMessage}>What to check</DocsLink>
+        </>
+      ) : null}
+      {saved.appearance === "failed" ? (
+        <>
+          <StatusMark kind="pending" label="Name and logo not set" />
+          <DocsLink href={DOCS_LINKS.webhookNameAndPicture}>Set them in Discord yourself</DocsLink>
+        </>
+      ) : null}
+      <span className="min-w-0 wrap-anywhere">“{saved.displayName}” is saved all the same.</span>
       {onDismiss ? (
         <button type="button" className="text-action tap-target" onClick={onDismiss}>
           Dismiss

@@ -22,6 +22,7 @@ export const PATHS = {
 export const DOCS_LINKS = {
   comparison: `${PATHS.docs}/syncro-or-discord-webhook`,
   webhook: `${PATHS.docs}/discord-webhook`,
+  noWelcomeMessage: `${PATHS.docs}/discord-problems#no-welcome-message`,
   webhookNameAndPicture: `${PATHS.docs}/discord-webhook#set-them-yourself`,
 } as const;
 

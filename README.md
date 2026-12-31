@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/syncro-banner.jpg" alt="Syncro: every GitHub push and pull request, posted to your Discord." width="100%"/>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/syncro-banner.jpg"/>
+    <img src="assets/syncro-banner.webp" alt="Syncro: every GitHub push and pull request, posted to your Discord." width="100%"/>
+  </picture>
 </p>
 
 <p align="center">
@@ -162,7 +165,7 @@ The CDK stack creates the dashboard API, an HTTP API with its own Lambda (`syncr
 - **Responses:** success is `200` with a JSON body. Errors are `{ "error": "<code>" }`, with codes and statuses defined in `src/contracts/errors.ts`; `invalid_request` adds the invalid field paths, and `429 rate_limited` carries `Retry-After`.
 - **Safeguards:** request bodies are limited to 16 KB, writes have per-user rate limits, and each workspace may have up to 25 active repositories, 10 active destinations and 20 saved ones.
 - **Webhook URLs are write-only:** they are stored in SSM Parameter Store and only ever returned in masked form.
-- **Saving a webhook URL:** the API first asks Discord whether the webhook exists, and refuses one that does not. It then gives a webhook without a picture the Syncro name and logo, unless the request sets `keepAppearance`. If Discord cannot be reached, the URL is saved all the same.
+- **Saving a webhook URL:** the API first asks Discord whether the webhook exists, and refuses one that does not. It then gives a webhook without a picture the Syncro name and logo, unless the request sets `keepAppearance`, and posts one welcome message in the channel. If Discord cannot be reached, the URL is saved all the same.
 
 The web app imports only `src/contracts` from the backend; CI enforces this with a lint rule and also scans the production bundle for anything resembling a secret.
 

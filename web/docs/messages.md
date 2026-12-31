@@ -1,7 +1,7 @@
 ---
 title: What gets posted
 description: Which GitHub events become a Discord message, and what each message contains.
-updated: 2026-12-26
+updated: 2026-12-31
 ---
 
 ## Posted and not posted
@@ -46,6 +46,10 @@ The title says what happened, such as “PR #41 opened - example-org/web”. The
 | Red | Closed without merging |
 
 Below the title are the pull request’s name, who opened it, the two branches, the size of the change, the first line of the description and links. A new pull request adds a reminder to review it. A merged one adds the `git pull` command.
+
+## The welcome message
+
+When you save a webhook URL, Syncro posts “Syncro is connected” in the channel. It shows that messages arrive, and in which channel. You get it once for each URL you save, and you can delete it in Discord.
 
 ## Two messages for one merge
 

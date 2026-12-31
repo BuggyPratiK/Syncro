@@ -47,7 +47,7 @@ describe("destinations", () => {
     expect(res.status).toBe(200);
     const id = String(res.body.destinationId);
     expect(Object.keys(res.body).sort()).toEqual(
-      ["appearance", "createdAt", "destinationId", "displayName", "provider", "status", "updatedAt", "webhookUrlMasked"].sort(),
+      ["appearance", "createdAt", "destinationId", "displayName", "provider", "status", "updatedAt", "webhookUrlMasked", "welcome"].sort(),
     );
     expect(res.body).toMatchObject({ status: "active", provider: "discord", webhookUrlMasked: "discord.com/api/webhooks/123456789012345678/••••" });
 

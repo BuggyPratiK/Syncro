@@ -195,7 +195,7 @@ export async function dashboardApp(o: { writer?: FakeWriter; github?: FakeGitHub
     ...productionServices(env),
     destinationWriter: () => writer,
     // The real one calls Discord.
-    discordWebhook: { inspect: async () => "no_picture" as const, brand: async () => true },
+    discordWebhook: { inspect: async () => "no_picture" as const, brand: async () => true, welcome: async () => true },
     github: async () => createGitHubVerification({ appId: APP_ID, clientId: env.GITHUB_APP_CLIENT_ID, clientSecret: OAUTH_CLIENT_SECRET }),
     githubTransport: () => github.transport,
   };

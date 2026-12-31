@@ -188,6 +188,7 @@ function fakeServices(order: string[] = [], github = fakeGitHub()) {
     discordWebhook: {
       inspect: jest.fn(async (): Promise<WebhookState> => "no_picture"),
       brand: jest.fn(async () => true),
+      welcome: jest.fn(async () => true),
     },
     github: jest.fn(async () => {
       order.push("load-secret");
@@ -461,16 +462,18 @@ describe("saving a Discord webhook", () => {
   const SAVES = ["destinations.create", "destinations.replaceWebhook"] as const;
   const bodyOf = (id: (typeof SAVES)[number]) => SAMPLES[id].body as Record<string, unknown>;
 
-  it.each(SAVES)("%s checks the webhook, saves, then sets the name and logo", async (id) => {
+  it.each(SAVES)("%s checks the webhook, saves, sets the name and logo, then posts the welcome message", async (id) => {
     const order: string[] = [];
     const { s, raw } = fakeServices();
     raw.discordWebhook.inspect.mockImplementation(async () => (order.push("inspect"), "no_picture"));
     EXPECTED_OPS[id](raw).mockImplementation(async () => (order.push("save"), destination));
     raw.discordWebhook.brand.mockImplementation(async () => (order.push("brand"), true));
+    raw.discordWebhook.welcome.mockImplementation(async () => (order.push("welcome"), true));
     const res = await pipeline(s).handle(event(id));
-    expect(order).toEqual(["inspect", "save", "brand"]);
+    expect(order).toEqual(["inspect", "save", "brand", "welcome"]);
     expect(raw.discordWebhook.brand).toHaveBeenCalledWith(WEBHOOK_URL);
-    expect(json(res)).toMatchObject({ destinationId: DEST, appearance: "set" });
+    expect(raw.discordWebhook.welcome).toHaveBeenCalledWith(WEBHOOK_URL);
+    expect(json(res)).toMatchObject({ destinationId: DEST, appearance: "set", welcome: "sent" });
     expect(res.body).not.toContain(WEBHOOK_TOKEN);
   });
 
@@ -483,13 +486,14 @@ describe("saving a Discord webhook", () => {
     expect(EXPECTED_OPS[id](raw)).not.toHaveBeenCalled();
     expect(writer.put).not.toHaveBeenCalled();
     expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+    expect(raw.discordWebhook.welcome).not.toHaveBeenCalled();
   });
 
   it.each(SAVES)("%s leaves a webhook with a picture alone", async (id) => {
     const { s, raw } = fakeServices();
     raw.discordWebhook.inspect.mockResolvedValueOnce("has_picture");
     const res = await pipeline(s).handle(event(id));
-    expect(json(res)).toMatchObject({ appearance: "kept" });
+    expect(json(res)).toMatchObject({ appearance: "kept", welcome: "sent" });
     expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
   });
 
@@ -500,14 +504,16 @@ describe("saving a Discord webhook", () => {
     expect(raw.discordWebhook.inspect).toHaveBeenCalledTimes(1);
     expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
     expect(json(res)).not.toHaveProperty("appearance");
+    expect(json(res)).toMatchObject({ welcome: "sent" });
   });
 
-  it.each(SAVES)("%s does not change the webhook when saving is refused", async (id) => {
+  it.each(SAVES)("%s neither changes the webhook nor posts when saving is refused", async (id) => {
     const { s, raw } = fakeServices();
     EXPECTED_OPS[id](raw).mockRejectedValueOnce(new ContractError("secret_store_busy"));
     const res = await pipeline(s).handle(event(id));
     expect(res.statusCode).not.toBe(200);
     expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+    expect(raw.discordWebhook.welcome).not.toHaveBeenCalled();
   });
 
   it.each(SAVES)("%s still saves when Discord cannot be reached or refuses the change", async (id) => {
@@ -516,13 +522,24 @@ describe("saving a Discord webhook", () => {
     raw.discordWebhook.inspect.mockResolvedValueOnce("unknown");
     const unreachable = await handle(event(id));
     expect(raw.discordWebhook.brand).not.toHaveBeenCalled();
+    expect(raw.discordWebhook.welcome).not.toHaveBeenCalled();
     raw.discordWebhook.brand.mockResolvedValueOnce(false);
+    raw.discordWebhook.welcome.mockResolvedValueOnce(false);
     const refused = await handle(event(id));
     for (const res of [unreachable, refused]) {
       expect(res.statusCode).toBe(200);
-      expect(json(res)).toMatchObject({ destinationId: DEST, appearance: "failed" });
+      expect(json(res)).toMatchObject({ destinationId: DEST, appearance: "failed", welcome: "failed" });
     }
     expect(EXPECTED_OPS[id](raw)).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(SAVES)("%s reports the name and logo and the welcome message separately", async (id) => {
+    const { s, raw } = fakeServices();
+    const { handle } = pipeline(s);
+    raw.discordWebhook.brand.mockResolvedValueOnce(false);
+    expect(json(await handle(event(id)))).toMatchObject({ appearance: "failed", welcome: "sent" });
+    raw.discordWebhook.welcome.mockResolvedValueOnce(false);
+    expect(json(await handle(event(id)))).toMatchObject({ appearance: "set", welcome: "failed" });
   });
 });
 
@@ -722,7 +739,7 @@ describe("destination secrets", () => {
     }
     const created = JSON.parse(bodies[0]);
     expect(Object.keys(created).sort()).toEqual(
-      ["appearance", "createdAt", "destinationId", "displayName", "provider", "status", "updatedAt", "webhookUrlMasked"].sort(),
+      ["appearance", "createdAt", "destinationId", "displayName", "provider", "status", "updatedAt", "webhookUrlMasked", "welcome"].sort(),
     );
     expect(created.webhookUrlMasked).toBe("discord.com/api/webhooks/123456789012345678/••••");
     const everything = bodies.join("\n") + logs.join("\n");

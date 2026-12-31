@@ -24,9 +24,6 @@
  * Deactivation keeps the parameter (only the operator tool deletes parameters),
  * so it frees an active slot but neither a saved one nor service-wide capacity.
  * The webhook sender also deactivates a destination whose webhook was deleted.
- *
- * PROVISIONAL: these operations and their types may still change once the
- * IAM permission tests for the writer and reader roles are in place.
  */
 
 import { randomUUID } from "crypto";

@@ -87,6 +87,105 @@ body.desktop #app main[class*="main"] {
 }
 
 /*
+ * Until Logto's scripts have built the form, #app is empty, and on the way back
+ * from Google it holds nothing but Logto's loading layers. Both show the screen
+ * the visitor comes from (AppLoader on .signin-wait in src/styles.css): the lake
+ * with nothing standing in it, and the small mark with a signal on its route.
+ *
+ * That screen is a cover over the page. Behind it the pictures and fonts of the
+ * form load early, and it fades once the form is there, so the card, the owl
+ * and the fog appear together. CSS cannot wait for a picture: on a very slow
+ * connection one can still come in later.
+ */
+html[data-theme] body {
+  --syncro-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='216 232 576 576'%3E%3Cstyle%3E.s{stroke-dasharray:22 200;animation:r 1.8s cubic-bezier(.4,0,.2,1) infinite}.e{transform-box:fill-box;transform-origin:center;animation:a 1.8s cubic-bezier(.2,0,0,1) infinite}@keyframes r{0%{stroke-dashoffset:22}65%,to{stroke-dashoffset:-100}}@keyframes a{0%,50%,to{opacity:.25;transform:scale(.85)}64%,85%{opacity:1;transform:none}}%3C/style%3E%3Cg fill='none' stroke-width='45'%3E%3Cpath d='M395 718.5H732.5V512H291.5V305.5H645' stroke='%2334435f'/%3E%3Cpath class='s' d='M395 718.5H732.5V512H291.5V305.5H645' pathLength='100' stroke='%23f0795a'/%3E%3C/g%3E%3Cpath d='M238.5 651.5h134v134h-134z' fill='%23040a18' stroke='%23ede6d8' stroke-width='45'/%3E%3Cpath class='e' d='M645 232h147v147H645z' fill='%23f0795a'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body {
+    --syncro-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='216 232 576 576'%3E%3Cg fill='none' stroke-width='45'%3E%3Cpath d='M395 718.5H732.5V512H291.5V305.5H645' stroke='%2334435f'/%3E%3C/g%3E%3Cpath d='M238.5 651.5h134v134h-134z' fill='%23040a18' stroke='%23ede6d8' stroke-width='45'/%3E%3Cpath class='e' d='M645 232h147v147H645z' fill='%23f0795a'/%3E%3C/svg%3E");
+  }
+}
+#app::before,
+#app::after {
+  position: fixed;
+  z-index: 400;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 300ms cubic-bezier(0.4, 0, 1, 1) 200ms,
+    visibility 0s 500ms;
+  content: "";
+  pointer-events: none;
+}
+#app::before {
+  inset: 0;
+  background: #040a18 url("https://syncro.pratikdev.me/hosted/lake.webp") 83% 50% / cover no-repeat;
+}
+@media (min-aspect-ratio: 1) {
+  #app::before {
+    background-position: 60% 50%;
+  }
+}
+#app::after {
+  top: calc(50% - 28px);
+  left: calc(50% - 28px);
+  width: 56px;
+  height: 56px;
+  background: var(--syncro-mark) 0 0 / 100% 100% no-repeat;
+}
+#app:is(:empty, :has(> div[class*="_overlay"]):not(:has(> :not(div[class*="_overlay"]))), :has(svg[class*="loadingIcon"]):not(:has(main)))::before,
+#app:is(:empty, :has(> div[class*="_overlay"]):not(:has(> :not(div[class*="_overlay"]))), :has(svg[class*="loadingIcon"]):not(:has(main)))::after {
+  visibility: visible;
+  opacity: 1;
+  transition: none;
+}
+@media (scripting: none) {
+  #app::before,
+  #app::after {
+    display: none;
+  }
+}
+
+/* Asks for the form's files early. Nothing is drawn: the pictures have no size and the letters are hidden. */
+body:has(> #app:empty)::before,
+body:has(> #app:empty)::after {
+  position: absolute;
+  visibility: hidden;
+  font: 400 16px "Newsreader";
+  content: "S";
+}
+body:has(> #app:empty)::after {
+  font: 500 16px "Instrument Sans";
+}
+body.desktop:has(> #app:empty)::before {
+  background:
+    url("https://syncro.pratikdev.me/hosted/owl-head.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/owl-body.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/fog-top-back.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/fog-top-front.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/fog-bottom-back.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/fog-bottom-front.webp") 0 0 / 0 0 no-repeat;
+}
+body.mobile:has(> #app:empty)::before {
+  background:
+    url("https://syncro.pratikdev.me/sign-in.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/owl-head.webp") 0 0 / 0 0 no-repeat,
+    url("https://syncro.pratikdev.me/hosted/owl-body.webp") 0 0 / 0 0 no-repeat;
+}
+
+/* Should Logto lay its grey spinner over the form, the same mark takes its place. */
+#app div[class*="_overlay"] > div[class*="_container"]:has(> svg[class*="loadingIcon"]) {
+  width: 104px !important;
+  height: 104px !important;
+  padding: 0 !important;
+  border-radius: 3px !important;
+  background: #040a18 var(--syncro-mark) 50% 50% / 56px 56px no-repeat !important;
+}
+#app div[class*="_overlay"] > div[class*="_container"] > svg[class*="loadingIcon"] {
+  display: none;
+}
+
+/*
  * An owl sits on the form's top edge: on the card on desktop, on the edge of the
  * water on phones. It is the wrapper's ::before, and its blink the ::after, both
  * placed against main.
@@ -458,9 +557,18 @@ body.mobile #app main > div[class*="wrapper"]::after {
 #app div[class*="branding-header"] {
   align-items: flex-start !important;
 }
-/* The logo file has empty space around the mark; this puts the mark itself on the title's edge. */
+/*
+ * Logto asks for the logo file only once the form is there, so it would come in
+ * last. The same mark is drawn here instead; browsers that cannot replace a
+ * picture's content show the file. The empty space around the mark is the
+ * file's own, and the shift puts the mark on the title's edge.
+ */
 #app img[class*="logo"] {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cpath d='M395 718.5H732.5V512H291.5V305.5H645M238.5 651.5h134v134h-134z' fill='none' stroke='%231c1a17' stroke-width='45'/%3E%3Cpath d='M645 232h147v147H645z' fill='%23b8341a'/%3E%3C/svg%3E");
   transform: translateX(-20%);
+}
+html[data-theme="dark"] #app img[class*="logo"] {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Cpath d='M395 718.5H732.5V512H291.5V305.5H645M238.5 651.5h134v134h-134z' fill='none' stroke='%23ede6d8' stroke-width='45'/%3E%3Cpath d='M645 232h147v147H645z' fill='%23f0795a'/%3E%3C/svg%3E");
 }
 #app div[class$="headline"] {
   color: var(--syncro-ink);

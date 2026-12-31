@@ -10,7 +10,7 @@ import { LINKS } from "../links";
 import { PATHS } from "../paths";
 
 const OPERATOR = "Pratik Mahajan";
-const UPDATED = { iso: "2026-12-28", text: "28 December 2026" };
+const UPDATED = { iso: "2026-12-31", text: "31 December 2026" };
 
 function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   return (
@@ -134,7 +134,7 @@ export function PrivacyPage() {
             ["GitHub", "sends the events."],
             [
               "Discord",
-              "receives the messages. When you save a webhook URL, Syncro also asks Discord whether that webhook exists and has a picture. If it has none, Syncro gives it the Syncro name and logo, unless you choose to keep your own.",
+              "receives the messages. When you save a webhook URL, Syncro also asks Discord whether that webhook exists and has a picture. If it has none, Syncro gives it the Syncro name and logo, unless you choose to keep your own. It then posts one welcome message in the channel.",
             ],
           ]}
         />

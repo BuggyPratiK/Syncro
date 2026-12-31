@@ -50,12 +50,12 @@ import { SyncroMark } from "../components/Wordmark";
 import { DestinationForm } from "../features/DestinationForm";
 import { ConnectGitHubButton } from "../features/GitHubActions";
 import { RepoPicker } from "../features/RepoPicker";
-import { AppearanceNotSet } from "../features/WebhookSetup";
+import { WebhookProblems } from "../features/WebhookSetup";
 import { readGitHubReturn } from "../github/return-state";
 import { useAction } from "../lib/use-action";
 import { useDocumentTitle } from "../lib/use-document-title";
 import { useLoading } from "../lib/use-loading";
-import { appearanceDetail } from "../lib/webhook-appearance";
+import { hasWebhookProblem, savedDetail } from "../lib/webhook-appearance";
 import { PATHS } from "../paths";
 
 export function OnboardingPage() {
@@ -142,7 +142,7 @@ function Steps({ workspaceId }: { workspaceId: string }) {
   );
   // Set when the server confirms the last open step; the relay runs once.
   const [celebrate, setCelebrate] = useState(false);
-  // The destination saved last, to say what became of its name and picture.
+  // The destination saved last, to say what Syncro did in Discord.
   const [saved, setSaved] = useState<SavedDestinationDto | null>(null);
   const previousDone = useRef<boolean[] | null>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -517,20 +517,18 @@ function StepPanel({
 
 /** Shown above the step that follows: the form it belongs to is gone by then. */
 function DestinationSaved({ saved }: { saved: SavedDestinationDto }) {
-  const detail = appearanceDetail(saved);
-  if (saved.appearance === "failed") {
-    return (
-      <div className="mb-6">
-        <AppearanceNotSet destinationName={saved.displayName} />
-      </div>
-    );
-  }
-  if (!detail) return null;
+  const detail = savedDetail(saved);
+  if (!detail && !hasWebhookProblem(saved)) return null;
   return (
-    <p role="status" className="mb-6 flex flex-wrap items-baseline gap-x-2 text-[13px]">
-      <StatusMark kind="ok" label="Destination added" />
-      <span className="text-mu">{detail}</span>
-    </p>
+    <div className="mb-6 flex flex-col gap-3">
+      {detail ? (
+        <p role="status" className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+          <StatusMark kind="ok" label="Destination added" />
+          <span className="text-mu">{detail}</span>
+        </p>
+      ) : null}
+      <WebhookProblems saved={saved} />
+    </div>
   );
 }
 

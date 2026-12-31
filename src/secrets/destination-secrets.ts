@@ -13,9 +13,6 @@
  *   reference, pinned to the stored version.
  * SSM binds each ciphertext to its parameter ARN, so a stored URL is tied to
  * exactly one workspace and destination path.
- *
- * PROVISIONAL: the writer/reader interfaces may still change once the IAM
- * permission tests for both roles are in place.
  */
 
 import { GetParameterCommand, PutParameterCommand, type SSMClient } from "@aws-sdk/client-ssm";

@@ -297,6 +297,13 @@ describe("the theme", () => {
     const files = [...hosted.matchAll(/url\("https:\/\/syncro\.pratikdev\.me\/([^"]+)"\)/g)].map((m) => m[1]!);
     expect(files).toContain("sign-in.webp");
     for (const file of files) expect(() => at("public", file)).not.toThrow();
+    // The page before it asks for the same pictures. The lake is that page's own background.
+    const early = at("src", "auth", "hosted-pictures.ts").toString();
+    const pictures = [...new Set(files.filter((file) => file.endsWith(".webp")))];
+    for (const file of pictures.filter((file) => file !== "hosted/lake.webp")) {
+      expect(early).toContain(`"/${file}"`);
+    }
+    expect(at("src", "styles.css").toString()).toContain('url("/hosted/lake.webp")');
   });
 
   it("is changed by the switch, which is set before it is shown", async () => {

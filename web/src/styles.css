@@ -498,7 +498,7 @@
    */
   .signin-wait,
   :root[data-sign-in] body:has(#first-paint) {
-    background: var(--bg) url("./home/still/lake.webp") 83% 50% / cover no-repeat;
+    background: var(--bg) url("/hosted/lake.webp") 83% 50% / cover no-repeat;
     @media (min-aspect-ratio: 1) {
       background-position: 60% 50%;
     }
