@@ -198,7 +198,7 @@ export function RepositoriesPage() {
         {header}
         <EmptyState
           title="No repositories yet"
-          body="Connect GitHub and choose the repositories whose pushes and pull requests Syncro should relay."
+          body="Connect GitHub and choose the repositories you want to hear about in Discord."
           steps={["Connect GitHub", "Choose repositories", "Add a Discord destination"]}
           action={
             <Link className="btn-primary" to={PATHS.onboarding}>
@@ -533,7 +533,7 @@ function EditPanel({
             {
               value: false,
               label: "Paused",
-              note: "Nothing is sent; the repository stays listed.",
+              note: "Nothing is sent, but it stays in the list.",
             },
           ].map((option) => (
             <label key={option.label} className="flex items-start gap-3">
@@ -569,7 +569,7 @@ function EditPanel({
             <span className="font-mono text-[12px]">pull_request</span>
           </p>
           <p className="text-[12px] text-mu">
-            Both are always sent; they can’t be turned off per repository yet.
+            Both are always sent. You can’t turn off just one of them yet.
           </p>
         </div>
 

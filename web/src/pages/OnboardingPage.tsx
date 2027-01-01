@@ -446,14 +446,14 @@ function StepPanel({
         <StepBody title="Connect GitHub">
           <p>
             Install the Syncro GitHub App on your account and choose which repositories it can see.
-            GitHub then returns you here.
+            GitHub then sends you back here.
           </p>
           <ul className="list-disc pl-5 text-[13px] text-mu">
-            <li>Personal accounts are supported.</li>
+            <li>You can use your personal account.</li>
             {ORG_INSTALLATIONS_SUPPORTED ? (
               <li>
-                For an organization, you must be an organization admin, and the organization must
-                approve the App’s read-only access to its member list.
+                For an organization, you have to be one of its admins, and it has to approve the
+                App’s read-only access to its member list.
               </li>
             ) : (
               <li>Organization installations are not supported yet.</li>
@@ -461,9 +461,9 @@ function StepPanel({
           </ul>
           <ConnectGitHubButton workspaceId={workspaceId} installationCount={installationCount} />
           <div className="flex flex-col gap-1 border-t border-ru pt-4 text-[13px]">
-            <h2 className="font-semibold">GitHub did not bring you back here?</h2>
+            <h2 className="font-semibold">GitHub didn’t bring you back here?</h2>
             <p>
-              Then Syncro was already installed on that account. Open your{" "}
+              That means Syncro was already installed on that account. Open your{" "}
               <a
                 className="text-action"
                 href="https://github.com/settings/installations"
@@ -472,7 +472,7 @@ function StepPanel({
               >
                 installed GitHub Apps
               </a>
-              , choose Configure beside Syncro and uninstall it there. Then connect again.
+              , choose Configure beside Syncro, uninstall it there and connect again.
             </p>
           </div>
         </StepBody>
@@ -487,11 +487,11 @@ function StepPanel({
       return (
         <StepBody title="Add a Discord destination">
           <p>
-            Syncro posts to a Discord channel through a webhook, an address you create in Discord.
-            You don’t need a bot, and nothing joins your server.
+            Syncro posts through a webhook, which is an address you create in Discord for one
+            channel. You don’t need a bot, so nothing joins your server.
           </p>
           <p className="text-[13px] text-mu">
-            Everyone in that channel will see commit messages and pull request titles, including
+            Everyone in that channel will see your commit messages and pull request titles, even
             from private repositories.
           </p>
           <DestinationForm
@@ -628,7 +628,8 @@ function AssignForm({
         </ul>
       </div>
       <p className="text-[13px] text-mu">
-        Syncro sends push and pull request events for the watched branch. Both are always on.
+        Syncro posts both pushes and pull requests for the watched branch. You can’t turn off just
+        one of them yet.
       </p>
       {action.error ? <ErrorLine error={action.error} /> : null}
       <div>

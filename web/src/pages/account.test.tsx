@@ -77,6 +77,6 @@ describe("installations for repository listing", () => {
     expect(radios[0]).toBeChecked();
     expect(radios[0].closest("label")).toHaveTextContent("ID 2002");
     expect(radios[1].closest("label")).toHaveTextContent("ID 1001");
-    expect(screen.getByText(/Seeing the same account twice/)).toBeVisible();
+    expect(screen.getByText(/If you see the same account twice/)).toBeVisible();
   });
 });

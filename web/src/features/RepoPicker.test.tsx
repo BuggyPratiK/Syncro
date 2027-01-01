@@ -33,7 +33,7 @@ describe("repository chooser", () => {
     expect(docs).not.toBeChecked();
     expect(docs).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /octo-dev\/api/ })).toBeDisabled();
-    expect(screen.getByText(/GitHub decided which repositories Syncro may read/)).toBeVisible();
+    expect(screen.getByText(/These are the repositories you let Syncro read/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Add repository" })).toBeEnabled();
   });
 

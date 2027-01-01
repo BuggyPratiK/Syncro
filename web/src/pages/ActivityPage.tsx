@@ -37,8 +37,7 @@ export function ActivityIntro() {
   return (
     <>
       <p className="mt-2 text-[13px] text-mu">
-        Pushes and pull requests from your repositories, newest first. Kept for{" "}
-        {HISTORY_RETENTION_DAYS} days.
+        Pushes and pull requests from the last {HISTORY_RETENTION_DAYS} days, newest first.
       </p>
       {/* Phones have no room beside Refresh: the "Updated" line's slot. */}
       <div aria-hidden="true" className="h-7 sm:hidden" />
@@ -144,7 +143,7 @@ export function ActivityPage() {
         {header}
         <EmptyState
           title="No activity yet"
-          body="Activity appears here after GitHub sends Syncro a push or pull request from a connected repository."
+          body="When someone pushes to a watched branch or opens a pull request into it, you’ll see it here."
           steps={[
             "Connect a repository",
             "Assign a Discord destination",
