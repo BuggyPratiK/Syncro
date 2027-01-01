@@ -1,14 +1,14 @@
 ---
 title: Access, privacy and security
 description: What Syncro can see on GitHub and Discord and when you sign in, and how it keeps your webhook URLs.
-updated: 2026-12-26
+updated: 2027-01-01
 ---
 
-This page explains things in short. The [privacy notice](/privacy) is the full and binding text.
+This is the short version. The full and binding text is the [privacy notice](/privacy).
 
 ## GitHub
 
-The app can only read, and only the repositories you select.
+The app can only read the repositories you select, and it can’t change anything in them.
 
 | GitHub calls it | Why Syncro needs it |
 |---|---|
@@ -19,32 +19,32 @@ The app can only read, and only the repositories you select.
 
 GitHub’s **Contents** permission also covers the code itself. Syncro uses it only for commit details and does not store your code.
 
-When you connect GitHub or load the list of repositories, Syncro is allowed to act for you for a moment, to check that the account is yours. That access is not kept.
+When you connect GitHub or load the list of repositories, GitHub gives Syncro access to your account for a moment, which it uses to check that the account is yours. Syncro doesn’t keep that access.
 
 ## Signing in
 
 You sign in through a service named Logto, with your email address and a password or with Google. Syncro never sees your password.
 
-If you use Google, it shares your name, email address and profile picture. They are used only to sign you in. Syncro can’t see your mail, files or contacts.
+If you use Google, it shares your name, email address and profile picture, which are only used for your account. Syncro can’t see your mail, files or contacts.
 
 ## Discord
 
-Syncro has nothing but the webhook URL you paste. With it, it can post into that one channel. It can’t read messages, see members or change the server.
+All Syncro gets is the webhook URL you paste, which lets it post into that one channel. It can’t read messages, see members or change the server.
 
 ## Private repositories
 
 > [!IMPORTANT]
-> Everyone in the Discord channel can read the commit messages, file names, branch names, pull request titles and descriptions, and names of people that Syncro posts there. Discord doesn’t know who may see your repository.
+> Everyone in the Discord channel can read the commit messages, file names, branch names, pull request titles and descriptions, and names of people that Syncro posts there, even if they don’t have access to the repository on GitHub.
 
 Before you connect a private repository, check who can read the channel. The code itself is never posted.
 
 ## How webhook URLs are kept
 
-A webhook URL is like a password for your channel, so Syncro treats it like one:
+Anyone who has a webhook URL can post into your channel, which makes it as sensitive as a password. That’s why Syncro:
 
-- it is stored encrypted, apart from the rest of your data;
-- it is never shown again, not even to you. You see only a shortened form without the secret part;
-- it is not written to logs.
+- stores it encrypted, apart from the rest of your data;
+- never shows it again, not even to you (you only see a part of it that isn’t secret);
+- doesn’t write it to logs.
 
 If you think a URL leaked, [replace it](discord-problems.md#my-url-was-leaked).
 
@@ -57,6 +57,6 @@ If you think a URL leaked, [replace it](discord-problems.md#my-url-was-leaked).
 | Technical logs | 30 days |
 | Your code | Not stored |
 
-The data is stored in Sydney, Australia. Syncro uses no tracking and no analytics.
+The data is stored in Sydney, Australia, and Syncro doesn’t use any tracking or analytics.
 
-You can read [Syncro’s source code](https://github.com/BuggyPratiK/Syncro) on GitHub. To report a weakness, see [Report a security problem](report.md#report-a-security-problem).
+If you want to check any of this, [Syncro’s source code](https://github.com/BuggyPratiK/Syncro) is on GitHub. To report a weakness, see [Report a security problem](report.md#report-a-security-problem).

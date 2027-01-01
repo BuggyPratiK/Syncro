@@ -1,10 +1,10 @@
 ---
 title: Syncro or Discord’s own GitHub webhook?
 description: What Discord’s built-in GitHub webhook does well, where it stops, and when Syncro is the better choice.
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
-Discord can take events straight from GitHub, if you add `/github` to a webhook URL. It is free and quick to set up, and for a simple feed it is enough. Syncro is for channels where a missing message matters.
+Discord can take events straight from GitHub, if you add `/github` to a webhook URL. It’s free and quick to set up, and for a simple feed it’s enough. Syncro makes more sense if your team relies on the channel, because it sends a message again when Discord was down, and you can look up why one is missing.
 
 ## Side by side
 
@@ -39,10 +39,10 @@ Discord can take events straight from GitHub, if you add `/github` to a webhook 
 
 ## Can I use both?
 
-Yes. A common split is Syncro for pushes and pull requests, and Discord’s own webhook for issues and releases. On GitHub, tick only the events Syncro doesn’t post. Otherwise you see them twice.
+Yes. You could use Syncro for pushes and pull requests, and Discord’s own webhook for issues and releases. On GitHub, only tick the events that Syncro doesn’t post, otherwise you’ll see them twice.
 
 ## Moving to Syncro
 
-1. [Set Syncro up](quick-start.md). The webhook you already have works too. Leave out `/github` when you paste its URL.
+1. [Set Syncro up](quick-start.md). You can use the webhook you already have, but leave out `/github` when you paste its URL.
 2. Push a commit and check that the message arrives.
 3. On GitHub, open the repository’s **Settings**, **Webhooks**, and delete the old webhook, or untick **Pushes** and **Pull requests** in it.
