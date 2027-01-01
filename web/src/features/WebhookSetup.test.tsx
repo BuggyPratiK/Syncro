@@ -125,7 +125,7 @@ describe("the Syncro name and logo", () => {
     await openAddForm();
     await fillAndSave();
     const line = (await screen.findByText("Name and logo not set")).closest<HTMLElement>("[role=status]")!;
-    expect(line).toHaveTextContent("“release-notes” is saved all the same.");
+    expect(line).toHaveTextContent("“release-notes” is still saved.");
     expect(within(line).getByRole("link")).toHaveAttribute("href", DOCS_LINKS.webhookNameAndPicture);
     await userEvent.click(within(line).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByText("Name and logo not set")).not.toBeInTheDocument();
@@ -151,7 +151,7 @@ describe("the welcome message", () => {
     await openAddForm();
     await fillAndSave();
     const line = (await screen.findByText("Welcome message not confirmed")).closest<HTMLElement>("[role=status]")!;
-    expect(line).toHaveTextContent("“release-notes” is saved all the same.");
+    expect(line).toHaveTextContent("“release-notes” is still saved.");
     expect(within(line).getByRole("link")).toHaveAttribute("href", DOCS_LINKS.noWelcomeMessage);
     expect(screen.queryByText(/has posted a welcome message/)).not.toBeInTheDocument();
   });
@@ -163,7 +163,7 @@ describe("the welcome message", () => {
     const line = (await screen.findByText("Welcome message not confirmed")).closest<HTMLElement>("[role=status]")!;
     expect(line).toHaveTextContent("Name and logo not set");
     expect(within(line).getAllByRole("link")).toHaveLength(2);
-    expect(screen.getAllByText(/is saved all the same/)).toHaveLength(1);
+    expect(screen.getAllByText(/is still saved/)).toHaveLength(1);
   });
 });
 

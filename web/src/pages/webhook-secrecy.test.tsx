@@ -126,7 +126,7 @@ describe("webhook URL input", () => {
     const field = screen.getByLabelText("New webhook URL");
     expect(field).toHaveAttribute("type", "password");
     expect(field).toHaveValue("");
-    expect(screen.getByText("Stored URLs are never revealed.")).toBeVisible();
+    expect(screen.getByText("Syncro never shows the full URL again.")).toBeVisible();
 
     await user.type(field, SECRET);
     await user.click(screen.getByRole("button", { name: "Save new URL" }));

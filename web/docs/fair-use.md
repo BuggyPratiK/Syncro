@@ -1,16 +1,16 @@
 ---
 title: Fair use
 description: What Syncro is for, what is not allowed, and what happens then.
-updated: 2026-12-26
+updated: 2027-01-01
 ---
 
-Syncro is free and run by one person. These rules keep it that way. This page explains them. The [terms of use](/terms) are the binding text.
+Syncro is free and run by one person, and these rules are there to keep it that way. This page is the short version, and the binding text is in the [terms of use](/terms).
 
 ## What is fine
 
 - Private projects, open source, study groups, teams and companies.
-- Busy repositories. If you go over a limit for a moment, messages only arrive later.
-- Private repositories, if everyone in the channel may see what is posted.
+- Busy repositories. If you go over a limit for a moment, some messages just arrive later.
+- Private repositories, as long as everyone in the channel may see what is posted.
 - Running your own copy of Syncro [under its license](https://github.com/BuggyPratiK/Syncro#license).
 
 ## What is not
@@ -25,9 +25,10 @@ You must be 18 or older to use Syncro.
 
 ## What happens
 
-1. **Too much at once** only slows you down. Events above [60 per minute](limits.md#limits-of-a-workspace) are sent later.
-2. **Breaking the rules** can get an account suspended. Its notifications stop, it can’t be opened, and events from that time are not sent later. A suspended person can’t start again with a new account.
+If you only send too much at once, it slows you down and nothing else: events above [60 per minute](limits.md#limits-of-a-workspace) are sent later.
+
+If you break the rules, your account can be suspended. You can’t open it any more, its notifications stop, and the events from that time aren’t sent later either. You also can’t start again with a new account.
 
 If you think a suspension is a mistake, [write to us](mailto:syncro-relay-support@googlegroups.com) and explain what happened.
 
-Did someone else break these rules? [Report it](report.md).
+If you’ve seen someone else break these rules, please [report it](report.md).

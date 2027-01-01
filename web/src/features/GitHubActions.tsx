@@ -50,7 +50,8 @@ export function ConnectGitHubButton({
       </div>
       {atLimit ? (
         <p className="text-[12px] text-mu">
-          This workspace has {WORKSPACE_LIMITS.installations} GitHub installations, the maximum.
+          This workspace already has the maximum of {WORKSPACE_LIMITS.installations} GitHub
+          installations.
         </p>
       ) : null}
       {action.error ? <ErrorLine error={action.error} /> : null}
@@ -116,8 +117,8 @@ export function LoadRepositoriesButton({
             </label>
           ))}
           <p className="mt-2 text-[12px] text-mu">
-            Seeing the same account twice? The app was reinstalled on GitHub; choose the most recent
-            one.
+            If you see the same account twice, the app was reinstalled on GitHub. Choose the most
+            recent one.
           </p>
         </fieldset>
       ) : (

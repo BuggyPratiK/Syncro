@@ -64,7 +64,7 @@ export function DestinationForm({
       <Field
         label="Name"
         htmlFor={nameId}
-        hint="Only shown in Syncro, not in Discord. The channel’s name is a good choice."
+        hint="You’ll only see this name in Syncro. The channel’s name is a good choice."
         error={nameError}
       >
         <input
@@ -83,8 +83,8 @@ export function DestinationForm({
       {error && !urlError && !nameError ? <ErrorLine error={error} /> : null}
       {atLimit ? (
         <p className="text-[13px] text-mu">
-          This workspace has {WORKSPACE_LIMITS.activeDestinations} active destinations, the maximum. Deactivate one to add
-          another.
+          This workspace already has the maximum of {WORKSPACE_LIMITS.activeDestinations} active destinations. Deactivate
+          one to add another.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-4">

@@ -1,6 +1,6 @@
 # Operating Syncro
 
-For whoever runs a Syncro deployment: secrets, deploys, and what to do when something goes wrong. For an introduction to the project, see the [README](../README.md).
+This guide is for whoever runs a Syncro deployment. It covers the secrets, how deploys work and what to do when something goes wrong. If you're new to the project, start with the [README](../README.md).
 
 - [Secrets and settings](#secrets-and-settings)
 - [Deploy](#deploy)
@@ -31,7 +31,7 @@ GitHub Actions needs these settings:
 | `production` environment variable | `TENANT_CUTOVER_READY` | Must be `confirmed` before the Deploy workflow will run (see [Deploy](#deploy)) |
 | `production` environment secret | `AWS_ACCOUNT_ID` | The AWS account to deploy to. Not sensitive, but as a secret it stays out of the public log |
 
-Changing a repository variable has no effect until the next deploy. To apply it without a merge, re-run **all** jobs of the newest Deploy run; the deploy job alone would publish the stack as it was built before. The other settings (GitHub App, Logto tenant, dashboard address) are public identifiers and are written in `.github/workflows/deploy.yml`.
+Changing a repository variable has no effect until the next deploy. To apply it without a merge, re-run **all** jobs of the newest Deploy run, because the deploy job on its own would publish the stack as it was built before. The other settings (GitHub App, Logto tenant, dashboard address) are public identifiers, so they're written directly in `.github/workflows/deploy.yml`.
 
 ## Deploy
 
@@ -40,23 +40,23 @@ Production deploys happen **only** through the GitHub Actions **Deploy** workflo
 1. Open a pull request to `main`. The pull request must pass the `Lint, Type-Check, Test` check and be reviewed before merge.
 2. Merging into `main` starts a Deploy run. The run waits for approval on the `production` environment.
 3. Approve only a run whose commit is the current head of `main`.
-4. After the deploy, the run checks that the APIs answer and that the webhook function can read its secrets. Wait for its result before merging anything else. A failed check does not undo the deploy.
+4. After the deploy, the run checks that the APIs answer and that the webhook function can read its secrets. Wait for the result before merging anything else, since a failed check does not undo the deploy.
 
 **Safeguards in the workflow:**
-- **Separate jobs.** Everything that runs package code (build, tests, bundling) runs in a job that cannot sign in to AWS. The deploy job only publishes what that job built.
-- **No stored AWS key.** The deploy job signs in for one hour with a token from GitHub and can change only what Syncro consists of (see [Deploy access](#deploy-access)).
-- **Serialized deploys.** Runs share the `syncro-production-deploy` concurrency group. A running deploy is never cancelled. At most one run is pending, and a newer run replaces an older pending one.
-- **Stale-commit guard.** The run fails if its commit is no longer the head of `main`. It checks twice: before AWS credentials are configured, and again immediately before `cdk deploy`.
-- **Workflow guard.** Only allowlisted, non-secret values may reach the stack, the only GitHub secret in use is the account ID, and every action is pinned to a commit. The check also runs in CI.
-- **Tenant cutover gate.** Repositories that are not workspace-owned are ignored by the webhook path. The Deploy run refuses to start unless `TENANT_CUTOVER_READY` is `confirmed`, so a release can never silently stop notifications for existing repositories.
+- **Separate jobs:** everything that runs package code (build, tests, bundling) runs in a job that cannot sign in to AWS. The deploy job only publishes what that job built.
+- **No stored AWS key:** the deploy job signs in for one hour with a token from GitHub and can only change the resources Syncro consists of (see [Deploy access](#deploy-access)).
+- **One deploy at a time:** runs share the `syncro-production-deploy` concurrency group, and a running deploy is never cancelled. At most one run is pending, and a newer run replaces an older pending one.
+- **Stale-commit guard:** the run fails if its commit is no longer the head of `main`. It checks this twice, before AWS credentials are configured and again immediately before `cdk deploy`.
+- **Workflow guard:** only allowlisted, non-secret values may reach the stack, the only GitHub secret in use is the account ID, and every action is pinned to a commit. The same check runs in CI.
+- **Tenant cutover gate:** the webhook handler ignores repositories that don't belong to a workspace, so a release could stop the notifications of existing ones without anybody noticing. That's why the Deploy run refuses to start unless `TENANT_CUTOVER_READY` is `confirmed`.
 
-The guard is a point-in-time check, **not a lock**. `main` can still move after the last check or while `cdk deploy` runs. **Do not merge into `main` while a Deploy run is waiting, pending or running.**
+The stale-commit guard only checks at those two moments, and it is **not a lock**. `main` can still move after the last check or while `cdk deploy` runs. **Do not merge into `main` while a Deploy run is waiting, pending or running.**
 
 **Re-running Deploy runs:**
 - **Never re-run a Deploy run from before the concurrency group and the stale-commit guard were added.** A re-run executes the workflow definition from the run's original commit, so such a run has neither safeguard.
 - For a failed deploy, re-run **only the newest run that has both safeguards**, and only after confirming that its commit matches the current head of `main`.
 
-This is an operating rule. Nothing technically prevents a re-run of an older run.
+You have to follow this yourself, because nothing technically prevents a re-run of an older run.
 
 **Local commands are for checks only:**
 
@@ -80,9 +80,9 @@ npm run cdk:diff   # output can include Lambda environment values: keep it local
 - no Deploy run is waiting, pending or running;
 - evidence of what was done is recorded, without secret values.
 
-> These are operating rules, not IAM enforcement. The workflow itself is limited, but an AWS administrator can still bypass it.
+> IAM does not enforce these rules. The workflow itself is limited, but an AWS administrator can still bypass it.
 
-The public log hides the API addresses. Read them from the stack's outputs instead: `WebhookUrl` goes into the GitHub App settings, and `DashboardUrl…` is the address the web app calls.
+The API addresses are hidden in the public log, so read them from the stack's outputs. `WebhookUrl` goes into the GitHub App settings, and `DashboardUrl…` is the address the web app calls.
 
 ```bash
 aws cloudformation describe-stacks --stack-name SyncroStack --query "Stacks[0].Outputs[].[OutputKey,OutputValue]" --output table
@@ -90,7 +90,7 @@ aws cloudformation describe-stacks --stack-name SyncroStack --query "Stacks[0].O
 
 ## Deploy access
 
-`infra/deploy-identity.yaml` defines what GitHub Actions may do in the AWS account. The workflow cannot change it, so an administrator applies it by hand, in the region Syncro runs in:
+`infra/deploy-identity.yaml` defines what GitHub Actions may do in the AWS account. The workflow isn't allowed to change it, so an administrator has to apply it by hand, in the region Syncro runs in:
 
 | Resource | Purpose |
 |---|---|
@@ -106,11 +106,11 @@ aws cloudformation describe-stacks --stack-name SyncroStack --query "Stacks[0].O
 
 **When a change needs more,** such as a new kind of AWS resource or a new permission for a function, `tests/unit/deploy-identity.test.ts` fails. Extend the template by exactly what is needed, and update the `syncro-deploy-identity` stack before merging. Never widen a limit just to get a deploy through.
 
-If a deploy fails with "not authorized", nothing is lost: CloudFormation returns to the previous version. If it cannot, clear `CloudFormationExecutionPolicies` for the repair and set it again afterwards.
+If a deploy fails with "not authorized", CloudFormation normally goes back to the previous version by itself. If it cannot, clear `CloudFormationExecutionPolicies` for the repair and set it again afterwards.
 
 ## Request floods
 
-AWS bills requests whoever sends them, so both public APIs protect themselves. The dashboard rows apply only while the dashboard is deployed.
+AWS bills every request, no matter who sends it, so both public APIs have a rate limit and are shut off during a flood. The dashboard column only applies while the dashboard is deployed.
 
 | Situation | Webhook API | Dashboard API |
 |---|---|---|
@@ -119,11 +119,11 @@ AWS bills requests whoever sends them, so both public APIs protect themselves. T
 | Three busy hours in a row | Alarm `syncro-webhook-api-flood` shuts the API off and notifies the topic | `syncro-dashboard-api-flood` |
 | 300,000 requests or more within five minutes | Alarm `syncro-webhook-api-surge` shuts the API off and notifies the topic | `syncro-dashboard-api-surge` |
 
-One busy workspace cannot hold up the others either: above 60 events in one minute, the rest of its webhooks fail and are [sent later](#failed-webhooks).
+There's also a limit for each workspace, so that a busy one can't hold up the others. Above 60 events in one minute, the rest of its webhooks fail and are [sent later](#failed-webhooks).
 
 To receive the alerts, subscribe an e-mail address to the `syncro-alerts` SNS topic once in the AWS console and confirm the message AWS sends.
 
-An API that was shut off stays off until you turn it back on. Wait until the flood is over and its alarms show **OK** again. That matters: an alarm acts only when it goes off anew, so before that a second flood would not be stopped.
+An API that was shut off stays off until you turn it back on. Before you do, wait until the flood is over and its alarms show **OK** again. An alarm only acts at the moment it goes off, so if it is still on when you reopen the API, it won't stop a second flood.
 
 ### Turn the webhook API back on
 
@@ -148,17 +148,17 @@ aws apigatewayv2 update-api --api-id <api-id> --no-disable-execute-api-endpoint
 
 ## Failed webhooks
 
-GitHub does not resend a webhook that failed. The scheduled Lambda `syncro-recovery` therefore asks GitHub every 10 minutes to resend the ones that failed, up to 5 times over about 21 hours, with a growing wait in between. A message that was already sent is not sent again.
+GitHub doesn't resend a failed webhook by itself, so a scheduled Lambda (`syncro-recovery`) asks it to every 10 minutes. Each webhook gets up to 5 more tries over about 21 hours, with a growing wait in between. If its message was already sent, it is not sent again.
 
 If the job itself keeps failing, alarm `syncro-recovery-failing` notifies the `syncro-alerts` topic. GitHub keeps failed webhooks for 3 days, so they can also be redelivered from the GitHub App's **Advanced** settings page.
 
 ## Lost organization access
 
-Ownership of a GitHub organization is checked again every day (Lambda `syncro-admin-check`). If the person who connected it is no longer an active administrator there, the installation is paused and nothing more is sent. It resumes with the first check after they become an administrator again, or as soon as they connect the organization again. A failed check changes nothing; if the check and both retries fail, alarm `syncro-admin-check-failing` notifies the topic.
+Every day, the Lambda `syncro-admin-check` looks whether the person who connected a GitHub organization is still an active administrator there. If they aren't, the installation is paused and nothing more is sent. It resumes with the first check after they become an administrator again, or as soon as they reconnect the organization. When the check itself fails, nothing changes, but if both retries fail as well, alarm `syncro-admin-check-failing` notifies the topic.
 
 ## Abusive users and workspaces
 
-The operator tool suspends a workspace or a user, using your own AWS credentials. It only shows what would change until you add `--apply`; then it asks you to type the ID again.
+You can suspend a workspace or a user with the operator tool, which uses your own AWS credentials. Without `--apply` it only shows what would change. With it, the tool asks you to type the ID again before it does anything.
 
 ```bash
 npm run operator -- suspend --workspace <workspace-id>
@@ -178,7 +178,7 @@ The workspace and user IDs are in the log groups `/syncro/webhook-handler` (`wor
 
 ## Releasing GitHub claims
 
-A GitHub account, an installation and a repository each belong to one workspace, and customers cannot undo that themselves. The same tool releases them, for example when someone signed up again with another login or connected the wrong account:
+A GitHub account, an installation and a repository can each belong to only one workspace, and customers can't undo that themselves. If someone signed up again with another login, for example, or connected the wrong account, release it with the same tool:
 
 ```bash
 gh api users/<login> --jq .id                                  # the GitHub account's ID
@@ -192,11 +192,11 @@ npm run operator -- release --github-account <id> --apply
 | `--installation` | Its repositories |
 | `--repository` | Only that repository |
 
-The current workspace stops getting notifications for what is released; its Discord destinations stay. The next workspace still has to prove ownership on GitHub. If a release is interrupted, run it again.
+The current workspace stops getting notifications for whatever you release, but keeps its Discord destinations. The next workspace still has to prove ownership on GitHub. If a release is interrupted, run it again.
 
 ## Deleting a customer's data
 
-Deletes a workspace, its history, its stored Discord URLs, its GitHub claims and its owner's account in Syncro. This cannot be undone, so the workspace has to be suspended first:
+This deletes a workspace with its history, stored Discord URLs and GitHub claims, and also its owner's account in Syncro. Because it can't be undone, the workspace has to be suspended first:
 
 ```bash
 npm run operator -- suspend --user <user-id>                    # shows this person's workspaces
@@ -205,7 +205,7 @@ npm run operator -- delete --workspace <workspace-id>           # shows what wou
 npm run operator -- delete --workspace <workspace-id> --apply
 ```
 
-If it is interrupted, run it again; do not unsuspend a partly deleted workspace. An account that is itself suspended is kept, so an abusive user cannot sign up again.
+If it is interrupted, run it again, and do not unsuspend a partly deleted workspace. If the owner's account is suspended too, the tool keeps it, so that an abusive user can't sign up again.
 
 What the tool cannot delete:
 

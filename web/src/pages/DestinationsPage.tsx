@@ -193,7 +193,7 @@ export function DestinationsPage() {
         {addForm ?? (
           <EmptyState
             title="No destinations yet"
-            body="A destination is a Discord channel webhook. Syncro posts each repository’s activity to the destination you assign to it."
+            body="A destination is a Discord channel that Syncro can post to. Add one, then choose which repositories should use it."
             steps={["Create a webhook in Discord", "Add it here", "Assign it to repositories"]}
             action={
               canWrite ? (
@@ -449,8 +449,8 @@ function DestinationBlock({
       </p>
       {destination.status === "pending_secret" ? (
         <p className="mt-2 text-[13px] text-mu">
-          Saving the webhook URL didn’t finish, so this destination never sends. Add the destination
-          again.
+          The webhook URL wasn’t saved completely, so this destination can’t send anything. Please
+          add it again.
         </p>
       ) : null}
 
@@ -769,7 +769,7 @@ function ReplaceUrlForm({
       <div>
         <p className="label">Current URL · masked</p>
         <p className="break-all font-mono text-[12px]">{destination.webhookUrlMasked}</p>
-        <p className="text-[12px] text-mu">Stored URLs are never revealed.</p>
+        <p className="text-[12px] text-mu">Syncro never shows the full URL again.</p>
       </div>
       <WebhookSteps replacing />
       <WebhookUrlInput

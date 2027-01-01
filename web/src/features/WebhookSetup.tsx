@@ -38,8 +38,8 @@ export function WebhookSteps({ replacing = false }: { replacing?: boolean }) {
       Click <InDiscord>New Webhook</InDiscord>{" "}
       {replacing ? "or open one you already have." : "and choose the channel."}
       <span className="mt-1 block">
-        You can skip its name and picture: Syncro sets them when you save. If you want your own, set
-        both there and Syncro leaves them alone.
+        You can skip its name and picture, because Syncro sets them when you save. If you want your
+        own, set both there and Syncro leaves them alone.
       </span>
     </>,
     <>
@@ -135,7 +135,7 @@ export function WebhookProblems({
           <DocsLink href={DOCS_LINKS.webhookNameAndPicture}>Set them in Discord yourself</DocsLink>
         </>
       ) : null}
-      <span className="min-w-0 wrap-anywhere">“{saved.displayName}” is saved all the same.</span>
+      <span className="min-w-0 wrap-anywhere">“{saved.displayName}” is still saved.</span>
       {onDismiss ? (
         <button type="button" className="text-action tap-target" onClick={onDismiss}>
           Dismiss

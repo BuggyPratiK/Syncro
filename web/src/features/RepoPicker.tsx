@@ -64,7 +64,7 @@ export function RepoPicker({
       <div className="flex flex-col gap-6">
         {active.length === 0 ? (
           <>
-            <p>Connect GitHub first. Syncro lists only repositories you administer.</p>
+            <p>Connect GitHub first. After that, you can add the repositories you administer.</p>
             <ConnectGitHubButton
               workspaceId={workspaceId}
               installationCount={installations.data.length}
@@ -73,8 +73,8 @@ export function RepoPicker({
         ) : (
           <>
             <p>
-              Syncro needs a fresh list of your repositories from GitHub. GitHub asks you to
-              confirm, then returns you here.
+              Syncro needs a fresh list of your repositories. GitHub may ask you to confirm, and
+              then sends you back here.
             </p>
             <LoadRepositoriesButton workspaceId={workspaceId} installations={installations.data} />
             <div className="border-t border-ru pt-4">
@@ -230,8 +230,9 @@ function ChooserForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-6">
       <p className="text-[13px] text-mu">
-        GitHub decided which repositories Syncro may read. Choose which of them post to Discord; you
-        can pause or change them later. Only repositories you administer can be added.
+        These are the repositories you let Syncro read on GitHub. Choose the ones that should post
+        to Discord. You can only add repositories you administer, and you can pause or change them
+        later.
       </p>
       <div>
         <SectionHeader

@@ -30,15 +30,15 @@ import { Twice } from "./Twice";
 
 /** One caption for each stop of the push. */
 const CAPTIONS = [
-  { title: "You push.", body: "It’s late. GitHub signs the delivery and sends it on." },
+  { title: "You push.", body: "It’s late. GitHub signs the delivery and sends it straight to Syncro." },
   { title: "The signature matches.", body: "If it didn’t, the delivery would stop here." },
-  { title: "It’s claimed, once.", body: "A second copy of the same delivery goes no further." },
-  { title: "The details are filled in.", body: "Line counts and changed files, straight from GitHub." },
-  { title: "It’s in the channel.", body: "Still 02:14. Your Activity page has it too, marked Sent." },
+  { title: "It’s claimed once.", body: "If GitHub sends the same delivery again, the copy is dropped here." },
+  { title: "The details are filled in.", body: "Syncro asks GitHub for the line counts and the changed files." },
+  { title: "It’s in the channel.", body: "It’s still 02:14, and your Activity page shows the push as Sent." },
 ];
 
 const PROMISE =
-  "Every delivery is signed, or it’s stopped. If one arrives twice, the copy isn’t posted. And every one is written down, with the reason if it failed.";
+  "Syncro checks GitHub’s signature on every delivery, posts it once even if it arrives twice, and keeps a record for 30 days, including the reason when something couldn’t be sent.";
 
 /** Upright phones, in the same terms as film.ts, which frames the scene for them. */
 const PHONE = ["(min-height: 500px)", "(max-aspect-ratio: 13/10)"].map((q) => `(max-width: 799px) and ${q}`);
@@ -198,8 +198,9 @@ export function HomePage() {
           <div className="why">
             <h2 id="promise-h">Why not Discord’s own GitHub webhook?</h2>
             <p>
-              Discord can take GitHub’s webhooks directly. It’s free, and for a simple feed it’s enough. Syncro is for when people rely
-              on the channel. <a href={DOCS_LINKS.comparison}>Compare the two</a>.
+              Discord can take GitHub’s webhooks directly, which is free and enough for a simple feed. Syncro is for teams that rely on
+              the channel: it sends a message again if Discord was down, and you can look up what was sent.{" "}
+              <a href={DOCS_LINKS.comparison}>Compare the two</a>.
             </p>
           </div>
           <p className="promise-text">
@@ -215,16 +216,16 @@ export function HomePage() {
             <p>
               <b>
                 <LockIcon />
-                Private repositories.
-              </b> Everyone in the channel can read the commit messages, branch names and pull request titles you
-              send there.
+                Using a private repository?
+              </b>{" "}
+              Everyone in the channel can read the commit messages, branch names and pull request titles you send there.
             </p>
             <p>
-              <b>Free and open source.</b> Syncro costs nothing to use. It only reads your repositories, and{" "}
+              <b>Syncro is free and open source.</b> It can only read your repositories, and{" "}
               <a href={LINKS.repository}>its code is on GitHub</a>.
             </p>
             <p>
-              <b>Slack and Telegram.</b> Planned. Today Syncro posts to Discord only.
+              <b>Slack and Telegram are planned.</b> For now, Syncro only posts to Discord.
             </p>
           </div>
         </section>
