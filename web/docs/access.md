@@ -1,7 +1,7 @@
 ---
 title: Access, privacy and security
 description: What Syncro can see on GitHub and Discord and when you sign in, and how it keeps your webhook URLs.
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 This is the short version. The full and binding text is the [privacy notice](/privacy).
@@ -57,6 +57,6 @@ If you think a URL leaked, [replace it](discord-problems.md#my-url-was-leaked).
 | Technical logs | 30 days |
 | Your code | Not stored |
 
-The data is stored in Sydney, Australia, and Syncro doesn’t use any tracking or analytics.
+The data is stored in Sydney, Australia. Visits to the landing page and these docs are counted without cookies, using Vercel Web Analytics, but nothing you do in the dashboard is. The [privacy notice](/privacy) lists what is counted.
 
 If you want to check any of this, [Syncro’s source code](https://github.com/BuggyPratiK/Syncro) is on GitHub. To report a weakness, see [Report a security problem](report.md#report-a-security-problem).

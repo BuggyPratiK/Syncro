@@ -10,15 +10,28 @@ import { LINKS } from "../links";
 import { PATHS } from "../paths";
 
 const OPERATOR = "Pratik Mahajan";
-const UPDATED = { iso: "2026-12-31", text: "31 December 2026" };
+interface PageDate {
+  iso: string;
+  text: string;
+}
 
-function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+const PRIVACY_UPDATED: PageDate = { iso: "2027-01-02", text: "2 January 2027" };
+const TERMS_UPDATED: PageDate = { iso: "2026-12-31", text: "31 December 2026" };
+
+interface LegalPageProps {
+  title: string;
+  updated: PageDate;
+  intro: ReactNode;
+  children: ReactNode;
+}
+
+function LegalPage({ title, updated, intro, children }: LegalPageProps) {
   return (
     <PlainLayout>
       <article className="max-w-155 leading-relaxed">
         <h1 className="font-serif text-[38px] leading-tight">{title}</h1>
         <p className="mt-2 text-mu">
-          Last updated <time dateTime={UPDATED.iso}>{UPDATED.text}</time>
+          Last updated <time dateTime={updated.iso}>{updated.text}</time>
         </p>
         <p className="mt-4">{intro}</p>
         <div className="mt-6 border-t border-ink">{children}</div>
@@ -60,6 +73,7 @@ export function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy notice"
+      updated={PRIVACY_UPDATED}
       intro="Syncro reads push and pull request events from the GitHub repositories you choose and posts them to your Discord channel. This page says what it keeps to do that, for how long, and how to have it deleted."
     >
       <Section title="Who is responsible">
@@ -87,11 +101,22 @@ export function PrivacyPage() {
           ]}
         />
       </Section>
+      <Section title="Counting visits">
+        <p>
+          Syncro uses Vercel Web Analytics to see how many people visit the landing page and the docs, and which sites they come
+          from. For each visit, Vercel records the page, the time, the site that linked to it, your approximate location (country,
+          region and city), and your type of device, browser and operating system.
+        </p>
+        <p>
+          It sets no cookies. To tell visitors apart, Vercel turns details of the request into a code, which it discards after 24
+          hours. The dashboard, the sign-in pages and these legal pages are not counted.
+        </p>
+      </Section>
       <Section title="Why">
         <p>
           To send the notifications you set up, show you what was sent, keep the service working and stop abuse. Where the law asks
           for a legal basis, it is providing the service you asked for, and for logs and abuse protection the legitimate interest in
-          running it safely.
+          running it safely. For counting visits, it is the legitimate interest in knowing whether people find and read the site.
         </p>
         <p>
           Your data is not sold, not used for advertising and not used to train AI models. Your email address and what Google shares
@@ -130,7 +155,7 @@ export function PrivacyPage() {
             ["Amazon Web Services", "runs Syncro and stores its data in Sydney, Australia."],
             ["Logto", "handles sign-in and sends the emails with sign-up and password codes."],
             ["Google", "confirms who you are if you sign in with it, and carries the email you send to the address above."],
-            ["Vercel", "serves this website and sees your IP address when you visit it."],
+            ["Vercel", "serves this website, sees your IP address when you visit it, and counts visits as described above."],
             ["GitHub", "sends the events."],
             [
               "Discord",
@@ -145,8 +170,8 @@ export function PrivacyPage() {
       </Section>
       <Section title="Cookies and browser storage">
         <p>
-          Syncro uses no tracking and no analytics. Your browser keeps what it needs to stay signed in and your light or dark
-          setting. Logto, and Google if you sign in with it, use their own cookies while you sign in.
+          Your browser keeps what it needs to stay signed in and your light or dark setting. Logto, and Google if you sign in with
+          it, use their own cookies while you sign in. Syncro has no advertising or tracking cookies.
         </p>
       </Section>
       <Section title="Your rights">
@@ -180,7 +205,11 @@ export function PrivacyPage() {
 
 export function TermsPage() {
   return (
-    <LegalPage title="Terms of use" intro="These are the rules for using Syncro. By using it you agree to them.">
+    <LegalPage
+      title="Terms of use"
+      updated={TERMS_UPDATED}
+      intro="These are the rules for using Syncro. By using it you agree to them."
+    >
       <Section title="The service">
         <p>
           Syncro is run by {OPERATOR}, an individual in India. It posts push and pull request events from GitHub repositories you
