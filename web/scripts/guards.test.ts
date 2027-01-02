@@ -3,8 +3,8 @@
  * Tests for the CI guards: the bundle secret check and the lint rule that
  * keeps backend code (other than the API contract) out of the web app, the
  * landing page and the static pages kept free of inline code and of the dashboard app,
- * what they tell search engines and link previews, and the redirect of signed-in
- * visitors.
+ * what they tell search engines and link previews, the redirect of signed-in
+ * visitors, and which visits are counted.
  */
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -461,5 +461,46 @@ describe("vercel.json check", () => {
     const problems = checkVercelConfig(relaxed, {});
     expect(problems.some((p: string) => p.includes("script-src must be exactly"))).toBe(true);
     expect(problems.some((p: string) => p.includes("forbidden source 'unsafe-inline'"))).toBe(true);
+  });
+});
+
+describe("visit counting", () => {
+  const web = join(import.meta.dirname, "..");
+  const code = readFileSync(join(web, "public", "visits.js"), "utf8");
+
+  /** Runs the committed file at an address; returns the scripts it added and its queue for Vercel's script. */
+  function visit(address: string) {
+    const { hostname, pathname } = new URL(address);
+    const added: { src?: string }[] = [];
+    const window: { vaq?: [string, (event: object) => object][] } = {};
+    const document = { createElement: () => ({}), head: { append: (script: object) => added.push(script) } };
+    new Function("window", "document", "location", code)(window, document, { hostname, pathname });
+    return { added, queue: window.vaq };
+  }
+
+  it.each(["/", "/docs", "/docs/limits"])("counts %s", (path) => {
+    expect(visit(`https://syncro.pratikdev.me${path}`).added).toMatchObject([{ src: "/_vercel/insights/script.js" }]);
+  });
+
+  it.each([
+    "https://syncro.pratikdev.me/privacy",
+    "https://syncro.pratikdev.me/terms",
+    "https://syncro.pratikdev.me/docsx",
+    "https://syncro-git-main.vercel.app/",
+    "http://localhost:5173/docs",
+  ])("does not count %s", (address) => {
+    expect(visit(address)).toEqual({ added: [], queue: undefined });
+  });
+
+  it("sends the address without its query and fragment", () => {
+    const [name, beforeSend] = visit("https://syncro.pratikdev.me/").queue![0];
+    expect(name).toBe("beforeSend");
+    const sent = beforeSend({ type: "pageview", url: "https://syncro.pratikdev.me/docs?code=x#y" });
+    expect(sent).toEqual({ type: "pageview", url: "https://syncro.pratikdev.me/docs" });
+  });
+
+  it("is on the landing page and the docs, and never in the app", () => {
+    for (const file of ["index.html", "page.html"]) expect(readFileSync(join(web, file), "utf8")).toContain('src="/visits.js"');
+    expect(readFileSync(join(web, "app.html"), "utf8")).not.toContain("visits.js");
   });
 });
